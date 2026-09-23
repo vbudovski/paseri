@@ -50,23 +50,23 @@ import 'charts.css';
     <caption>
       <div class="title-main">Relative performance</div>
       <div class="title-sub">(higher is better)</div>
-      <small>Apple M4 Pro · Deno 2.9.6 / V8 15.0 · <a href="https://github.com/vbudovski/paseri/blob/main/paseri-compiler/bench/real-world.bench.ts" target="_blank" rel="noopener"><code>real-world.bench.ts</code></a></small>
-      <small>@paseri/paseri 1.9.7 · @paseri/compiler 0.7.7 · zod 4.5.4</small>
+      <small>Apple M4 Pro · Deno 2.9.9 / V8 15.8 · <a href="https://github.com/vbudovski/paseri/blob/main/paseri-compiler/bench/real-world.bench.ts" target="_blank" rel="noopener"><code>real-world.bench.ts</code></a></small>
+      <small>@paseri/paseri 1.10.1 · @paseri/compiler 0.8.1 · zod 4.6.7</small>
     </caption>
     <tbody>
       <tr>
         <th scope="row">Valid input</th>
-        <td class="label series-paseri-aot" style="--size: 1;"><span class="data"><span>Paseri (AOT)<sup><a href="#paseri-aot-note">†</a></sup></span><span>×20.66</span></span></td>
-        <td class="label-right series-zod-compiled" style="--size: 0.2542847786;"><span class="data"><span>Zod 4 (compiled)<sup><a href="#zod-compile-note">‡</a></sup></span><span>×5.25</span></span></td>
-        <td class="label-right series-paseri" style="--size: 0.1825313794;"><span class="data"><span>Paseri</span><span>×3.77</span></span></td>
-        <td class="label-right series-zod-jit" style="--size: 0.0484092030;"><span class="data"><span>Zod 4 (JIT)<sup><a href="#zod-jit-note">*</a></sup></span><span>×1</span></span></td>
+        <td class="label series-paseri-aot" style="--size: 1;"><span class="data"><span>Paseri (AOT)<sup><a href="#paseri-aot-note">†</a></sup></span><span>×17.64</span></span></td>
+        <td class="label-right series-zod-compiled" style="--size: 0.3200086213;"><span class="data"><span>Zod 4 (compiled)<sup><a href="#zod-compile-note">‡</a></sup></span><span>×5.64</span></span></td>
+        <td class="label-right series-paseri" style="--size: 0.1707574367;"><span class="data"><span>Paseri</span><span>×3.01</span></span></td>
+        <td class="label-right series-zod-jit" style="--size: 0.0566996532;"><span class="data"><span>Zod 4 (JIT)<sup><a href="#zod-jit-note">*</a></sup></span><span>×1</span></span></td>
       </tr>
       <tr>
         <th scope="row">Invalid input</th>
-        <td class="label series-paseri-aot" style="--size: 1;"><span class="data"><span>Paseri (AOT)<sup><a href="#paseri-aot-note">†</a></sup></span><span>×62.65</span></span></td>
-        <td class="label-right series-paseri" style="--size: 0.2304470229;"><span class="data"><span>Paseri</span><span>×14.44</span></span></td>
-        <td class="label-right series-zod-jit" style="--size: 0.0159626719;"><span class="data"><span>Zod 4 (JIT)<sup><a href="#zod-jit-note">*</a></sup></span><span>×1</span></span></td>
-        <td class="label-right series-zod-compiled" style="--size: 0.0149402766;"><span class="data"><span>Zod 4 (compiled)<sup><a href="#zod-compile-note">‡</a></sup></span><span>×0.94</span></span></td>
+        <td class="label series-paseri-aot" style="--size: 1;"><span class="data"><span>Paseri (AOT)<sup><a href="#paseri-aot-note">†</a></sup></span><span>×22.01</span></span></td>
+        <td class="label-right series-paseri" style="--size: 0.2373539688;"><span class="data"><span>Paseri</span><span>×5.22</span></span></td>
+        <td class="label-right series-zod-compiled" style="--size: 0.0454356282;"><span class="data"><span>Zod 4 (compiled)<sup><a href="#zod-compile-note">‡</a></sup></span><span>×1</span></span></td>
+        <td class="label-right series-zod-jit" style="--size: 0.0454356282;"><span class="data"><span>Zod 4 (JIT)<sup><a href="#zod-jit-note">*</a></sup></span><span>×1</span></span></td>
       </tr>
     </tbody>
   </table>
