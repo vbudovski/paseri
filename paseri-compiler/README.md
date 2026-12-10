@@ -16,19 +16,19 @@ deno add jsr:@paseri/paseri jsr:@paseri/compiler
 ```
 
 ```shell
-bunx jsr add @paseri/paseri @paseri/compiler
+bun add @paseri/paseri @paseri/compiler
 ```
 
 ```shell
-pnpm add jsr:@paseri/paseri jsr:@paseri/compiler
+pnpm add @paseri/paseri @paseri/compiler
 ```
 
 ```shell
-yarn add jsr:@paseri/paseri jsr:@paseri/compiler
+yarn add @paseri/paseri @paseri/compiler
 ```
 
 ```shell
-npx jsr add @paseri/paseri @paseri/compiler
+npm install @paseri/paseri @paseri/compiler
 ```
 
 ## Usage

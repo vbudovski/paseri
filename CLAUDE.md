@@ -3,6 +3,7 @@
 - Deno workspace; members listed in `deno.json`.
 - Use Deno, not npm. Run `deno task check` to validate lint + formatting (read-only; exits non-zero on findings).
 - Lint + formatting uses biome (configured via `deno task check`). Never run `deno fmt` — its default style differs from the project's biome config.
+- `deno task npm:build` builds the npm packages into `dist/npm/` from the files and `deno.json` fields `deno publish` uses; `deno task npm:check` installs and checks them the way a consumer would (needs Node 26 on `PATH`).
 - Commits are enforced via commitlint — read `commitlint.config.ts` for the rules before writing a commit message.
 
 ## TypeScript

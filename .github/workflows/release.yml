@@ -100,3 +100,18 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: deno task post-publish
+
+      # After tagging, so npm publishes each version from its release commit. Off until npm-bootstrap.yml has published
+      # each package once and each has a trusted publisher on npmjs.com; then set the NPM_PUBLISH variable to "true".
+      - name: Set up Node
+        if: vars.NPM_PUBLISH == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          package-manager-cache: false
+
+      - name: Publish to npm
+        if: vars.NPM_PUBLISH == 'true'
+        run: |
+          deno task npm:build
+          deno task npm:publish

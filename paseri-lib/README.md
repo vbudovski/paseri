@@ -20,19 +20,19 @@ deno add jsr:@paseri/paseri
 ```
 
 ```shell
-bunx jsr add @paseri/paseri
+bun add @paseri/paseri
 ```
 
 ```shell
-pnpm add jsr:@paseri/paseri
+pnpm add @paseri/paseri
 ```
 
 ```shell
-yarn add jsr:@paseri/paseri
+yarn add @paseri/paseri
 ```
 
 ```shell
-npx jsr add @paseri/paseri
+npm install @paseri/paseri
 ```
 
 ## Acknowledgements

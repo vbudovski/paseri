@@ -4232,8 +4232,10 @@
       "npm:@commitlint/cli@^21.2.4",
       "npm:@commitlint/config-conventional@^21.2.4",
       "npm:@commitlint/types@^21.2.3",
+      "npm:fast-check@^4.10.2",
       "npm:husky@^9.1.7",
-      "npm:lint-staged@^17.6.0"
+      "npm:lint-staged@^17.6.0",
+      "npm:typescript@^6.0.3"
     ],
     "members": {
       "paseri-compiler": {
