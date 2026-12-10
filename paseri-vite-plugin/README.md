@@ -8,7 +8,7 @@
 
 Vite plugin to compile [Paseri](https://github.com/vbudovski/paseri/blob/main/paseri-lib/README.md) schemas at build time. Simply write your schemas in `*.schema.ts` files, and they will be replaced with ahead-of-time compiled versions in production builds.
 
-Requires Vite 7+.
+Requires Vite 8.
 
 ## Installation
 
@@ -17,19 +17,19 @@ deno add jsr:@paseri/paseri jsr:@paseri/vite-plugin
 ```
 
 ```shell
-bunx jsr add @paseri/paseri @paseri/vite-plugin
+bun add @paseri/paseri @paseri/vite-plugin
 ```
 
 ```shell
-pnpm add jsr:@paseri/paseri jsr:@paseri/vite-plugin
+pnpm add @paseri/paseri @paseri/vite-plugin
 ```
 
 ```shell
-yarn add jsr:@paseri/paseri jsr:@paseri/vite-plugin
+yarn add @paseri/paseri @paseri/vite-plugin
 ```
 
 ```shell
-npx jsr add @paseri/paseri @paseri/vite-plugin
+npm install @paseri/paseri @paseri/vite-plugin
 ```
 
 ## Usage

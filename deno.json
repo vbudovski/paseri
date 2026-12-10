@@ -8,8 +8,10 @@
     "@commitlint/types": "npm:@commitlint/types@^21.2.3",
     "@std/expect": "jsr:@std/expect@^1.0.20",
     "@std/testing": "jsr:@std/testing@^1.0.21",
+    "fast-check": "npm:fast-check@^4.10.2",
     "husky": "npm:husky@^9.1.7",
-    "lint-staged": "npm:lint-staged@^17.6.0"
+    "lint-staged": "npm:lint-staged@^17.6.0",
+    "typescript": "npm:typescript@^6.0.3"
   },
   "tasks": {
     "init": "deno run --allow-env --allow-read --allow-write --allow-run husky",
@@ -22,8 +24,12 @@
     "changeset:version": "deno run --allow-read --allow-write --allow-run=deno bin/changeset.ts version",
     "changeset:status": "deno run --allow-read --allow-write --allow-run=deno bin/changeset.ts status",
     "release:prepare": "deno run --allow-read --allow-run=git,gh,deno bin/release.ts",
-    "post-publish": "deno run --allow-read --allow-write --allow-run=git,gh bin/post-publish.ts"
+    "post-publish": "deno run --allow-read --allow-write --allow-run=git,gh bin/post-publish.ts",
+    "npm:build": "deno run --allow-read --allow-write=dist --allow-env --allow-run=git bin/build-npm.ts",
+    "npm:check": "deno run --allow-read --allow-write --allow-env --allow-sys --allow-run=npm,node bin/check-npm-packages.ts",
+    "npm:publish": "deno run --allow-read --allow-env --allow-run=npm,git bin/publish-npm.ts"
   },
+  "exclude": ["dist/"],
   "workspace": ["paseri-lib", "paseri-compiler", "paseri-docs", "paseri-vite-plugin"],
   "test": {
     "permissions": {

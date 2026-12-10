@@ -1,5 +1,5 @@
 ---
-"@paseri/vite-plugin": patch
+"@paseri/vite-plugin": minor
 ---
 
-Now depends on Vite 8 (`vite@^8.3.3`) instead of Vite 7. Projects on Vite 7 are still supported.
+Now requires Vite 8; Vite 7 is no longer supported. On npm, `vite` is a peer dependency (`^8.0.0`), so the plugin uses your project's Vite.

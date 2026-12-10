@@ -3,7 +3,7 @@
  * schemas at build time. Simply write your schemas in `*.schema.ts` files, and they will be replaced
  * with ahead-of-time compiled versions in production builds.
  *
- * Requires Vite 7+.
+ * Requires Vite 8.
  *
  * @example
  * ```ts ignore
