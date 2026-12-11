@@ -1,5 +1,15 @@
 # @paseri/paseri
 
+## 1.10.0
+
+### Minor Changes
+
+- c95bf13: `toIR()` now reports the right `callSiteFile` for `refine` and `chain` callbacks under Vite and Vitest, and where each is defined, as `definitionSite`: its file, and the line and column of its first name.
+
+### Patch Changes
+
+- dff26b9: Now also published to npm. Outside Deno, install with `npm install`, `bun add`, `pnpm add` or `yarn add` instead of going through JSR.
+
 ## 1.9.7
 
 ### Patch Changes
