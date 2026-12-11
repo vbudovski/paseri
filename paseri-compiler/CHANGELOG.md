@@ -1,5 +1,11 @@
 # @paseri/compiler
 
+## 0.8.1
+
+### Patch Changes
+
+- 0b0bc22: Requires TypeScript 6 or later, with `exactOptionalPropertyTypes` enabled. In a project on TypeScript 5 or older, `npm install` now fails with `ERESOLVE`.
+
 ## 0.8.0
 
 ### Minor Changes
