@@ -1,4 +1,4 @@
-import type ts from 'typescript';
+import type ts from '@typescript/typescript6';
 import { modifies } from '../../can-modify.ts';
 import type { Sink, State } from '../../state.ts';
 import { type ObjectIR, shadowsPrototype } from './common.ts';

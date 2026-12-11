@@ -1,7 +1,7 @@
 import { expect } from '@std/expect';
 import { describe, it } from '@std/testing/bdd';
+import ts from '@typescript/typescript6';
 import fc from 'fast-check';
-import ts from 'typescript';
 import { recordCallbackSources } from './record.ts';
 
 const SOURCE_KEY = Symbol.for('paseri.callbackSource');

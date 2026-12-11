@@ -15,7 +15,7 @@
     "expect-type": "npm:expect-type@^1.4.0",
     "@jridgewell/trace-mapping": "npm:@jridgewell/trace-mapping@^0.3.31",
     "ts-blank-space": "npm:ts-blank-space@^0.10.1",
-    "typescript": "npm:typescript@^6.0.3",
+    "@typescript/typescript6": "npm:@typescript/typescript6@^6.0.2",
     "zod": "npm:zod@^4.6.7"
   },
   "tasks": {

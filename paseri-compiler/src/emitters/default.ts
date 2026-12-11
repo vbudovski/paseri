@@ -1,5 +1,5 @@
 import type { IR } from '@paseri/paseri/introspect';
-import type ts from 'typescript';
+import type ts from '@typescript/typescript6';
 import { assign, equals, ifStatement, returnStatement, trueLiteral, undefinedExpression } from '../builders.ts';
 import { successPayload } from '../issues.ts';
 import { registerDefault, type Sink, type State } from '../state.ts';

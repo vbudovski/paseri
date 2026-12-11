@@ -3,7 +3,7 @@
 // type-level output: every node it produces is erased at runtime, so it never affects emitted JS.
 
 import type { IR, IRGraph } from '@paseri/paseri/introspect';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 import { isFieldOptional } from './emitters/object/common.ts';
 
 const { factory } = ts;

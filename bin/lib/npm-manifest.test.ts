@@ -248,10 +248,50 @@ describe('buildManifest', () => {
         const manifest = buildManifest({ ...input, peerDependencies: [{ name: '@paseri/paseri' }] });
         expect(manifest.dependencies).toEqual({ typescript: '^6.0.3' });
         expect(manifest.peerDependencies).toEqual({ '@paseri/paseri': '^1.9.7' });
+        expect('peerDependenciesMeta' in manifest).toBe(false);
     });
 
-    it('throws when a peer dependency is never imported', () => {
+    it('throws when a peer dependency is never imported and gives no range of its own', () => {
         expect(() => buildManifest({ ...input, peerDependencies: [{ name: 'vite' }] })).toThrow(/never imports/);
+    });
+
+    it('throws when a required peer is never imported, even with a range of its own', () => {
+        expect(() => buildManifest({ ...input, peerDependencies: [{ name: 'vite', range: '^8.0.0' }] })).toThrow(
+            /never imports/,
+        );
+    });
+
+    it('throws when a package imports a peer it declares as optional, which npm would not install', () => {
+        expect(() =>
+            buildManifest({
+                ...input,
+                peerDependencies: [{ name: 'typescript', range: '^6.0.3 || ^7.0.0', optional: true }],
+            }),
+        ).toThrow(/imports "typescript", which it declares as an optional peer/);
+    });
+
+    it('declares an optional peer it does not import when the peer gives its own range', () => {
+        const manifest = buildManifest({
+            ...input,
+            dependencies: [{ name: '@typescript/typescript6', range: '^6.0.2' }],
+            peerDependencies: [{ name: 'typescript', range: '^6.0.3 || ^7.0.0', optional: true }],
+        });
+        expect(manifest.dependencies).toEqual({ '@typescript/typescript6': '^6.0.2' });
+        expect(manifest.peerDependencies).toEqual({ typescript: '^6.0.3 || ^7.0.0' });
+        expect(manifest.peerDependenciesMeta).toEqual({ typescript: { optional: true } });
+        expect(Object.keys(manifest)).toEqual([
+            'name',
+            'version',
+            'description',
+            'license',
+            'type',
+            'exports',
+            'dependencies',
+            'peerDependencies',
+            'peerDependenciesMeta',
+            'repository',
+            'publishConfig',
+        ]);
     });
 
     it("uses a peer's own range instead of the import map's", () => {
@@ -342,13 +382,15 @@ describe('forwardWorkspacePeers', () => {
         exports: { '.': { types: './index.d.ts', default: './index.js' } },
         dependencies,
         peerDependencies,
+        ...('react' in peerDependencies ? { peerDependenciesMeta: { react: { optional: true } } } : {}),
         repository: { type: 'git', url: 'git+https://example.com/repo.git', directory: name },
         publishConfig: { access: 'public' },
     });
 
     // Each package may depend on or peer with packages before it and packages outside the workspace, but never lists
-    // one name as both, as buildManifest guarantees. Every peer of a name shares one range, so no two dependencies
-    // pass on conflicting ranges; dependency ranges vary per package.
+    // one name as both, as buildManifest guarantees. Every peer of a name shares one range, and react is optional
+    // wherever it is a peer, so no two dependencies pass on conflicting declarations; dependency ranges vary per
+    // package.
     const workspace = fc.integer({ min: 1, max: 6 }).chain((count) =>
         fc.tuple(
             ...Array.from({ length: count }, (_, index) => {
@@ -399,6 +441,10 @@ describe('forwardWorkspacePeers', () => {
                     ]);
                     for (const name of Object.keys(manifest.peerDependencies ?? {})) {
                         expect(allowed.has(name)).toBe(true);
+                        expect(manifest.peerDependenciesMeta?.[name]?.optional === true).toBe(name === 'react');
+                    }
+                    for (const name of Object.keys(manifest.peerDependenciesMeta ?? {})) {
+                        expect(name in (manifest.peerDependencies ?? {})).toBe(true);
                     }
                 }
             }),
@@ -416,13 +462,59 @@ describe('forwardWorkspacePeers', () => {
         expect(Object.keys(result?.manifest ?? {})).toEqual(Object.keys(plugin));
     });
 
+    it("passes the compiler's optional TypeScript peer on to the Vite plugin as optional", () => {
+        const compiler = {
+            ...manifestOf(
+                '@paseri/compiler',
+                { '@typescript/typescript6': '^6.0.2' },
+                { '@paseri/paseri': '^1.10.0', typescript: '^6.0.3 || ^7.0.0' },
+            ),
+            peerDependenciesMeta: { typescript: { optional: true } },
+        } as const;
+        const plugin = manifestOf('@paseri/vite-plugin', { '@paseri/compiler': '^0.8.0' }, { vite: '^8.0.0' });
+
+        const [, result] = forwardWorkspacePeers([{ manifest: compiler }, { manifest: plugin }]);
+
+        expect(result?.manifest.peerDependencies).toEqual({
+            '@paseri/paseri': '^1.10.0',
+            typescript: '^6.0.3 || ^7.0.0',
+            vite: '^8.0.0',
+        });
+        expect(result?.manifest.peerDependenciesMeta).toEqual({ typescript: { optional: true } });
+        expect(Object.keys(result?.manifest ?? {})).toEqual([
+            'name',
+            'version',
+            'license',
+            'type',
+            'exports',
+            'dependencies',
+            'peerDependencies',
+            'peerDependenciesMeta',
+            'repository',
+            'publishConfig',
+        ]);
+    });
+
     it('throws when two workspace dependencies pass on one peer at different ranges', () => {
         const first = manifestOf('@scope/first', {}, { vite: '^7.0.0' });
         const second = manifestOf('@scope/second', {}, { vite: '^8.0.0' });
         const both = manifestOf('@scope/both', { '@scope/first': '^1.0.0', '@scope/second': '^1.0.0' }, {});
 
         expect(() => forwardWorkspacePeers([{ manifest: first }, { manifest: second }, { manifest: both }])).toThrow(
-            /different ranges/,
+            /declare vite differently/,
+        );
+    });
+
+    it('throws when one workspace dependency passes on a peer as optional and another as required', () => {
+        const first = manifestOf('@scope/first', {}, { vite: '^8.0.0' });
+        const second = {
+            ...manifestOf('@scope/second', {}, { vite: '^8.0.0' }),
+            peerDependenciesMeta: { vite: { optional: true } },
+        } as const;
+        const both = manifestOf('@scope/both', { '@scope/first': '^1.0.0', '@scope/second': '^1.0.0' }, {});
+
+        expect(() => forwardWorkspacePeers([{ manifest: first }, { manifest: second }, { manifest: both }])).toThrow(
+            /declare vite differently/,
         );
     });
 });

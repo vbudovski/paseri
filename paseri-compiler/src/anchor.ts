@@ -1,4 +1,4 @@
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 
 // Syntax that stripping types removes, so it isn't in the code a loader runs.
 function isErased(node: ts.Node): boolean {

@@ -1,6 +1,6 @@
 // Installs the packages built by build-npm.ts into a scratch project the way a consumer would, then loads every export
-// in Node and type-checks every export's declarations, with and without `exactOptionalPropertyTypes`. It does this
-// twice: with the newest dependencies, and with the lowest published version of each peer outside the workspace.
+// in Node and type-checks every export's declarations with `exactOptionalPropertyTypes`, which Paseri requires. It does
+// this twice: with the newest dependencies, and with the lowest published version of each peer outside the workspace.
 
 import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -80,10 +80,10 @@ async function checkConsumer(
         'esnext,esnext.temporal,dom',
         '--types',
         'node',
+        '--exactOptionalPropertyTypes',
         'consumer.ts',
     ];
     await run(project, 'node', tscArgs);
-    await run(project, 'node', [...tscArgs, '--exactOptionalPropertyTypes']);
 }
 
 async function main(): Promise<void> {
@@ -108,10 +108,17 @@ async function main(): Promise<void> {
                 .flatMap(({ peerDependencies = {} }) => Object.entries(peerDependencies))
                 .filter(([name]) => !workspaceNames.has(name)),
         );
+        // npm doesn't install an optional peer on its own, so the newest consumer asks for one, at the newest version
+        // its range allows.
+        const optionalPeers = [...outsidePeers]
+            .filter(([name]) =>
+                manifests.some(({ peerDependenciesMeta = {} }) => peerDependenciesMeta[name]?.optional === true),
+            )
+            .map(([name, range]) => `${name}@${range}`);
 
-        await checkConsumer(join(root, 'newest'), tarballs, specifiers, []);
+        await checkConsumer(join(root, 'newest'), tarballs, specifiers, optionalPeers);
         console.log(`Loaded ${specifiers.length} exports in Node: ${specifiers.join(', ')}`);
-        console.log('Type-checked every export, with and without exactOptionalPropertyTypes.');
+        console.log('Type-checked every export with exactOptionalPropertyTypes.');
 
         const lowest = await lowestVersions(root, outsidePeers);
         await checkConsumer(join(root, 'lowest'), tarballs, specifiers, lowest);

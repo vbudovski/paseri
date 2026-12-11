@@ -1,7 +1,7 @@
 // Codegen-time state threaded through every emitter.
 
 import type { IR, SerializedCallback } from '@paseri/paseri/introspect';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 import {
     bigintLiteral,
     call,

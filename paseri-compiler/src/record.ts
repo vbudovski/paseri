@@ -13,8 +13,8 @@
 import { Buffer } from 'node:buffer';
 import { pathToFileURL } from 'node:url';
 import { TraceMap, traceSegment } from '@jridgewell/trace-mapping';
+import ts from '@typescript/typescript6';
 import { blankSourceFile } from 'ts-blank-space';
-import ts from 'typescript';
 import { anchorOf } from './anchor.ts';
 
 // Must match the keys paseri-lib's `introspect/_callback.ts` reads.

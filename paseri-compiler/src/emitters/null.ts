@@ -1,4 +1,4 @@
-import type ts from 'typescript';
+import type ts from '@typescript/typescript6';
 import { equals, nullExpression, stringLiteral } from '../builders.ts';
 import { emitLeafCheck, leafExpression } from '../issues.ts';
 import type { Sink } from '../state.ts';

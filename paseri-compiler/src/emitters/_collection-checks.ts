@@ -1,4 +1,4 @@
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 import { binary, ifStatement, notEquals, property, undefinedExpression } from '../builders.ts';
 import { emitFailureRouting, leafExpression } from '../issues.ts';
 import type { Sink } from '../state.ts';
