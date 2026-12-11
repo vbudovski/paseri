@@ -1,16 +1,16 @@
 {
   "$schema": "https://raw.githubusercontent.com/denoland/deno/main/cli/schemas/config-file.v1.json",
   "imports": {
-    "@biomejs/biome": "npm:@biomejs/biome@^2.6.4",
-    "@changesets/cli": "npm:@changesets/cli@^3.0.3",
-    "@commitlint/cli": "npm:@commitlint/cli@^21.2.4",
-    "@commitlint/config-conventional": "npm:@commitlint/config-conventional@^21.2.4",
-    "@commitlint/types": "npm:@commitlint/types@^21.2.3",
+    "@biomejs/biome": "npm:@biomejs/biome@^2.6.10",
+    "@changesets/cli": "npm:@changesets/cli@^3.1.0",
+    "@commitlint/cli": "npm:@commitlint/cli@^21.3.0",
+    "@commitlint/config-conventional": "npm:@commitlint/config-conventional@^21.3.0",
+    "@commitlint/types": "npm:@commitlint/types@^21.3.0",
     "@std/expect": "jsr:@std/expect@^1.0.20",
     "@std/testing": "jsr:@std/testing@^1.0.21",
-    "fast-check": "npm:fast-check@^4.10.2",
+    "fast-check": "npm:fast-check@^4.11.0",
     "husky": "npm:husky@^9.1.7",
-    "lint-staged": "npm:lint-staged@^17.6.0",
+    "lint-staged": "npm:lint-staged@^17.7.0",
     "typescript": "npm:typescript@^6.0.3"
   },
   "tasks": {

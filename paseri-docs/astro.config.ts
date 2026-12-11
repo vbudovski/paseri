@@ -53,12 +53,10 @@ const config: ReturnType<typeof defineConfig> = defineConfig({
         }),
     },
     vite: {
-        build: {
-            // Astro 7's rolldown-vite defaults CSS minification to
-            // lightningcss, which rejects charts.css's spec-invalid
-            // `@property` rules (typed `syntax`, no `initial-value`). esbuild
-            // tolerates them, matching the pre-Astro-7 behaviour.
-            cssMinify: 'esbuild',
+        css: {
+            // charts.css has `@property` rules that lightningcss rejects; errorRecovery drops them with a warning
+            // instead of failing the build.
+            lightningcss: { errorRecovery: true },
         },
         resolve: {
             alias: {

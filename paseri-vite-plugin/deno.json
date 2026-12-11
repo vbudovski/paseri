@@ -10,18 +10,12 @@
   "imports": {
     "@std/expect": "jsr:@std/expect@^1.0.20",
     "@std/testing": "jsr:@std/testing@^1.0.21",
-    "fast-check": "npm:fast-check@^4.10.2",
+    "fast-check": "npm:fast-check@^4.11.0",
     "vite": "npm:vite@^8.3.4"
   },
   "test": {
     "permissions": {
-      "env": true,
-      "read": true,
-      "write": true,
-      "run": true,
-      "sys": true,
-      "ffi": true,
-      "net": true
+      "all": true
     }
   },
   "publish": {

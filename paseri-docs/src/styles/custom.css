@@ -135,16 +135,11 @@ li a {
 }
 
 :root[data-theme="dark"] .performance-chart.not-content {
+    --label-link: var(--sl-color-gray-2);
+    --label-link-hover: var(--sl-color-black);
+
     td.label > .data {
         color: var(--sl-color-white);
-
-        a {
-            color: var(--sl-color-gray-2);
-        }
-
-        a:hover {
-            color: var(--sl-color-black);
-        }
     }
 }
 
@@ -154,15 +149,20 @@ li a {
     --bar-zod-compiled: #a6a6a6;
     --bar-zod-jit: #2e2e2e;
 
+    --label-link: var(--sl-color-gray-6);
+    --label-link-hover: var(--sl-color-white);
+
     td.label > .data {
         color: var(--sl-color-black);
+    }
+}
 
-        a {
-            color: var(--sl-color-gray-6);
-        }
+.performance-chart.not-content td.label > .data {
+    a {
+        color: var(--label-link);
+    }
 
-        a:hover {
-            color: var(--sl-color-white);
-        }
+    a:hover {
+        color: var(--label-link-hover);
     }
 }

@@ -14,15 +14,15 @@
     tab-size: 4;
     outline: none;
 
-    &:hover:not(:focus-within) {
-        border-color: var(--sl-color-gray-2);
-    }
-
     /* Codejar imperatively sets `outline: none` on editable instances, which
        wins over CSS. Use box-shadow to provide an equivalent focus ring that
        Codejar can't suppress. */
     &:focus-visible {
         box-shadow: 0 0 0 2px var(--sl-color-accent);
+    }
+
+    &:hover:not(:focus-within) {
+        border-color: var(--sl-color-gray-2);
     }
 }
 
