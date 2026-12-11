@@ -48,6 +48,11 @@ const source = toSource(schema.toIR(), { name: 'Greeting' });
 // Write `source` to a file (e.g. `greeting.ts`) as part of your build.
 ```
 
+If a `refine` or `chain` callback is passed by name, such as one imported from another file, load
+`@paseri/compiler/register` before your build script so the compiler knows which file defines it:
+`node --import @paseri/compiler/register build.ts` on Node 22.18+, or `--preload` on Deno 2.8.3+ or Bun 1.2.22+.
+Inline callbacks need no setup.
+
 The generated module exports a single object named after the schema (here `Greeting`) that mirrors the runtime
 schema's surface, so it is a drop-in replacement: swap the import and nothing else changes.
 

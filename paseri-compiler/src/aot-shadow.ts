@@ -22,6 +22,9 @@ const moduleCache = new Map<string, unknown>([
     // Generated validators import the result/message contract from this subpath (keyed by the bare specifier the
     // generated `import` uses, which `bindImports` looks up verbatim).
     ['@paseri/paseri/internal', await import('@paseri/paseri/internal')],
+    // Trusted by default, so callbacks may reference it (e.g. `p.ok` in a chain transformer).
+    ['@paseri/paseri', await import('@paseri/paseri')],
+    ['@paseri/paseri/locales', await import('@paseri/paseri/locales')],
 ]);
 
 interface ParityParseResult {

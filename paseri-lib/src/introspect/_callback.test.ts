@@ -1,5 +1,6 @@
 import { expect } from '@std/expect';
 import { describe, it } from '@std/testing/bdd';
+import fc from 'fast-check';
 import { analyzeCallback, CallbackAnalysisError } from './_callback.ts';
 
 describe('analyzeCallback', () => {
@@ -10,6 +11,46 @@ describe('analyzeCallback', () => {
         expect(callback.arity).toBe(1);
         expect(callback.parameterNames).toEqual(['n']);
         expect(callback.freeIdentifiers).toEqual([]);
+    });
+
+    it('analyses the source recorded on the function in place of its toString()', () => {
+        const predicate = (n: number) => n > 0;
+        Object.defineProperty(predicate, Symbol.for('paseri.callbackSource'), { value: '(n) => isEven(n)' });
+        const callback = analyzeCallback(predicate);
+        expect(callback.source).toBe('(n) => isEven(n)');
+        expect(callback.parameterNames).toEqual(['n']);
+        expect(callback.freeIdentifiers).toEqual(['isEven']);
+    });
+
+    it('reports the file recorded on the function as the one it is defined in', () => {
+        const predicate = (n: number) => n > 0;
+        Object.defineProperty(predicate, Symbol.for('paseri.callbackFile'), { value: 'file:///app/rules.ts' });
+        expect(analyzeCallback(predicate).definitionSite).toStrictEqual({ file: 'file:///app/rules.ts' });
+    });
+
+    it('reports the position recorded on the function in the file it is defined in', () => {
+        const recorded = fc.oneof(
+            fc.record({ line: fc.integer({ min: -1, max: 3 }), column: fc.integer({ min: -1, max: 3 }) }),
+            fc.record({ line: fc.double(), column: fc.double() }),
+            fc.anything(),
+        );
+        fc.assert(
+            fc.property(recorded, fc.boolean(), (position, withFile) => {
+                const predicate = (n: number) => n > 0;
+                Object.defineProperty(predicate, Symbol.for('paseri.callbackPosition'), { value: position });
+                if (withFile) {
+                    Object.defineProperty(predicate, Symbol.for('paseri.callbackFile'), {
+                        value: 'file:///app/rules.ts',
+                    });
+                }
+                const line: unknown = Reflect.get(Object(position), 'line');
+                const column: unknown = Reflect.get(Object(position), 'column');
+                const whole = (value: unknown): value is number => Number.isInteger(value) && Number(value) >= 1;
+                const file = 'file:///app/rules.ts';
+                const site = whole(line) && whole(column) ? { file, position: { line, column } } : { file };
+                expect(analyzeCallback(predicate).definitionSite).toStrictEqual(withFile ? site : undefined);
+            }),
+        );
     });
 
     it('handles a block-body arrow', () => {

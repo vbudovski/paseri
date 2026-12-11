@@ -17,6 +17,8 @@
  *
  * @module
  */
+import { pathToFileURL } from 'node:url';
+import { recordCallbackSources } from '@paseri/compiler/internal';
 import type { Logger, ResolvedConfig, Plugin as VitePlugin } from 'vite';
 import { runnerImport } from 'vite';
 import { type AggregatorEntry, buildAggregator, collectSchemaExports, compileSchema } from './compile.ts';
@@ -32,11 +34,14 @@ type Plugin = VitePlugin;
 /** Options for the Paseri Vite plugin. */
 interface PaseriPluginOptions {
     /**
-     * Bare module specifiers a `refine`/`chain` callback may reference, forwarded to the
-     * compiler's resolver. An unknown bare specifier is otherwise a compile error.
+     * Packages that `refine` and `chain` callbacks may import from. A callback that imports from any other package,
+     * directly or through a helper, fails to compile. Imports from your own files need no listing, and `@paseri/paseri`
+     * is always allowed.
      */
     readonly trustedBareSpecifiers?: readonly string[];
 }
+
+const SCRIPT_PATTERN = /\.[mc]?[jt]sx?$/;
 
 function stripQuery(id: string): string {
     const index = id.indexOf('?');
@@ -79,6 +84,23 @@ async function evaluateSchemaFile(
             },
         },
         plugins: [
+            {
+                name: 'paseri:callback-source',
+                transform(code: string, id: string): string | null {
+                    if (id.startsWith('\0') || !SCRIPT_PATTERN.test(stripQuery(id))) {
+                        return null;
+                    }
+                    // Vite has already turned the TypeScript into JavaScript; its source map leads back to the file.
+                    // The map is a plain object here, whatever its type says, so its toString() is no use.
+                    const sourceMap = (): string => JSON.stringify(this.getCombinedSourcemap());
+                    return (
+                        recordCallbackSources(pathToFileURL(stripQuery(id)).href, code, {
+                            typescript: false,
+                            sourceMap,
+                        }) ?? null
+                    );
+                },
+            },
             {
                 name: 'paseri:eval-entry',
                 resolveId(id: string): string | null {

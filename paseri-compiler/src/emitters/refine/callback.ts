@@ -1,6 +1,6 @@
 import type { SerializedCallback } from '@paseri/paseri/introspect';
 import ts from 'typescript';
-import { ResolutionError, resolveBindings } from '../../resolver.ts';
+import { ResolutionError, requireCallbackDefinedIn, requireTopLevelNames, resolveBindings } from '../../resolver.ts';
 import { freshIdentifier, type State } from '../../state.ts';
 
 // Names always available in any JS host. Free references to these don't
@@ -54,8 +54,9 @@ interface ResolvedCallback {
 
 /**
  * Resolves a callback's source into an emittable expression plus the hoists and imports its free identifiers need.
- * Free identifiers outside `GLOBAL_BUILTINS` are resolved against the captured call site (throwing `ResolutionError`
- * when none was captured); the parsed source is then narrowed to a function declaration (rewritten as a function
+ * Free identifiers outside `GLOBAL_BUILTINS` are resolved against the file recorded as defining the callback, or else
+ * the captured call site, which must then define it (throwing `ResolutionError` when neither was captured, or when the
+ * call site may not define it). The parsed source is narrowed to a function declaration (rewritten as a function
  * expression) or an expression statement (unwrapping any enclosing parentheses).
  */
 function resolveCallback(callback: SerializedCallback, state: State): ResolvedCallback {
@@ -63,13 +64,19 @@ function resolveCallback(callback: SerializedCallback, state: State): ResolvedCa
     let imports: readonly string[] = [];
     const unresolved = callback.freeIdentifiers.filter((name) => !GLOBAL_BUILTINS.has(name));
     if (unresolved.length > 0) {
-        if (callback.callSiteFile === undefined) {
+        const lookupFile = callback.definitionSite?.file ?? callback.callSiteFile;
+        if (lookupFile === undefined) {
             throw new ResolutionError(
                 `Cannot resolve free identifiers [${unresolved.join(', ')}] in refine/chain callback — no call site was captured. Construct the schema in a file:// module so paseri-compiler can scan it.`,
             );
         }
+        if (callback.definitionSite === undefined) {
+            requireCallbackDefinedIn(lookupFile, callback.name, callback.parameterNames, unresolved);
+        } else {
+            requireTopLevelNames(callback.definitionSite, callback.name, callback.parameterNames, unresolved);
+        }
         const resolved = resolveBindings(
-            callback.callSiteFile,
+            lookupFile,
             callback.freeIdentifiers,
             (name) => GLOBAL_BUILTINS.has(name),
             state.trustedBareSpecifiers,

@@ -16,6 +16,19 @@ type Node = { value: string; next?: Node | undefined };
 const recursive: p.Schema<Node> = p.lazy(() => p.object({ value: p.string(), next: recursive.optional() }));
 const temporalBound = Temporal.PlainDate.from('2020-01-01');
 
+// A typed callback passed by name that uses a constant, so the generated module must type-check without its types.
+interface Person {
+    readonly age: number;
+}
+const ADULT_AGE = 18;
+const isAdult = (person: Person): boolean => person.age >= ADULT_AGE;
+
+// An overloaded helper, so the generated module must carry the overloads and the body.
+function isAdultAge(age: number): boolean;
+function isAdultAge(age: unknown): boolean {
+    return typeof age === 'number' && age >= ADULT_AGE;
+}
+
 // One entry per emitter surface. `next: recursive.optional()` exercises `ref`; the temporal kinds each have their own
 // emitter so each appears explicitly. The drift guard in the test ties this list to the `emitters/` directory.
 const MATRIX: readonly MatrixEntry[] = [
@@ -101,6 +114,8 @@ const MATRIX: readonly MatrixEntry[] = [
     { name: 'TemporalDefault', schema: p.plainDate().optional().default(temporalBound) },
     { name: 'MutableDefault', schema: p.array(p.string()).optional().default(['a']) },
     { name: 'Refine', schema: p.number().refine((value) => value > 0, { code: 'positive' }) },
+    { name: 'RefineNamed', schema: p.object({ age: p.number() }).refine(isAdult, { code: 'minor' }) },
+    { name: 'RefineOverloadedHelper', schema: p.number().refine((age) => isAdultAge(age), { code: 'minor' }) },
     { name: 'Chain', schema: p.string().chain(p.number(), (value) => ({ ok: true, value: Number(value) })) },
     { name: 'LazyRecursive', schema: recursive },
     { name: 'Instant', schema: p.instant() },
