@@ -82,7 +82,7 @@ jobs:
     environment: release
     permissions:
       contents: write # Required for pushing tags and creating draft GitHub releases.
-      id-token: write # The OIDC ID token is used for authentication with JSR.
+      id-token: write # The OIDC ID token authenticates with JSR and npm, and signs npm provenance.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -101,17 +101,15 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: deno task post-publish
 
-      # After tagging, so npm publishes each version from its release commit. Off until npm-bootstrap.yml has published
-      # each package once and each has a trusted publisher on npmjs.com; then set the NPM_PUBLISH variable to "true".
+      # After tagging, so npm publishes each version from its release commit. Each package needs a trusted publisher
+      # on npmjs.com for this workflow and environment.
       - name: Set up Node
-        if: vars.NPM_PUBLISH == 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"
           package-manager-cache: false
 
       - name: Publish to npm
-        if: vars.NPM_PUBLISH == 'true'
         run: |
           deno task npm:build
           deno task npm:publish

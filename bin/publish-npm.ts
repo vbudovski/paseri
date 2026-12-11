@@ -1,9 +1,9 @@
-// Publishes each package built by build-npm.ts to npm in dependency order, skipping versions already there, so a
-// rerun after a partial failure publishes only what is missing. A version is only published from the commit tagged as
-// its release, where JSR published it, so both registries ship the same source under the same number. Provenance is
-// always requested: trusted publishing adds it anyway, and the one-off token-based bootstrap would otherwise publish
-// without it. Pass --dry-run to have npm report what it would publish without publishing; a missing release tag is then
-// a warning, so a release can be previewed before it is tagged.
+// Publishes each package built by build-npm.ts to npm in dependency order, skipping versions already there, so a rerun
+// after a partial failure publishes only what is missing. A version is only published from the commit tagged as its
+// release, where JSR published it, so both registries ship the same source under the same number. Provenance is
+// requested explicitly so npm fails rather than publishing without it: trusted publishing alone skips it silently when
+// one of its checks fails. Pass --dry-run to have npm report what it would publish without publishing; a missing
+// release tag is then a warning, so a release can be previewed before it is tagged.
 
 import { execFile, spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
