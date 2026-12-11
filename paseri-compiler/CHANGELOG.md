@@ -1,5 +1,17 @@
 # @paseri/compiler
 
+## 0.8.0
+
+### Minor Changes
+
+- c95bf13: `toSource` can compile a `refine` or `chain` callback passed by name from another file when your build script preloads the new `@paseri/compiler/register` (`node --import @paseri/compiler/register build.ts`, or `--preload` on Deno and Bun). Callbacks can use imports from `@paseri/paseri` without `trustedBareSpecifiers`, and a callback the compiler can't resolve for certain fails with `Cannot compile refine/chain callback` instead of being compiled against the wrong function or constant.
+
+### Patch Changes
+
+- 62f1bf5: Compiled object schemas with array, set, map, or record fields now validate faster (~8% for a large object).
+- dff26b9: On npm, `@paseri/paseri` is a peer dependency, so the compiler uses your project's copy and npm refuses a mismatched version.
+- dff26b9: Now also published to npm. Outside Deno, install with `npm install`, `bun add`, `pnpm add` or `yarn add` instead of going through JSR.
+
 ## 0.7.7
 
 ### Patch Changes

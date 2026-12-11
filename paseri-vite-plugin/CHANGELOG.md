@@ -1,5 +1,17 @@
 # @paseri/vite-plugin
 
+## 0.3.0
+
+### Minor Changes
+
+- 0f4e317: Now requires Vite 8; Vite 7 is no longer supported. On npm, `vite` is a peer dependency (`^8.0.0`), so the plugin uses your project's Vite.
+
+### Patch Changes
+
+- dff26b9: Now also published to npm. Outside Deno, install with `npm install`, `bun add`, `pnpm add` or `yarn add` instead of going through JSR.
+- c95bf13: Builds no longer fail with `Cannot read source file` or `Cannot resolve free identifier` when a `refine` or `chain` callback uses a helper or an import. Update `@paseri/paseri` and `@paseri/compiler` too.
+- 0f4e317: Builds no longer fail with `[paseri] Expression expected` when a CSS file mentions `.schema` (e.g. a `.schema-viewer` class).
+
 ## 0.2.3
 
 ### Patch Changes
