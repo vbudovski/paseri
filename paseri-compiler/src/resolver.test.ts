@@ -6,8 +6,8 @@ import * as p from '@paseri/paseri';
 import { en } from '@paseri/paseri/locales';
 import { expect } from '@std/expect';
 import { it } from '@std/testing/bdd';
+import ts from '@typescript/typescript6';
 import fc from 'fast-check';
-import ts from 'typescript';
 import * as callbacks from './_callback-fixtures.ts';
 import wide, {
     hasLength,

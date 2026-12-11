@@ -20,10 +20,14 @@ import { listPublishableMembers, type PublishableMember, publishedChanges, readJ
 const REPOSITORY_URL = 'git+https://github.com/vbudovski/paseri.git';
 // JSR packages we import, mapped to the npm package that ships the same code.
 const JSR_TO_NPM = new Map([['@standard-schema/spec', '@standard-schema/spec']]);
-// Imported packages published as peer dependencies on npm, which JSR cannot express. A range is kept apart from the
-// import map, whose floor Dependabot raises with every bump; check-npm-packages.ts tests its lowest version.
+// Peer dependencies on npm, which JSR cannot express. A range is kept apart from the import map, whose floor
+// Dependabot raises with every bump; check-npm-packages.ts tests its lowest version.
+// The parser comes from @typescript/typescript6; the optional typescript peer makes npm refuse a project on TypeScript
+// 5 or older, whose types can't read Paseri's declarations.
+const TYPESCRIPT_PEER: PeerDependency = { name: 'typescript', range: '^6.0.2 || ^7.0.0', optional: true };
 const PEER_DEPENDENCIES: ReadonlyMap<string, readonly PeerDependency[]> = new Map([
-    ['@paseri/compiler', [{ name: '@paseri/paseri' }]],
+    ['@paseri/paseri', [TYPESCRIPT_PEER]],
+    ['@paseri/compiler', [{ name: '@paseri/paseri' }, TYPESCRIPT_PEER]],
     ['@paseri/vite-plugin', [{ name: 'vite', range: '^8.0.0' }]],
 ]);
 

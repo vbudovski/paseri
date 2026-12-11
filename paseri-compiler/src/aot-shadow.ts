@@ -5,8 +5,8 @@
 import { Schema } from '@paseri/paseri';
 import type { IR, IRGraph } from '@paseri/paseri/introspect';
 import '@paseri/paseri/introspect';
+import ts from '@typescript/typescript6';
 import { blankSourceFile } from 'ts-blank-space';
-import ts from 'typescript';
 import { ResolutionError } from './resolver.ts';
 import { toSource } from './toSource.ts';
 

@@ -1,5 +1,5 @@
 import type { SerializedCallback } from '@paseri/paseri/introspect';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 import { ResolutionError, requireCallbackDefinedIn, requireTopLevelNames, resolveBindings } from '../../resolver.ts';
 import { freshIdentifier, type State } from '../../state.ts';
 

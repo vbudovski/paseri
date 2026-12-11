@@ -32,7 +32,6 @@
   "compilerOptions": {
     "jsx": "react-jsx",
     "jsxImportSource": "preact",
-    "isolatedDeclarations": false,
-    "exactOptionalPropertyTypes": false
+    "isolatedDeclarations": false
   }
 }

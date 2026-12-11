@@ -1,5 +1,5 @@
 import type { IR } from '@paseri/paseri/introspect';
-import type ts from 'typescript';
+import type ts from '@typescript/typescript6';
 import { ifStatement, notEquals, nullExpression } from '../builders.ts';
 import { emitSuccessRouting } from '../issues.ts';
 import type { Sink, State } from '../state.ts';

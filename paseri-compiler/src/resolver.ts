@@ -9,7 +9,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { SerializedCallback } from '@paseri/paseri/introspect';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 import { anchorOf } from './anchor.ts';
 
 type DefinitionSite = NonNullable<SerializedCallback['definitionSite']>;

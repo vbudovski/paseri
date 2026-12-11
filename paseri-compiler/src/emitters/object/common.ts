@@ -1,5 +1,5 @@
 import type { IR } from '@paseri/paseri/introspect';
-import type ts from 'typescript';
+import type ts from '@typescript/typescript6';
 
 type ObjectIR = Extract<IR, { kind: 'object' }>;
 type FieldIR = ObjectIR['fields'][string];

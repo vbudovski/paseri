@@ -3,7 +3,7 @@
 // whose bytecode exceeds `max_optimized_bytecode_size` (60 KB default) past Maglev — wide schemas hit that gate
 // on the full-validation path. Structurally-identical nested objects share one helper via normalized-body dedup.
 import type { IR } from '@paseri/paseri/introspect';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 import {
     call,
     constStatement,

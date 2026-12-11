@@ -21,8 +21,11 @@ interface ExportTarget {
 
 interface PeerDependency {
     readonly name: string;
-    // The lowest version npm users need, when it differs from the import map's range.
+    // The lowest version npm users need, when it differs from the import map's range. Required for an optional peer,
+    // which the package must not import.
     readonly range?: string;
+    // npm then checks the range against the consumer's copy but doesn't install one on its own.
+    readonly optional?: boolean;
 }
 
 interface ManifestInput {
@@ -32,7 +35,8 @@ interface ManifestInput {
     readonly license: string;
     readonly exports: string | Readonly<Record<string, string>>;
     readonly dependencies: readonly NpmDependency[];
-    // Imported packages to declare as peers, so the consumer's copy is used.
+    // Packages to declare as peers. A required peer is imported, so the consumer's copy is used; an optional one only
+    // has its version checked.
     readonly peerDependencies: readonly PeerDependency[];
     readonly repository: { readonly url: string; readonly directory: string };
 }
@@ -46,6 +50,7 @@ interface NpmManifest {
     readonly exports: Readonly<Record<string, ExportTarget>>;
     readonly dependencies?: Readonly<Record<string, string>>;
     readonly peerDependencies?: Readonly<Record<string, string>>;
+    readonly peerDependenciesMeta?: Readonly<Record<string, { readonly optional: true }>>;
     readonly repository: { readonly type: 'git'; readonly url: string; readonly directory: string };
     readonly publishConfig: { readonly access: 'public' };
 }
@@ -122,6 +127,10 @@ function toNpmExports(exports: string | Readonly<Record<string, string>>): Recor
     );
 }
 
+function optionalMeta(names: readonly string[]): Record<string, { readonly optional: true }> {
+    return Object.fromEntries([...names].sort().map((name) => [name, { optional: true }]));
+}
+
 function sortedRecord(dependencies: readonly NpmDependency[]): Record<string, string> {
     const sorted = [...dependencies].sort((left, right) => (left.name < right.name ? -1 : 1));
     return Object.fromEntries(sorted.map(({ name, range }) => [name, range]));
@@ -129,16 +138,23 @@ function sortedRecord(dependencies: readonly NpmDependency[]): Record<string, st
 
 /** Builds the package.json for one workspace member. */
 function buildManifest(input: ManifestInput): NpmManifest {
-    const peerRanges = new Map(input.peerDependencies.map(({ name, range }) => [name, range]));
-    for (const peerName of peerRanges.keys()) {
-        if (!input.dependencies.some(({ name }) => name === peerName)) {
-            throw new Error(`${input.name} declares "${peerName}" as a peer dependency but never imports it.`);
+    const importedRanges = new Map(input.dependencies.map(({ name, range }) => [name, range]));
+    const peerDependencies = input.peerDependencies.map(({ name, range, optional }) => {
+        if (optional === true && importedRanges.has(name)) {
+            throw new Error(
+                `${input.name} imports "${name}", which it declares as an optional peer dependency. npm doesn't ` +
+                    'install optional peers, so declare it as a dependency or a required peer.',
+            );
         }
-    }
-    const dependencies = input.dependencies.filter(({ name }) => !peerRanges.has(name));
-    const peerDependencies = input.dependencies
-        .filter(({ name }) => peerRanges.has(name))
-        .map((dependency) => ({ name: dependency.name, range: peerRanges.get(dependency.name) ?? dependency.range }));
+        const peerRange = range ?? importedRanges.get(name);
+        if (peerRange === undefined || (optional !== true && !importedRanges.has(name))) {
+            throw new Error(`${input.name} declares "${name}" as a peer dependency but never imports it.`);
+        }
+        return { name, range: peerRange };
+    });
+    const peerNames = new Set(peerDependencies.map(({ name }) => name));
+    const dependencies = input.dependencies.filter(({ name }) => !peerNames.has(name));
+    const optionalPeers = input.peerDependencies.filter(({ optional }) => optional === true).map(({ name }) => name);
     return {
         name: input.name,
         version: input.version,
@@ -148,6 +164,7 @@ function buildManifest(input: ManifestInput): NpmManifest {
         exports: toNpmExports(input.exports),
         ...(dependencies.length === 0 ? {} : { dependencies: sortedRecord(dependencies) }),
         ...(peerDependencies.length === 0 ? {} : { peerDependencies: sortedRecord(peerDependencies) }),
+        ...(optionalPeers.length === 0 ? {} : { peerDependenciesMeta: optionalMeta(optionalPeers) }),
         repository: { type: 'git', url: input.repository.url, directory: input.repository.directory },
         publishConfig: { access: 'public' },
     };
@@ -190,10 +207,36 @@ function publishOrder<T extends PublishablePackage>(packages: readonly T[]): T[]
     return ordered;
 }
 
-function withPeerDependencies(manifest: NpmManifest, peers: readonly (readonly [string, string])[]): NpmManifest {
-    const { repository, publishConfig, ...rest } = manifest;
-    const peerDependencies = sortedRecord(peers.map(([name, range]) => ({ name, range })));
-    return { ...rest, peerDependencies, repository, publishConfig };
+interface Peer {
+    readonly range: string;
+    readonly optional: boolean;
+}
+
+function peersOf(manifest: NpmManifest): Map<string, Peer> {
+    const { peerDependencies = {}, peerDependenciesMeta = {} } = manifest;
+    return new Map(
+        Object.entries(peerDependencies).map(([name, range]) => [
+            name,
+            { range, optional: peerDependenciesMeta[name]?.optional === true },
+        ]),
+    );
+}
+
+function describePeer({ range, optional }: Peer): string {
+    return optional ? `${range}, optional` : range;
+}
+
+function withPeerDependencies(manifest: NpmManifest, peers: ReadonlyMap<string, Peer>): NpmManifest {
+    const { repository, publishConfig, peerDependenciesMeta: _, ...rest } = manifest;
+    const peerDependencies = sortedRecord([...peers].map(([name, { range }]) => ({ name, range })));
+    const optionalPeers = [...peers].filter(([, { optional }]) => optional).map(([name]) => name);
+    return {
+        ...rest,
+        peerDependencies,
+        ...(optionalPeers.length === 0 ? {} : { peerDependenciesMeta: optionalMeta(optionalPeers) }),
+        repository,
+        publishConfig,
+    };
 }
 
 // Yarn resolves a peer only from the package that depends on the peer's owner, so a workspace package has to list the
@@ -201,28 +244,28 @@ function withPeerDependencies(manifest: NpmManifest, peers: readonly (readonly [
 function forwardWorkspacePeers<T extends { readonly manifest: NpmManifest }>(packages: readonly T[]): T[] {
     const forwarded = new Map<string, NpmManifest>();
     for (const { manifest } of publishOrder(packages)) {
-        const { dependencies = {}, peerDependencies = {} } = manifest;
-        const missing = new Map<string, string>();
+        const { dependencies = {} } = manifest;
+        const ownPeers = peersOf(manifest);
+        const missing = new Map<string, Peer>();
         for (const dependency of Object.keys(dependencies)) {
-            for (const [name, range] of Object.entries(forwarded.get(dependency)?.peerDependencies ?? {})) {
-                if (name in dependencies || name in peerDependencies) {
+            const owner = forwarded.get(dependency);
+            for (const [name, peer] of owner === undefined ? [] : peersOf(owner)) {
+                if (name in dependencies || ownPeers.has(name)) {
                     continue;
                 }
                 const other = missing.get(name);
-                if (other !== undefined && other !== range) {
+                if (other !== undefined && (other.range !== peer.range || other.optional !== peer.optional)) {
                     throw new Error(
-                        `${manifest.name} depends on workspace packages that need ${name} at different ranges ` +
-                            `(${other} and ${range}). Use one range for it.`,
+                        `${manifest.name} depends on workspace packages that declare ${name} differently ` +
+                            `(${describePeer(other)} and ${describePeer(peer)}). Declare it the same way in each.`,
                     );
                 }
-                missing.set(name, range);
+                missing.set(name, peer);
             }
         }
         forwarded.set(
             manifest.name,
-            missing.size === 0
-                ? manifest
-                : withPeerDependencies(manifest, [...Object.entries(peerDependencies), ...missing]),
+            missing.size === 0 ? manifest : withPeerDependencies(manifest, new Map([...ownPeers, ...missing])),
         );
     }
     return packages.map((entry) => ({ ...entry, manifest: forwarded.get(entry.manifest.name) ?? entry.manifest }));

@@ -1,5 +1,5 @@
 import type { IR, IRGraph as LibIRGraph } from '@paseri/paseri/introspect';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 import {
     binary,
     block,

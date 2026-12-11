@@ -16,6 +16,7 @@
     "@std/path": "jsr:@std/path@^1.1.6",
     "@std/testing": "jsr:@std/testing@^1.0.21",
     "@sveltejs/acorn-typescript": "npm:@sveltejs/acorn-typescript@^1.0.13",
+    "@typescript/typescript6": "npm:@typescript/typescript6@^6.0.2",
     "@vbudovski/rollup-plugin-transform-regex": "jsr:@vbudovski/rollup-plugin-transform-regex@^0.1.4",
     "acorn": "npm:acorn@^8.19.0",
     "expect-type": "npm:expect-type@^1.4.0",
@@ -23,8 +24,7 @@
     "recheck": "npm:recheck@^4.5.0",
     "regex": "npm:regex@^6.1.0",
     "rollup": "npm:rollup@^4.64.12",
-    "type-fest": "npm:type-fest@^5.10.0",
-    "typescript": "npm:typescript@^6.0.3",
+    "type-fest": "npm:type-fest@^6.0.3",
     "zod": "npm:zod@^4.6.7"
   },
   "tasks": {

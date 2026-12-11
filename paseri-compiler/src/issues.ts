@@ -3,7 +3,7 @@
 // accumulator update (accumulate-sink).
 
 import { issueCodes } from '@paseri/paseri/internal';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 import {
     asConst,
     assign,
