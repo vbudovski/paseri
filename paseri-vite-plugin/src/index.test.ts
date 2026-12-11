@@ -121,6 +121,69 @@ describe('vite build', () => {
         assertParity(validate, runtime, [{ id: 1 }, { id: 0 }, 'nope']);
     });
 
+    it('compiles a refine callback that calls a helper declared in the same file', async () => {
+        const { code, validate } = await buildAndImport('entry-refine-local.ts', 'out-refine-local.mjs');
+        expect(code).toContain('safeParseLocalEven');
+        const runtime = p.number().refine((value) => value % 2 === 0, { code: 'odd' });
+        assertParity(validate, runtime, [2, 3, 'nope']);
+    });
+
+    it('compiles a refine callback by its position, though a function like it uses a name declared again', async () => {
+        const { code, validate } = await buildAndImport('entry-refine-shadowed.ts', 'out-refine-shadowed.mjs');
+        expect(code).toContain('safeParseShort');
+        const runtime = p.string().refine((value) => value.length < 5, { code: 'long' });
+        assertParity(validate, runtime, ['abc', 'abcdef', 7]);
+    });
+
+    it('compiles a refine callback in a folder whose name has parentheses', async () => {
+        const { code, validate } = await buildAndImport('entry-refine-group.ts', 'out-refine-group.mjs');
+        expect(code).toContain('safeParseGroupEven');
+        const runtime = p.number().refine((value) => value % 2 === 0, { code: 'odd' });
+        assertParity(validate, runtime, [2, 3, 'nope']);
+    });
+
+    it('compiles a refine callback that calls an imported helper', async () => {
+        const { code, validate } = await buildAndImport('entry-refine-imported.ts', 'out-refine-imported.mjs');
+        expect(code).toContain('safeParseImportedEven');
+        const runtime = p.number().refine((value) => value % 2 === 0, { code: 'odd' });
+        assertParity(validate, runtime, [2, 3, 'nope']);
+    });
+
+    it('compiles a refine callback passed by name that uses an import', async () => {
+        const { code, validate } = await buildAndImport('entry-refine-named.ts', 'out-refine-named.mjs');
+        expect(code).toContain('safeParseNamedEven');
+        const runtime = p.number().refine((value) => value % 2 === 0, { code: 'odd' });
+        assertParity(validate, runtime, [2, 3, 'nope']);
+    });
+
+    it('compiles a refine callback passed by name from another module', async () => {
+        const { code, validate } = await buildAndImport('entry-refine-elsewhere.ts', 'out-refine-elsewhere.mjs');
+        expect(code).toContain('safeParseElsewhereEven');
+        const runtime = p.number().refine((value) => value % 2 === 0, { code: 'odd' });
+        assertParity(validate, runtime, [2, 3, 'nope']);
+    });
+
+    it('compiles a callback imported under another name that shares its name with one in the schema file', async () => {
+        const { code, validate } = await buildAndImport('entry-refine-renamed.ts', 'out-refine-renamed.mjs');
+        expect(code).toContain('safeParseRenamedEven');
+        const runtime = p.number().refine((value) => value % 2 === 0, { code: 'odd' });
+        assertParity(validate, runtime, [2, 3, 102, 'nope']);
+    });
+
+    it('compiles a typed function-expression callback that uses renamed and default imports', async () => {
+        const { code, validate } = await buildAndImport('entry-refine-aliases.ts', 'out-refine-aliases.mjs');
+        expect(code).toContain('safeParsePositiveEven');
+        const runtime = p.number().refine((value) => value % 2 === 0 && value > 0, { code: 'not_positive_even' });
+        assertParity(validate, runtime, [4, 3, -2, 'nope']);
+    });
+
+    it('compiles a chain transformer that uses imported bindings', async () => {
+        const { code, validate } = await buildAndImport('entry-chain-imported.ts', 'out-chain-imported.mjs');
+        expect(code).toContain('safeParseLength');
+        const runtime = p.string().chain(p.number(), (value) => p.ok(value.length));
+        assertParity(validate, runtime, ['abc', '', 42]);
+    });
+
     it('rejects app code that uses a schema export beyond .safeParse/.parse', async () => {
         await expect(buildEntry('entry-misuse.ts')).rejects.toThrow('User.optional');
     });

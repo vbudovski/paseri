@@ -9,6 +9,7 @@
 
 import type { ParseResult } from '../result.ts';
 import { type ChainSchema, type RefineSchema, Schema } from '../schemas/schema.ts';
+import { callerFile } from './_frame.ts';
 
 // URL of this module itself — used to skip the wrapper's own stack frames
 // when extracting the user's call site. Works for both local file://
@@ -20,29 +21,10 @@ const SELF_URL = import.meta.url;
  * at construction time so we can discard the Error itself and retain just a
  * short string per refine/chain schema. Returns undefined when the host
  * doesn't expose .stack (some embedded engines).
- *
- * The frame regex matches the suffix `URL:line:col[)]` and ignores the
- * prefix, so it works on both V8 ("    at fn (URL:L:C)" / "    at URL:L:C")
- * and SpiderMonkey / JavaScriptCore ("fn@URL:L:C" / "@URL:L:C") formats.
  */
 function captureCallerFile(): string | undefined {
     const stack = new Error().stack;
-    if (stack === undefined) {
-        return undefined;
-    }
-    const framePattern = /([a-z][a-z+\-.]*:\/\/[^\s()]+|\/[^\s()]+):\d+:\d+\)?\s*$/i;
-    for (const line of stack.split('\n')) {
-        const match = framePattern.exec(line);
-        if (match === null) {
-            continue;
-        }
-        const file = match[1];
-        if (file === SELF_URL) {
-            continue;
-        }
-        return file;
-    }
-    return undefined;
+    return stack === undefined ? undefined : callerFile(stack, SELF_URL);
 }
 
 const baseRefine = Schema.prototype.refine;

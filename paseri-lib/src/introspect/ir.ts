@@ -96,6 +96,15 @@ interface SerializedCallback {
      * construction time. Used by paseri-compiler's source-file resolver to look up free identifiers.
      */
     readonly callSiteFile?: string;
+    /**
+     * Where the callback is defined: the URL of its file, where paseri-compiler looks up free identifiers in
+     * place of `callSiteFile`, and the line and column, both from 1, of its first name that isn't a type, such as its
+     * own name or its first parameter.
+     */
+    readonly definitionSite?: {
+        readonly file: string;
+        readonly position?: { readonly line: number; readonly column: number };
+    };
 }
 
 /** How an `object` node treats keys not declared in its schema: drop them, reject them, or pass them through. */

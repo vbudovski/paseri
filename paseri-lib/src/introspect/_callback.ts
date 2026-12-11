@@ -3,28 +3,56 @@ import type { SerializedCallback } from './ir.ts';
 
 class CallbackAnalysisError extends Error {}
 
+// Loaders such as Vite's module runner rename imports before code runs, so `toString()` loses their original names.
+// @paseri/vite-plugin and @paseri/compiler/register attach each callback's source from before that rewrite, the file
+// defining it, and where in that file, under these keys.
+const RECORDED_SOURCE = Symbol.for('paseri.callbackSource');
+const RECORDED_FILE = Symbol.for('paseri.callbackFile');
+const RECORDED_POSITION = Symbol.for('paseri.callbackPosition');
+
+function isCount(value: unknown): value is number {
+    return typeof value === 'number' && Number.isInteger(value) && value >= 1;
+}
+
+function recordedPosition(recorded: unknown): { line: number; column: number } | undefined {
+    if (typeof recorded !== 'object' || recorded === null) {
+        return undefined;
+    }
+    const line: unknown = Reflect.get(recorded, 'line');
+    const column: unknown = Reflect.get(recorded, 'column');
+    return isCount(line) && isCount(column) ? { line, column } : undefined;
+}
+
 /**
  * Serialises a refine/chain callback into its source, name, arity, parameter names, and free identifiers by parsing
- * `predicate.toString()`. Throws `CallbackAnalysisError` for native/bound functions (`[native code]`) and for source
- * that doesn't parse back into a function.
+ * its recorded source, or else `predicate.toString()`, adding the file recorded as defining it and where. Throws
+ * `CallbackAnalysisError` for native/bound functions (`[native code]`) and for source that doesn't parse back into a
+ * function.
  */
 function analyzeCallback(predicate: (...args: never[]) => unknown): SerializedCallback {
-    const source = predicate.toString();
+    const recorded: unknown = Reflect.get(predicate, RECORDED_SOURCE);
+    const source = typeof recorded === 'string' ? recorded : predicate.toString();
     if (source.includes('[native code]')) {
         throw new CallbackAnalysisError('predicate is a native or bound function');
     }
     const sourceFile = ts.createSourceFile('_callback.ts', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
     const functionNode = findFunctionNode(sourceFile);
     if (functionNode === undefined) {
-        throw new CallbackAnalysisError('predicate.toString() did not yield a parseable function expression');
+        throw new CallbackAnalysisError("the predicate's source did not parse as a function expression");
     }
-    return {
+    const analyzed: SerializedCallback = {
         source,
         name: predicate.name,
         arity: predicate.length,
         parameterNames: collectParameterNames(functionNode),
         freeIdentifiers: collectFreeIdentifiers(functionNode),
     };
+    const file: unknown = Reflect.get(predicate, RECORDED_FILE);
+    if (typeof file !== 'string') {
+        return analyzed;
+    }
+    const position = recordedPosition(Reflect.get(predicate, RECORDED_POSITION));
+    return { ...analyzed, definitionSite: position === undefined ? { file } : { file, position } };
 }
 
 /**

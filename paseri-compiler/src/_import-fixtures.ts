@@ -10,5 +10,14 @@ function isNonEmpty(value: string): boolean {
     return value.length > 0;
 }
 
+// resolver.test.ts declares functions with these names that call them.
+function isTrimmed(value: string): boolean {
+    return value.trim() === value;
+}
+
+function isUpper(value: string): boolean {
+    return value.toUpperCase() === value;
+}
+
 export default isPositive;
-export { isNonEmpty };
+export { isNonEmpty, isTrimmed, isUpper };

@@ -5,6 +5,7 @@
 // with a clear error. It is a single-module heuristic — direct member access and destructuring on schema
 // bindings — not full dataflow, so it catches the common mistakes, not values routed through other variables.
 import { parseSync } from 'vite';
+import { type AstNode, identifierName, isNode, walk } from './ast.ts';
 import { SCHEMA_SUFFIX } from './constants.ts';
 
 const ALLOWED_MEMBERS: ReadonlySet<string> = new Set(['safeParse', 'parse', '~standard']);
@@ -21,41 +22,9 @@ function isSchemaSource(specifier: string): boolean {
     return path.endsWith(SCHEMA_BASE);
 }
 
-interface AstNode {
-    readonly type: string;
-    readonly [key: string]: unknown;
-}
-
 interface SchemaBindings {
     readonly named: ReadonlySet<string>;
     readonly namespace: ReadonlySet<string>;
-}
-
-function isNode(value: unknown): value is AstNode {
-    return typeof value === 'object' && value !== null && typeof (value as { type?: unknown }).type === 'string';
-}
-
-function walk(value: unknown, visit: (node: AstNode) => void): void {
-    if (Array.isArray(value)) {
-        for (const item of value) {
-            walk(item, visit);
-        }
-        return;
-    }
-    if (!isNode(value)) {
-        return;
-    }
-    visit(value);
-    for (const key of Object.keys(value)) {
-        walk(value[key], visit);
-    }
-}
-
-function identifierName(value: unknown): string | undefined {
-    if (isNode(value) && value.type === 'Identifier' && typeof value.name === 'string') {
-        return value.name;
-    }
-    return undefined;
 }
 
 function literalStringValue(value: unknown): string | undefined {

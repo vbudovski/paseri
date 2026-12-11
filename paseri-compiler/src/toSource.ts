@@ -87,9 +87,10 @@ interface ToSourceOptions {
      */
     readonly name: string;
     /**
-     * Bare module specifiers (e.g., `'zod'`, `'@scope/pkg'`) the caller has verified will resolve where the generated
-     * module is consumed. Any bare specifier the resolver encounters that isn't in this list throws at compile time,
-     * so typos and unverified packages can't silently slip through into the generated output.
+     * Packages that `refine` and `chain` callbacks may import from. The compiled module repeats these imports, so each
+     * package must be installed wherever it runs. A callback that imports from any other package, directly or through a
+     * helper, fails to compile. Imports from your own files need no listing, and `@paseri/paseri` is always allowed,
+     * including its subpaths and its `jsr:` and `npm:` forms.
      */
     readonly trustedBareSpecifiers?: readonly string[];
 }

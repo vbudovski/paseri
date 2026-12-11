@@ -133,6 +133,30 @@ const source = toSource(schema.toIR(), { name: 'Greeting' });
 // Write `source` to a file (e.g. `greeting.ts`) as part of your build.
 ```
 
+### Callbacks passed by name
+
+The compiler copies each `refine` and `chain` callback into the generated module, along with the functions, constants and imports it uses from the top level of the file that defines it. An inline callback needs no setup. For a callback passed by name, such as one imported from another file, load `@paseri/compiler/register` before your build script, so the compiler knows which file defines it:
+
+<Tabs syncKey="runtime">
+    <TabItem label="Node" icon="node">
+        ```shell
+        node --import @paseri/compiler/register build.ts
+        ```
+    </TabItem>
+    <TabItem label="Deno" icon="deno">
+        ```shell
+        deno run --preload @paseri/compiler/register build.ts
+        ```
+    </TabItem>
+    <TabItem label="Bun" icon="bun">
+        ```shell
+        bun --preload @paseri/compiler/register build.ts
+        ```
+    </TabItem>
+</Tabs>
+
+This needs Node 22.18, Deno 2.8.3 or Bun 1.2.22, or later. On Bun 1.4.5 and earlier, CommonJS files don't run while the register module is loaded ([oven-sh/bun#50205](https://github.com/oven-sh/bun/issues/50205)). With tsx, run `tsx --import @paseri/compiler/register build.ts` in a package with `"type": "module"`; the register module doesn't work in a CommonJS package. Without the register module, a callback passed by name compiles only if the schema's own file defines it, and otherwise fails with `Cannot compile refine/chain callback`.
+
 ### Using the generated module
 
 The generated module exports a single object named after the schema (here, `Greeting`) that mirrors the runtime schema's [parsing interface](/reference/schema/common/), so it is a **drop-in replacement** for validation.
