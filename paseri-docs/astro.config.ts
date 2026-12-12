@@ -53,6 +53,9 @@ const config: ReturnType<typeof defineConfig> = defineConfig({
         }),
     },
     vite: {
+        // Vite's dependency scan doesn't read deno.json's `jsxImportSource`, and @preact/preset-vite
+        // doesn't set one for it, so without this the scan looks for React and fails.
+        optimizeDeps: { rolldownOptions: { transform: { jsx: { runtime: 'automatic', importSource: 'preact' } } } },
         css: {
             // charts.css has `@property` rules that lightningcss rejects; errorRecovery drops them with a warning
             // instead of failing the build.
