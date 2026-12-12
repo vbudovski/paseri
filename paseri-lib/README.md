@@ -1,7 +1,8 @@
 [![Coverage](https://gist.githubusercontent.com/vbudovski/80548a1b87f9f00fe1ae426ca6a2a517/raw/vbudovski_paseri_main-coverage.svg)](https://github.com/vbudovski/paseri/actions/workflows/release.yml)
 [![Bundle Size](https://gist.githubusercontent.com/vbudovski/80548a1b87f9f00fe1ae426ca6a2a517/raw/vbudovski_paseri_main-bundlesize.svg)](https://github.com/vbudovski/paseri/actions/workflows/release.yml)
-[![JSR](https://jsr.io/badges/@paseri/paseri)](https://jsr.io/@paseri/paseri)
+[![JSR](https://img.shields.io/jsr/v/@paseri/paseri?logo=jsr)](https://jsr.io/@paseri/paseri)
 [![JSR Score](https://jsr.io/badges/@paseri/paseri/score)](https://jsr.io/@paseri/paseri)
+[![npm](https://img.shields.io/npm/v/@paseri/paseri?logo=npm)](https://www.npmjs.com/package/@paseri/paseri)
 
 ---
 

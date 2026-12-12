@@ -1,6 +1,7 @@
 [![Coverage](https://gist.githubusercontent.com/vbudovski/80548a1b87f9f00fe1ae426ca6a2a517/raw/vbudovski_paseri-compiler_main-coverage.svg)](https://github.com/vbudovski/paseri/actions/workflows/release.yml)
-[![JSR](https://jsr.io/badges/@paseri/compiler)](https://jsr.io/@paseri/compiler)
+[![JSR](https://img.shields.io/jsr/v/@paseri/compiler?logo=jsr)](https://jsr.io/@paseri/compiler)
 [![JSR Score](https://jsr.io/badges/@paseri/compiler/score)](https://jsr.io/@paseri/compiler)
+[![npm](https://img.shields.io/npm/v/@paseri/compiler?logo=npm)](https://www.npmjs.com/package/@paseri/compiler)
 
 ---
 
