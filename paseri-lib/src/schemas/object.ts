@@ -1,4 +1,4 @@
-import type { IsEqual, Merge, NonEmptyObject, TupleToUnion } from 'type-fest';
+import type { IsEqual, Merge, NonEmptyObject, ObjectMerge, PickIndexSignature, TupleToUnion } from 'type-fest';
 import type { HasDefaultField, Infer, IsOptionalField } from '../infer.ts';
 import { addIssue, issueCodes, type LeafNode, type TreeNode } from '../issue.ts';
 import { type InternalParseResult, isParseSuccess } from '../result.ts';
@@ -58,14 +58,24 @@ type UnwrapSomeOptional<ShapeType, Keys extends keyof ShapeType> = {
     [K in keyof ShapeType]: K extends Keys ? UnwrapOptional<ShapeType[K]> : ShapeType[K];
 };
 
-// TypeScript types a generic object spread as the intersection `DestinationShapeType & SourceShapeType`, which
-// collapses conflicting keys, whereas the runtime spread lets `source` win — exactly type-fest's `Merge`. The
-// compiler only accepts that assertion under plain record bounds, so the cast is confined to this helper.
+// A source with an index signature might hold any key, so `ObjectMerge` types a key it may override as both fields'
+// types. Other sources use `Merge`: `ObjectMerge` drops `readonly`, and restoring it made type-checking long merge()
+// chains exponentially slow. `Extract` restates the shape bound, which TypeScript can't see through `ObjectMerge`
+// while its arguments are generic.
+type MergeShapes<
+    DestinationShapeType extends Record<PropertyKey, AnySchemaType>,
+    SourceShapeType extends Record<PropertyKey, AnySchemaType>,
+> = [keyof PickIndexSignature<SourceShapeType>] extends [never]
+    ? Merge<DestinationShapeType, SourceShapeType>
+    : Extract<ObjectMerge<DestinationShapeType, SourceShapeType>, Record<PropertyKey, AnySchemaType>>;
+
+// TypeScript types a generic spread as the intersection `DestinationShapeType & SourceShapeType`, which collapses
+// conflicting keys and can't be related to `MergeShapes`, so the cast is confined to this helper.
 function mergeShapes<
-    DestinationShapeType extends Record<string, unknown>,
-    SourceShapeType extends Record<string, unknown>,
->(destination: DestinationShapeType, source: SourceShapeType): Merge<DestinationShapeType, SourceShapeType> {
-    return { ...destination, ...source } as Merge<DestinationShapeType, SourceShapeType>;
+    DestinationShapeType extends Record<PropertyKey, AnySchemaType>,
+    SourceShapeType extends Record<PropertyKey, AnySchemaType>,
+>(destination: DestinationShapeType, source: SourceShapeType): MergeShapes<DestinationShapeType, SourceShapeType> {
+    return { ...destination, ...source } as MergeShapes<DestinationShapeType, SourceShapeType>;
 }
 
 class ObjectSchema<ShapeType extends Record<PropertyKey, AnySchemaType>> extends Schema<Infer<ShapeType>> {
@@ -372,7 +382,7 @@ class ObjectSchema<ShapeType extends Record<PropertyKey, AnySchemaType>> extends
     }
     merge<ShapeTypeOther extends ValidShapeType<ShapeTypeOther>>(
         other: ObjectSchema<ShapeTypeOther>,
-    ): ObjectSchema<Merge<ShapeType, ShapeTypeOther>> {
+    ): ObjectSchema<MergeShapes<ShapeType, ShapeTypeOther>> {
         const merged = new ObjectSchema(mergeShapes(this._shape, other._shape), true);
         merged._mode = other._mode;
 

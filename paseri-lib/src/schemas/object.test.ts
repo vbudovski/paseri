@@ -857,6 +857,63 @@ describe('merge', () => {
         );
     });
 
+    it('types an overlap with an index-signature shape as either field', () => {
+        const shapeOther: Record<string, ReturnType<typeof p.number>> = { foo: p.number() };
+        const schemaMerged = p.object({ foo: p.string() }).merge(p.object(shapeOther));
+
+        const result = schemaMerged.safeParse({ foo: 1 });
+        if (result.ok) {
+            expectTypeOf(result.value).toEqualTypeOf<{ [x: string]: string | number; foo: string | number }>();
+            expect(result.value).toEqual({ foo: 1 });
+        } else {
+            expect(result.ok).toBeTruthy();
+        }
+    });
+
+    it('types a field an index-signature shape may override as optional when either side is', () => {
+        const numberShape: Record<string, ReturnType<typeof p.number>> = { bar: p.number() };
+        const optionalNumberShape: Record<string, ReturnType<ReturnType<typeof p.number>['optional']>> = {
+            bar: p.number().optional(),
+        };
+        const optionalDestination = p.object({ foo: p.string().optional() }).merge(p.object(numberShape));
+        const optionalSource = p.object({ foo: p.string() }).merge(p.object(optionalNumberShape));
+
+        const result = optionalDestination.safeParse({ bar: 1 });
+        if (result.ok) {
+            expectTypeOf(result.value).toEqualTypeOf<{
+                [x: string]: string | number | undefined;
+                foo?: string | number | undefined;
+            }>();
+            expect(result.value).toEqual({ bar: 1 });
+        } else {
+            expect(result.ok).toBeTruthy();
+        }
+        expectTypeOf<p.Infer<typeof optionalSource>>().toEqualTypeOf<{
+            [x: string]: string | number | undefined;
+            foo?: string | number | undefined;
+        }>();
+    });
+
+    it('keeps readonly fields of as-const shapes', () => {
+        const schemaMerged = p
+            .object({ foo: p.string(), bar: p.string() } as const)
+            .merge(p.object({ bar: p.number(), baz: p.number() }))
+            .merge(p.object({ qux: p.boolean() } as const));
+
+        const result = schemaMerged.safeParse({ foo: 'a', bar: 1, baz: 2, qux: true });
+        if (result.ok) {
+            expectTypeOf(result.value).toEqualTypeOf<{
+                readonly foo: string;
+                bar: number;
+                baz: number;
+                readonly qux: boolean;
+            }>();
+            expect(result.value).toEqual({ foo: 'a', bar: 1, baz: 2, qux: true });
+        } else {
+            expect(result.ok).toBeTruthy();
+        }
+    });
+
     it('adopts strip from merged schema', () => {
         const schema = p.object({ foo: p.string() }).strict();
         const schemaOther = p.object({ foo: p.number() }).strip();
