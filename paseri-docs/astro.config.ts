@@ -83,10 +83,12 @@ const config: ReturnType<typeof defineConfig> = defineConfig({
             }),
             {
                 // Deno's ESM loader can't resolve Astro's virtual `astro:*`
-                // imports that survive into the prerender/SSR chunk, so we
-                // inline the renderer there. During build we inline
-                // everything; in dev we limit the list because forcing every
-                // CJS dep through Vite's SSR transform breaks (e.g. `cookie`).
+                // imports, and Astro picks the packages Vite inlines by reading
+                // package.json, which this Deno project doesn't have. Builds
+                // inline everything. Dev can't, because CJS deps break under
+                // Vite's SSR transform (e.g. `cookie`), so it inlines the Astro
+                // and Preact families by pattern, leaving out Astro's compiler,
+                // which loads a native binding the same way Sätteri does.
                 name: 'inline-deps-for-deno-prerender',
                 enforce: 'post',
                 configEnvironment(name, _config, { command }) {
@@ -100,13 +102,9 @@ const config: ReturnType<typeof defineConfig> = defineConfig({
                                     command === 'build'
                                         ? true
                                         : [
-                                              '@astrojs/preact',
-                                              'preact',
-                                              'preact/hooks',
-                                              'preact/jsx-runtime',
-                                              'preact-render-to-string',
-                                              '@preact/signals',
-                                              '@preact/signals-core',
+                                              /^@astrojs\/(?!compiler-)/,
+                                              /^@preact\//,
+                                              /^preact(-render-to-string)?(\/|$)/,
                                           ],
                             },
                         };
