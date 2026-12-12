@@ -1,4 +1,4 @@
-import type { IsLiteral } from 'type-fest';
+import type { IsLiteral, IsUnion } from 'type-fest';
 import { issueCodes, type LeafNode } from '../issue.ts';
 import type { InternalParseResult } from '../result.ts';
 import { primitiveToString } from '../utils.ts';
@@ -6,12 +6,15 @@ import { Schema } from './schema.ts';
 
 type LiteralType = string | number | bigint | boolean;
 
+// `IsLiteral` is also true for a union of literals, such as a whole enum, but the schema holds one runtime value.
+type SingleLiteral<T> = IsLiteral<T> extends true ? (IsUnion<T> extends true ? never : T) : never;
+
 class LiteralSchema<OutputType extends LiteralType> extends Schema<OutputType> {
     private readonly _value: OutputType;
 
     private readonly issues;
 
-    constructor(value: IsLiteral<OutputType> extends true ? OutputType : never) {
+    constructor(value: SingleLiteral<OutputType>) {
         super();
 
         this._value = value;
@@ -25,7 +28,7 @@ class LiteralSchema<OutputType extends LiteralType> extends Schema<OutputType> {
         } as const satisfies Record<string, LeafNode>;
     }
     protected _clone(): LiteralSchema<OutputType> {
-        return new LiteralSchema(this._value as IsLiteral<OutputType> extends true ? OutputType : never);
+        return new LiteralSchema(this._value as SingleLiteral<OutputType>);
     }
     _parse(value: unknown, _depth: number, _maxDepth: number): InternalParseResult<OutputType> {
         if (value === this._value) {

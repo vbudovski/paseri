@@ -42,13 +42,14 @@ type HasDefaultField<SchemaType> =
             ? HasDefaultField<InnerSchemaType>
             : false;
 
+// A field can be a union of schemas (merge() with an index-signature shape), so a key is optional when any member is.
 type InferObjectOptional<SchemaType> = {
-    [Key in keyof SchemaType as IsOptionalField<SchemaType[Key]> extends true
+    [Key in keyof SchemaType as true extends IsOptionalField<SchemaType[Key]>
         ? Key
         : never]?: SchemaType[Key] extends Schema<infer OutputType> ? OutputType : never;
 };
 type InferObjectRequired<SchemaType> = {
-    [Key in keyof SchemaType as IsOptionalField<SchemaType[Key]> extends true
+    [Key in keyof SchemaType as true extends IsOptionalField<SchemaType[Key]>
         ? never
         : Key]: SchemaType[Key] extends Schema<infer OutputType> ? OutputType : never;
 };
