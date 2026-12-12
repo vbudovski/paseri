@@ -210,3 +210,32 @@ it('accepts nullable values', () => {
         }),
     );
 });
+
+it('rejects a value that is not a single literal', () => {
+    enum Environment {
+        Development = 'development',
+        Production = 'production',
+    }
+
+    expectTypeOf(p.literal<string>)
+        .parameter(0)
+        .toBeNever();
+    expectTypeOf(p.literal<'development' | 'production'>)
+        .parameter(0)
+        .toBeNever();
+    expectTypeOf(p.literal<Environment>)
+        .parameter(0)
+        .toBeNever();
+    expectTypeOf(p.literal<boolean>)
+        .parameter(0)
+        .toBeNever();
+    expectTypeOf(p.literal<'development'>)
+        .parameter(0)
+        .toEqualTypeOf<'development'>();
+    expectTypeOf(p.literal<Environment.Production>)
+        .parameter(0)
+        .toEqualTypeOf<Environment.Production>();
+    expectTypeOf(p.literal<true>)
+        .parameter(0)
+        .toEqualTypeOf<true>();
+});
