@@ -32,6 +32,8 @@ yarn add @paseri/paseri @paseri/compiler
 npm install @paseri/paseri @paseri/compiler
 ```
 
+`@paseri/compiler` is also on [JSR](https://jsr.io/@paseri/compiler).
+
 ## Usage
 
 Compile a schema to a TypeScript module:

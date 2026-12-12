@@ -33,6 +33,8 @@ yarn add @paseri/paseri @paseri/vite-plugin
 npm install @paseri/paseri @paseri/vite-plugin
 ```
 
+`@paseri/vite-plugin` is also on [JSR](https://jsr.io/@paseri/vite-plugin).
+
 ## Usage
 
 Register the plugin in your Vite config:

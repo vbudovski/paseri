@@ -36,6 +36,8 @@ yarn add @paseri/paseri
 npm install @paseri/paseri
 ```
 
+Paseri is also on [JSR](https://jsr.io/@paseri/paseri).
+
 ## Acknowledgements
 
 ### Zod
