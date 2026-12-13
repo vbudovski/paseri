@@ -123,7 +123,8 @@ describe('extract', () => {
     it('is immutable', () => {
         const original = p.enum('red', 'green', 'blue');
         const extracted = original.extract('red');
-        expect(extracted).not.toBe(original);
+        expect(original.safeParse('green').ok).toBe(true);
+        expect(extracted.safeParse('green').ok).toBe(false);
     });
 });
 
@@ -152,6 +153,7 @@ describe('exclude', () => {
     it('is immutable', () => {
         const original = p.enum('red', 'green', 'blue');
         const excluded = original.exclude('red');
-        expect(excluded).not.toBe(original);
+        expect(original.safeParse('red').ok).toBe(true);
+        expect(excluded.safeParse('red').ok).toBe(false);
     });
 });

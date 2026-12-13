@@ -149,7 +149,9 @@ for (const check of lengthBoundChecks) {
         it('is immutable', () => {
             const original = p.string();
             const modified = check.apply(original, 3);
-            expect(modified).not.toEqual(original);
+            const outOfRange = check.accepts(2, 3) ? 'abcd' : 'ab';
+            expect(original.safeParse(outOfRange).ok).toBe(true);
+            expect(modified.safeParse(outOfRange).ok).toBe(false);
         });
     });
 }
@@ -244,7 +246,8 @@ describe('length', () => {
     it('is immutable', () => {
         const original = p.string();
         const modified = original.length(3);
-        expect(modified).not.toEqual(original);
+        expect(original.safeParse('ab').ok).toBe(true);
+        expect(modified.safeParse('ab').ok).toBe(false);
     });
 });
 
@@ -315,9 +318,11 @@ describe('email', () => {
     it('is immutable', () => {
         const original = p.string();
         const modified = original.email();
-        expect(modified).not.toEqual(original);
-        const branched = modified.min(1);
-        expect(branched).not.toEqual(modified);
+        const branched = modified.min(12);
+        expect(original.safeParse('plainaddress').ok).toBe(true);
+        expect(modified.safeParse('plainaddress').ok).toBe(false);
+        expect(modified.safeParse('foo@a-b.com').ok).toBe(true);
+        expect(branched.safeParse('foo@a-b.com').ok).toBe(false);
     });
 });
 
@@ -479,9 +484,11 @@ describe('url', () => {
     it('is immutable', () => {
         const original = p.string();
         const modified = original.url();
-        expect(modified).not.toEqual(original);
-        const branched = modified.min(1);
-        expect(branched).not.toEqual(modified);
+        const branched = modified.min(20);
+        expect(original.safeParse('not a url').ok).toBe(true);
+        expect(modified.safeParse('not a url').ok).toBe(false);
+        expect(modified.safeParse('https://example.com').ok).toBe(true);
+        expect(branched.safeParse('https://example.com').ok).toBe(false);
     });
 });
 
@@ -530,9 +537,11 @@ describe('emoji', () => {
     it('is immutable', () => {
         const original = p.string();
         const modified = original.emoji();
-        expect(modified).not.toEqual(original);
-        const branched = modified.min(1);
-        expect(branched).not.toEqual(modified);
+        const branched = modified.min(10);
+        expect(original.safeParse('a').ok).toBe(true);
+        expect(modified.safeParse('a').ok).toBe(false);
+        expect(modified.safeParse('😀').ok).toBe(true);
+        expect(branched.safeParse('😀').ok).toBe(false);
     });
 });
 
@@ -613,9 +622,11 @@ describe('uuid', () => {
     it('is immutable', () => {
         const original = p.string();
         const modified = original.uuid();
-        expect(modified).not.toEqual(original);
-        const branched = modified.min(1);
-        expect(branched).not.toEqual(modified);
+        const branched = modified.min(37);
+        expect(original.safeParse('not a uuid').ok).toBe(true);
+        expect(modified.safeParse('not a uuid').ok).toBe(false);
+        expect(modified.safeParse('123e4567-e89b-12d3-a456-426614174000').ok).toBe(true);
+        expect(branched.safeParse('123e4567-e89b-12d3-a456-426614174000').ok).toBe(false);
     });
 });
 
@@ -684,9 +695,11 @@ describe('nanoid', () => {
     it('is immutable', () => {
         const original = p.string();
         const modified = original.nanoid();
-        expect(modified).not.toEqual(original);
-        const branched = modified.min(1);
-        expect(branched).not.toEqual(modified);
+        const branched = modified.min(22);
+        expect(original.safeParse('not a nanoid!').ok).toBe(true);
+        expect(modified.safeParse('not a nanoid!').ok).toBe(false);
+        expect(modified.safeParse('V1StGXR8_Z5jdHi6B-myT').ok).toBe(true);
+        expect(branched.safeParse('V1StGXR8_Z5jdHi6B-myT').ok).toBe(false);
     });
 });
 
@@ -758,7 +771,9 @@ for (const check of substringChecks) {
         it('is immutable', () => {
             const original = p.string();
             const modified = check.apply(original, 'foo');
-            expect(modified).not.toEqual(original);
+            const outOfRange = 'bar';
+            expect(original.safeParse(outOfRange).ok).toBe(true);
+            expect(modified.safeParse(outOfRange).ok).toBe(false);
         });
     });
 }
@@ -848,9 +863,11 @@ describe('date (string)', () => {
     it('is immutable', () => {
         const original = p.string();
         const modified = original.date();
-        expect(modified).not.toEqual(original);
-        const branched = modified.min(1);
-        expect(branched).not.toEqual(modified);
+        const branched = modified.min(11);
+        expect(original.safeParse('not a date').ok).toBe(true);
+        expect(modified.safeParse('not a date').ok).toBe(false);
+        expect(modified.safeParse('2020-01-01').ok).toBe(true);
+        expect(branched.safeParse('2020-01-01').ok).toBe(false);
     });
 });
 
@@ -980,9 +997,11 @@ describe('time', () => {
     it('is immutable', () => {
         const original = p.string();
         const modified = original.time();
-        expect(modified).not.toEqual(original);
-        const branched = modified.min(1);
-        expect(branched).not.toEqual(modified);
+        const branched = modified.min(9);
+        expect(original.safeParse('not a time').ok).toBe(true);
+        expect(modified.safeParse('not a time').ok).toBe(false);
+        expect(modified.safeParse('01:02:03').ok).toBe(true);
+        expect(branched.safeParse('01:02:03').ok).toBe(false);
     });
 });
 
@@ -1094,9 +1113,11 @@ describe('datetime', () => {
     it('is immutable', () => {
         const original = p.string();
         const modified = original.datetime();
-        expect(modified).not.toEqual(original);
-        const branched = modified.min(1);
-        expect(branched).not.toEqual(modified);
+        const branched = modified.min(25);
+        expect(original.safeParse('not a datetime').ok).toBe(true);
+        expect(modified.safeParse('not a datetime').ok).toBe(false);
+        expect(modified.safeParse('2020-01-02T01:02:03.123Z').ok).toBe(true);
+        expect(branched.safeParse('2020-01-02T01:02:03.123Z').ok).toBe(false);
     });
 });
 
@@ -1206,9 +1227,11 @@ describe('ip', () => {
     it('is immutable', () => {
         const original = p.string();
         const modified = original.ip();
-        expect(modified).not.toEqual(original);
-        const branched = modified.min(1);
-        expect(branched).not.toEqual(modified);
+        const branched = modified.min(12);
+        expect(original.safeParse('not an ip').ok).toBe(true);
+        expect(modified.safeParse('not an ip').ok).toBe(false);
+        expect(modified.safeParse('192.168.0.1').ok).toBe(true);
+        expect(branched.safeParse('192.168.0.1').ok).toBe(false);
     });
 });
 
@@ -1307,9 +1330,11 @@ describe('cidr', () => {
     it('is immutable', () => {
         const original = p.string();
         const modified = original.cidr();
-        expect(modified).not.toEqual(original);
-        const branched = modified.min(1);
-        expect(branched).not.toEqual(modified);
+        const branched = modified.min(15);
+        expect(original.safeParse('not a cidr').ok).toBe(true);
+        expect(modified.safeParse('not a cidr').ok).toBe(false);
+        expect(modified.safeParse('192.168.0.0/24').ok).toBe(true);
+        expect(branched.safeParse('192.168.0.0/24').ok).toBe(false);
     });
 });
 
@@ -1382,9 +1407,11 @@ describe('regex', () => {
     it('is immutable', () => {
         const original = p.string();
         const modified = original.regex(/a+/);
-        expect(modified).not.toEqual(original);
-        const branched = modified.min(1);
-        expect(branched).not.toEqual(modified);
+        const branched = modified.min(2);
+        expect(original.safeParse('b').ok).toBe(true);
+        expect(modified.safeParse('b').ok).toBe(false);
+        expect(modified.safeParse('a').ok).toBe(true);
+        expect(branched.safeParse('a').ok).toBe(false);
     });
 });
 

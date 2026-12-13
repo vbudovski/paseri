@@ -101,7 +101,9 @@ for (const check of boundChecks) {
         it('is immutable', () => {
             const original = p.bigint();
             const modified = check.apply(original, 3n);
-            expect(modified).not.toEqual(original);
+            const outOfRange = check.accepts(2n, 3n) ? 4n : 2n;
+            expect(original.safeParse(outOfRange).ok).toBe(true);
+            expect(modified.safeParse(outOfRange).ok).toBe(false);
         });
     });
 }

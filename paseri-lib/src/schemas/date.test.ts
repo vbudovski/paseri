@@ -93,9 +93,13 @@ describe('min', () => {
     it('is immutable', () => {
         const original = p.date();
         const modified = original.min(new Date(2020, 0, 1));
-        expect(modified).not.toEqual(original);
         const branched = modified.max(new Date(2025, 0, 1));
-        expect(branched).not.toEqual(modified);
+        const rejectedByModified = new Date(2019, 0, 1);
+        const rejectedByBranched = new Date(2026, 0, 1);
+        expect(original.safeParse(rejectedByModified).ok).toBe(true);
+        expect(modified.safeParse(rejectedByModified).ok).toBe(false);
+        expect(modified.safeParse(rejectedByBranched).ok).toBe(true);
+        expect(branched.safeParse(rejectedByBranched).ok).toBe(false);
     });
 
     it('clones the bound value', () => {
@@ -144,9 +148,13 @@ describe('max', () => {
     it('is immutable', () => {
         const original = p.date();
         const modified = original.max(new Date(2025, 0, 1));
-        expect(modified).not.toEqual(original);
         const branched = modified.min(new Date(2020, 0, 1));
-        expect(branched).not.toEqual(modified);
+        const rejectedByModified = new Date(2026, 0, 1);
+        const rejectedByBranched = new Date(2019, 0, 1);
+        expect(original.safeParse(rejectedByModified).ok).toBe(true);
+        expect(modified.safeParse(rejectedByModified).ok).toBe(false);
+        expect(modified.safeParse(rejectedByBranched).ok).toBe(true);
+        expect(branched.safeParse(rejectedByBranched).ok).toBe(false);
     });
 
     it('clones the bound value', () => {
