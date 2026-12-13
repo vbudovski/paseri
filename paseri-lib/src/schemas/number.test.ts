@@ -114,7 +114,9 @@ for (const check of boundChecks) {
         it('is immutable', () => {
             const original = p.number();
             const modified = check.apply(original, 3);
-            expect(modified).not.toEqual(original);
+            const outOfRange = check.accepts(2, 3) ? 4 : 2;
+            expect(original.safeParse(outOfRange).ok).toBe(true);
+            expect(modified.safeParse(outOfRange).ok).toBe(false);
         });
     });
 }
@@ -195,9 +197,13 @@ describe('int', () => {
     it('is immutable', () => {
         const original = p.number();
         const modified = original.int();
-        expect(modified).not.toEqual(original);
         const branched = modified.gte(0);
-        expect(branched).not.toEqual(modified);
+        const rejectedByModified = 1.5;
+        const rejectedByBranched = -1;
+        expect(original.safeParse(rejectedByModified).ok).toBe(true);
+        expect(modified.safeParse(rejectedByModified).ok).toBe(false);
+        expect(modified.safeParse(rejectedByBranched).ok).toBe(true);
+        expect(branched.safeParse(rejectedByBranched).ok).toBe(false);
     });
 });
 
@@ -239,9 +245,13 @@ describe('finite', () => {
     it('is immutable', () => {
         const original = p.number();
         const modified = original.finite();
-        expect(modified).not.toEqual(original);
         const branched = modified.gte(0);
-        expect(branched).not.toEqual(modified);
+        const rejectedByModified = Number.POSITIVE_INFINITY;
+        const rejectedByBranched = -1;
+        expect(original.safeParse(rejectedByModified).ok).toBe(true);
+        expect(modified.safeParse(rejectedByModified).ok).toBe(false);
+        expect(modified.safeParse(rejectedByBranched).ok).toBe(true);
+        expect(branched.safeParse(rejectedByBranched).ok).toBe(false);
     });
 });
 
@@ -283,9 +293,13 @@ describe('safe', () => {
     it('is immutable', () => {
         const original = p.number();
         const modified = original.safe();
-        expect(modified).not.toEqual(original);
         const branched = modified.gte(0);
-        expect(branched).not.toEqual(modified);
+        const rejectedByModified = 1.5;
+        const rejectedByBranched = -1;
+        expect(original.safeParse(rejectedByModified).ok).toBe(true);
+        expect(modified.safeParse(rejectedByModified).ok).toBe(false);
+        expect(modified.safeParse(rejectedByBranched).ok).toBe(true);
+        expect(branched.safeParse(rejectedByBranched).ok).toBe(false);
     });
 });
 

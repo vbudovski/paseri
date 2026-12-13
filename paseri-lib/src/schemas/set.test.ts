@@ -83,9 +83,13 @@ describe('min', () => {
     it('is immutable', () => {
         const original = p.set(p.string());
         const modified = original.min(3);
-        expect(modified).not.toEqual(original);
         const branched = modified.max(10);
-        expect(branched).not.toEqual(modified);
+        const rejectedByModified = new Set(['a', 'b']);
+        const rejectedByBranched = new Set(Array.from({ length: 11 }, (_, index) => String(index)));
+        expect(original.safeParse(rejectedByModified).ok).toBe(true);
+        expect(modified.safeParse(rejectedByModified).ok).toBe(false);
+        expect(modified.safeParse(rejectedByBranched).ok).toBe(true);
+        expect(branched.safeParse(rejectedByBranched).ok).toBe(false);
     });
 });
 
@@ -135,9 +139,13 @@ describe('max', () => {
     it('is immutable', () => {
         const original = p.set(p.string());
         const modified = original.max(3);
-        expect(modified).not.toEqual(original);
         const branched = modified.min(1);
-        expect(branched).not.toEqual(modified);
+        const rejectedByModified = new Set(['a', 'b', 'c', 'd']);
+        const rejectedByBranched = new Set<string>();
+        expect(original.safeParse(rejectedByModified).ok).toBe(true);
+        expect(modified.safeParse(rejectedByModified).ok).toBe(false);
+        expect(modified.safeParse(rejectedByBranched).ok).toBe(true);
+        expect(branched.safeParse(rejectedByBranched).ok).toBe(false);
     });
 });
 
@@ -212,9 +220,13 @@ describe('size', () => {
     it('is immutable', () => {
         const original = p.set(p.string());
         const modified = original.size(3);
-        expect(modified).not.toEqual(original);
         const branched = modified.min(1);
-        expect(branched).not.toEqual(modified);
+        const tooSmall = new Set(['a', 'b']);
+        const exactSize = new Set(['a', 'b', 'c']);
+        expect(branched).not.toBe(modified);
+        expect(original.safeParse(tooSmall).ok).toBe(true);
+        expect(modified.safeParse(tooSmall).ok).toBe(false);
+        expect(modified.safeParse(exactSize).ok).toBe(true);
     });
 });
 

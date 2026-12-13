@@ -87,9 +87,16 @@ describe('min', () => {
     it('is immutable', () => {
         const original = p.map(p.number(), p.string());
         const modified = original.min(3);
-        expect(modified).not.toEqual(original);
         const branched = modified.max(10);
-        expect(branched).not.toEqual(modified);
+        const rejectedByModified = new Map([
+            [1, 'a'],
+            [2, 'b'],
+        ]);
+        const rejectedByBranched = new Map(Array.from({ length: 11 }, (_, index) => [index, 'a'] as const));
+        expect(original.safeParse(rejectedByModified).ok).toBe(true);
+        expect(modified.safeParse(rejectedByModified).ok).toBe(false);
+        expect(modified.safeParse(rejectedByBranched).ok).toBe(true);
+        expect(branched.safeParse(rejectedByBranched).ok).toBe(false);
     });
 });
 
@@ -148,9 +155,18 @@ describe('max', () => {
     it('is immutable', () => {
         const original = p.map(p.number(), p.string());
         const modified = original.max(3);
-        expect(modified).not.toEqual(original);
         const branched = modified.min(1);
-        expect(branched).not.toEqual(modified);
+        const rejectedByModified = new Map([
+            [1, 'a'],
+            [2, 'b'],
+            [3, 'c'],
+            [4, 'd'],
+        ]);
+        const rejectedByBranched = new Map<number, string>();
+        expect(original.safeParse(rejectedByModified).ok).toBe(true);
+        expect(modified.safeParse(rejectedByModified).ok).toBe(false);
+        expect(modified.safeParse(rejectedByBranched).ok).toBe(true);
+        expect(branched.safeParse(rejectedByBranched).ok).toBe(false);
     });
 });
 
@@ -233,9 +249,20 @@ describe('size', () => {
     it('is immutable', () => {
         const original = p.map(p.number(), p.string());
         const modified = original.size(3);
-        expect(modified).not.toEqual(original);
         const branched = modified.min(1);
-        expect(branched).not.toEqual(modified);
+        const tooSmall = new Map([
+            [1, 'a'],
+            [2, 'b'],
+        ]);
+        const exactSize = new Map([
+            [1, 'a'],
+            [2, 'b'],
+            [3, 'c'],
+        ]);
+        expect(branched).not.toBe(modified);
+        expect(original.safeParse(tooSmall).ok).toBe(true);
+        expect(modified.safeParse(tooSmall).ok).toBe(false);
+        expect(modified.safeParse(exactSize).ok).toBe(true);
     });
 });
 

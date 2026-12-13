@@ -1,4 +1,4 @@
-// Patches Schema.prototype.safeParse so every call also runs the AOT-compiled validator and asserts the two results
+// Wraps Schema.prototype.safeParse so every call also runs the AOT-compiled validator and asserts the two results
 // match. Skips schemas that can't AOT-compile (no validator means no parity check); other compile/eval failures
 // surface as test errors.
 
@@ -457,16 +457,54 @@ function assertParity(
     }
 }
 
-const originalSafeParse = Schema.prototype.safeParse;
-Schema.prototype.safeParse = function (value: unknown, options?: { maxDepth?: number }) {
-    const runtimeResult = originalSafeParse.call(this, value, options);
-    const compiled = compileSync(this as Schema<unknown>);
+function withParity(
+    schema: Schema<unknown>,
+    value: unknown,
+    options: Parameters<Schema<unknown>['safeParse']>[1],
+    runtimeResult: ReturnType<Schema<unknown>['safeParse']>,
+): ReturnType<Schema<unknown>['safeParse']> {
+    const compiled = compileSync(schema);
     if (compiled !== null) {
         const aotResult = compiled(value, options);
-        assertParity(this as Schema<unknown>, runtimeResult as ParityParseResult, aotResult, value);
+        assertParity(schema, runtimeResult as ParityParseResult, aotResult, value);
     }
     return runtimeResult;
+}
+
+// `safeParse` is a getter returning a function bound to its schema, so the wrapper replaces the getter. Wrappers are
+// cached per schema, so the patched getter keeps returning the same function, as the runtime one does. Read from
+// anything but a schema (the prototype, a spy library's descriptor), the runtime getter returns one function that
+// takes `this` at call time, and the wrapper does the same.
+const runtimeSafeParseGetter = Object.getOwnPropertyDescriptor(Schema.prototype, 'safeParse')?.get;
+if (runtimeSafeParseGetter === undefined) {
+    throw new Error('aot-shadow expects Schema.prototype.safeParse to be a getter');
+}
+const unboundRuntimeSafeParse: Schema<unknown>['safeParse'] = runtimeSafeParseGetter.call(Schema.prototype);
+const unboundShadowedSafeParse = function (
+    this: Schema<unknown>,
+    value: unknown,
+    options?: Parameters<Schema<unknown>['safeParse']>[1],
+): ReturnType<Schema<unknown>['safeParse']> {
+    return withParity(this, value, options, unboundRuntimeSafeParse.call(this, value, options));
 };
+const shadowedSafeParse = new WeakMap<object, Schema<unknown>['safeParse']>();
+Object.defineProperty(Schema.prototype, 'safeParse', {
+    configurable: true,
+    get(this: Schema<unknown>): Schema<unknown>['safeParse'] {
+        const cached = shadowedSafeParse.get(this);
+        if (cached !== undefined) {
+            return cached;
+        }
+        const runtimeSafeParse: Schema<unknown>['safeParse'] = runtimeSafeParseGetter.call(this);
+        if (runtimeSafeParse === unboundRuntimeSafeParse) {
+            return unboundShadowedSafeParse;
+        }
+        const shadowed: Schema<unknown>['safeParse'] = (value, options) =>
+            withParity(this, value, options, runtimeSafeParse(value, options));
+        shadowedSafeParse.set(this, shadowed);
+        return shadowed;
+    },
+});
 
 // Exposed for tests that must invoke the AOT validator directly — e.g. asserting it throws on an invalid maxDepth,
 // which the patched safeParse above can't show because the runtime call throws first.

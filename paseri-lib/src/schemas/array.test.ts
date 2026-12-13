@@ -83,9 +83,13 @@ describe('min', () => {
     it('is immutable', () => {
         const original = p.array(p.string());
         const modified = original.min(3);
-        expect(modified).not.toEqual(original);
         const branched = modified.max(10);
-        expect(branched).not.toEqual(modified);
+        const rejectedByModified = ['a', 'b'];
+        const rejectedByBranched = Array.from({ length: 11 }, () => 'a');
+        expect(original.safeParse(rejectedByModified).ok).toBe(true);
+        expect(modified.safeParse(rejectedByModified).ok).toBe(false);
+        expect(modified.safeParse(rejectedByBranched).ok).toBe(true);
+        expect(branched.safeParse(rejectedByBranched).ok).toBe(false);
     });
 });
 
@@ -134,9 +138,13 @@ describe('max', () => {
     it('is immutable', () => {
         const original = p.array(p.string());
         const modified = original.max(3);
-        expect(modified).not.toEqual(original);
         const branched = modified.min(1);
-        expect(branched).not.toEqual(modified);
+        const rejectedByModified = ['a', 'b', 'c', 'd'];
+        const rejectedByBranched: string[] = [];
+        expect(original.safeParse(rejectedByModified).ok).toBe(true);
+        expect(modified.safeParse(rejectedByModified).ok).toBe(false);
+        expect(modified.safeParse(rejectedByBranched).ok).toBe(true);
+        expect(branched.safeParse(rejectedByBranched).ok).toBe(false);
     });
 });
 
@@ -208,9 +216,13 @@ describe('length', () => {
     it('is immutable', () => {
         const original = p.array(p.string());
         const modified = original.length(3);
-        expect(modified).not.toEqual(original);
         const branched = modified.min(1);
-        expect(branched).not.toEqual(modified);
+        const tooSmall = ['a', 'b'];
+        const exactSize = ['a', 'b', 'c'];
+        expect(branched).not.toBe(modified);
+        expect(original.safeParse(tooSmall).ok).toBe(true);
+        expect(modified.safeParse(tooSmall).ok).toBe(false);
+        expect(modified.safeParse(exactSize).ok).toBe(true);
     });
 });
 

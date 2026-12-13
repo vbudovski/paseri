@@ -215,9 +215,11 @@ describe('strip', () => {
     it('is immutable', () => {
         const original = p.object({ foo: p.string() });
         const modified = original.strip();
-        expect(modified).not.toBe(original);
         const branched = modified.strict();
-        expect(branched).not.toEqual(modified);
+        const withUnknownKey = { foo: 'a', bar: 1 };
+        expect(original.safeParse(withUnknownKey).ok).toBe(false);
+        expect(modified.safeParse(withUnknownKey)).toEqual({ ok: true, value: { foo: 'a' } });
+        expect(branched.safeParse(withUnknownKey).ok).toBe(false);
     });
 
     it('returns undefined when object is unmodified', () => {
@@ -445,9 +447,12 @@ describe('strict', () => {
     it('is immutable', () => {
         const original = p.object({ foo: p.string() });
         const modified = original.strict();
-        expect(modified).not.toBe(original);
         const branched = modified.passthrough();
-        expect(branched).not.toEqual(modified);
+        const withUnknownKey = { foo: 'a', bar: 1 };
+        expect(modified).not.toBe(original);
+        expect(original.safeParse(withUnknownKey).ok).toBe(false);
+        expect(modified.safeParse(withUnknownKey).ok).toBe(false);
+        expect(branched.safeParse(withUnknownKey)).toEqual({ ok: true, value: { foo: 'a', bar: 1 } });
     });
 
     it('returns undefined when object is unmodified', () => {
@@ -532,9 +537,11 @@ describe('passthrough', () => {
     it('is immutable', () => {
         const original = p.object({ foo: p.string() });
         const modified = original.passthrough();
-        expect(modified).not.toBe(original);
         const branched = modified.strip();
-        expect(branched).not.toEqual(modified);
+        const withUnknownKey = { foo: 'a', bar: 1 };
+        expect(original.safeParse(withUnknownKey).ok).toBe(false);
+        expect(modified.safeParse(withUnknownKey)).toEqual({ ok: true, value: { foo: 'a', bar: 1 } });
+        expect(branched.safeParse(withUnknownKey)).toEqual({ ok: true, value: { foo: 'a' } });
     });
 
     it('returns undefined when object is unmodified', () => {
@@ -945,7 +952,8 @@ describe('merge', () => {
     it('is immutable', () => {
         const original = p.object({ foo: p.string() });
         const merged = original.merge(p.object({ bar: p.number() }));
-        expect(merged).not.toBe(original);
+        expect(original.safeParse({ foo: 'a' }).ok).toBe(true);
+        expect(merged.safeParse({ foo: 'a' }).ok).toBe(false);
     });
 });
 
@@ -1001,7 +1009,8 @@ describe('pick', () => {
     it('is immutable', () => {
         const original = p.object({ foo: p.string(), bar: p.number() });
         const picked = original.pick('foo');
-        expect(picked).not.toBe(original);
+        expect(original.safeParse({ foo: 'a' }).ok).toBe(false);
+        expect(picked.safeParse({ foo: 'a' }).ok).toBe(true);
     });
 });
 
@@ -1057,7 +1066,8 @@ describe('omit', () => {
     it('is immutable', () => {
         const original = p.object({ foo: p.string(), bar: p.number() });
         const omitted = original.omit('foo');
-        expect(omitted).not.toBe(original);
+        expect(original.safeParse({ bar: 1 }).ok).toBe(false);
+        expect(omitted.safeParse({ bar: 1 }).ok).toBe(true);
     });
 });
 
@@ -1162,7 +1172,8 @@ describe('partial', () => {
     it('is immutable', () => {
         const original = p.object({ foo: p.string(), bar: p.number() });
         const partial = original.partial();
-        expect(partial).not.toBe(original);
+        expect(original.safeParse({}).ok).toBe(false);
+        expect(partial.safeParse({}).ok).toBe(true);
     });
 });
 
@@ -1287,7 +1298,8 @@ describe('required', () => {
     it('is immutable', () => {
         const original = p.object({ foo: p.string().optional() });
         const required = original.required();
-        expect(required).not.toBe(original);
+        expect(original.safeParse({}).ok).toBe(true);
+        expect(required.safeParse({}).ok).toBe(false);
     });
 });
 

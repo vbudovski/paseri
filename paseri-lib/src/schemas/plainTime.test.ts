@@ -97,9 +97,13 @@ describe('min', () => {
     it('is immutable', () => {
         const original = p.plainTime();
         const modified = original.min(boundary);
-        expect(modified).not.toEqual(original);
         const branched = modified.max(Temporal.PlainTime.from('18:00:00'));
-        expect(branched).not.toEqual(modified);
+        const rejectedByModified = Temporal.PlainTime.from('11:00:00');
+        const rejectedByBranched = Temporal.PlainTime.from('19:00:00');
+        expect(original.safeParse(rejectedByModified).ok).toBe(true);
+        expect(modified.safeParse(rejectedByModified).ok).toBe(false);
+        expect(modified.safeParse(rejectedByBranched).ok).toBe(true);
+        expect(branched.safeParse(rejectedByBranched).ok).toBe(false);
     });
 });
 
@@ -132,9 +136,13 @@ describe('max', () => {
     it('is immutable', () => {
         const original = p.plainTime();
         const modified = original.max(boundary);
-        expect(modified).not.toEqual(original);
         const branched = modified.min(Temporal.PlainTime.from('06:00:00'));
-        expect(branched).not.toEqual(modified);
+        const rejectedByModified = Temporal.PlainTime.from('13:00:00');
+        const rejectedByBranched = Temporal.PlainTime.from('05:00:00');
+        expect(original.safeParse(rejectedByModified).ok).toBe(true);
+        expect(modified.safeParse(rejectedByModified).ok).toBe(false);
+        expect(modified.safeParse(rejectedByBranched).ok).toBe(true);
+        expect(branched.safeParse(rejectedByBranched).ok).toBe(false);
     });
 });
 

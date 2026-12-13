@@ -117,9 +117,13 @@ describe('min', () => {
     it('is immutable', () => {
         const original = p.plainDate();
         const modified = original.min(Temporal.PlainDate.from('2020-01-01'));
-        expect(modified).not.toEqual(original);
         const branched = modified.max(Temporal.PlainDate.from('2025-01-01'));
-        expect(branched).not.toEqual(modified);
+        const rejectedByModified = Temporal.PlainDate.from('2019-01-01');
+        const rejectedByBranched = Temporal.PlainDate.from('2026-01-01');
+        expect(original.safeParse(rejectedByModified).ok).toBe(true);
+        expect(modified.safeParse(rejectedByModified).ok).toBe(false);
+        expect(modified.safeParse(rejectedByBranched).ok).toBe(true);
+        expect(branched.safeParse(rejectedByBranched).ok).toBe(false);
     });
 });
 
@@ -158,9 +162,13 @@ describe('max', () => {
     it('is immutable', () => {
         const original = p.plainDate();
         const modified = original.max(Temporal.PlainDate.from('2025-01-01'));
-        expect(modified).not.toEqual(original);
         const branched = modified.min(Temporal.PlainDate.from('2020-01-01'));
-        expect(branched).not.toEqual(modified);
+        const rejectedByModified = Temporal.PlainDate.from('2026-01-01');
+        const rejectedByBranched = Temporal.PlainDate.from('2019-01-01');
+        expect(original.safeParse(rejectedByModified).ok).toBe(true);
+        expect(modified.safeParse(rejectedByModified).ok).toBe(false);
+        expect(modified.safeParse(rejectedByBranched).ok).toBe(true);
+        expect(branched.safeParse(rejectedByBranched).ok).toBe(false);
     });
 });
 
