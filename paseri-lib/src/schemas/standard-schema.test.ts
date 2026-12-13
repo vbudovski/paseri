@@ -108,4 +108,21 @@ describe('Standard Schema', () => {
         }).toThrow(TypeError);
         expect(schema['~standard'].validate('foo')).toEqual({ value: 'foo' });
     });
+
+    it('keeps validating after the props are read from a schema class prototype', () => {
+        // A prototype read has no schema to bind to. If it were cached there, every string schema not yet read would
+        // validate against the prototype and skip its own checks.
+        const stringPrototype: p.Schema<string> = Object.getPrototypeOf(p.string());
+        void stringPrototype['~standard'];
+
+        expect(p.string().min(5)['~standard'].validate('ab')).toEqual({ issues: [{ path: [], message: 'too_short' }] });
+        expect(p.string().min(5)['~standard'].validate('abcde')).toEqual({ value: 'abcde' });
+    });
+
+    it('keeps validating after the props are read from the base class prototype', () => {
+        void p.Schema.prototype['~standard'];
+
+        expect(p.number().gte(10)['~standard'].validate(5)).toEqual({ issues: [{ path: [], message: 'too_small' }] });
+        expect(p.number().gte(10)['~standard'].validate(10)).toEqual({ value: 10 });
+    });
 });

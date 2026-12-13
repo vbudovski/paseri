@@ -8,7 +8,7 @@ import { deepClone, deepFreeze } from '../utils.ts';
 
 const DEFAULT_MAX_DEPTH = 1000;
 
-// Props for instances that can't have the cache field added to them; see the `~standard` getter.
+// Props for schemas whose cache object can't be written to; see `_standardProps`.
 const nonExtensibleStandardProps = new WeakMap<object, StandardSchemaV1.Props<unknown, unknown>>();
 
 /** @internal */
@@ -17,77 +17,128 @@ interface ParseOptions {
     maxDepth?: number;
 }
 
+interface EntryFunctions<OutputType> {
+    parse: (value: unknown, options?: ParseOptions) => OutputType;
+    safeParse: (value: unknown, options?: ParseOptions) => ParseResult<OutputType>;
+}
+
+interface EntryCache<OutputType> extends Partial<EntryFunctions<OutputType>> {
+    standardProps?: StandardSchemaV1.Props<unknown, OutputType>;
+}
+
+// Entry functions for schemas whose cache object can't be written to; see `_entryFunctions`.
+const nonExtensibleEntryFunctions = new WeakMap<object, EntryFunctions<unknown>>();
+
+// Returned when `parse` or `safeParse` is read from something other than a schema with its own cache: the prototype
+// (when tooling spies on or patches `Schema.prototype`) or a spy library's descriptor, so they take `this` at call
+// time. Kept apart from the bound copies in `_entryFunctions`: a helper shared by both measured slower on Node.
+function unboundParse(this: Schema<unknown>, value: unknown, options?: ParseOptions): unknown {
+    const maxDepth = options?.maxDepth ?? DEFAULT_MAX_DEPTH;
+    if (!Number.isInteger(maxDepth) || maxDepth < 1) {
+        throw new Error('maxDepth must be a positive integer.');
+    }
+    const issueOrSuccess = this._parse(value, 0, maxDepth);
+    if (issueOrSuccess === undefined) {
+        return value;
+    }
+    if (isParseSuccess(issueOrSuccess)) {
+        return issueOrSuccess.value;
+    }
+    throw new PaseriError(issueOrSuccess);
+}
+
+function unboundSafeParse(this: Schema<unknown>, value: unknown, options?: ParseOptions): ParseResult<unknown> {
+    const maxDepth = options?.maxDepth ?? DEFAULT_MAX_DEPTH;
+    if (!Number.isInteger(maxDepth) || maxDepth < 1) {
+        throw new Error('maxDepth must be a positive integer.');
+    }
+    const issueOrSuccess = this._parse(value, 0, maxDepth);
+    if (issueOrSuccess === undefined) {
+        return { ok: true, value };
+    }
+    if (isParseSuccess(issueOrSuccess)) {
+        return issueOrSuccess;
+    }
+    return new ParseErrorResult(issueOrSuccess);
+}
+
 /**
  * The abstract base class for all schemas, containing the [common](https://paseri.dev/reference/schema/common/)
  * interface.
  */
 abstract class Schema<OutputType> implements StandardSchemaV1<unknown, OutputType> {
-    // Built lazily and cached: consumers read `schema['~standard']` per validation call, so rebuilding the
-    // props object and its validate closure on every access is measurable overhead. Not copied by _clone
-    // implementations (each instance builds its own, bound to itself). `declare` keeps the field type-only:
-    // installing it on every construction measured slower, so the property is created on first access instead.
-    declare private _standardProps: StandardSchemaV1.Props<unknown, OutputType> | undefined;
+    // Holds `parse`, `safeParse` and the `~standard` props once built, since consumers read them per call. It exists
+    // from construction so the schema's own layout never changes: caching on the schema itself made nested schemas of
+    // one class differ in layout, which measured slower per call. A shallow freeze of the schema leaves it writable.
+    private readonly _entryCache: EntryCache<OutputType> = {};
 
     /**
      * The [Standard Schema](https://standardschema.dev) interface, letting Paseri schemas be consumed by any
      * Standard Schema-compatible tool.
      */
     get '~standard'(): StandardSchemaV1.Props<unknown, OutputType> {
-        if (this._standardProps === undefined) {
-            // Adding the cache field throws on any non-extensible instance, frozen or merely sealed
-            // (an app that deep-freezes a config object freezes any schema held inside it, and the
-            // primitive factories return shared singletons), so those instances keep their props in
-            // the WeakMap instead. These checks only run while the cache is still empty.
-            const isExtensible = Object.isExtensible(this);
-            if (!isExtensible) {
-                const cached = nonExtensibleStandardProps.get(this);
-                if (cached !== undefined) {
-                    return cached as StandardSchemaV1.Props<unknown, OutputType>;
-                }
+        const entryCache = this._entryCache;
+        if (entryCache !== undefined) {
+            const cached = entryCache.standardProps;
+            if (cached !== undefined) {
+                return cached;
             }
-
-            // The alias is deliberate: an arrow property reading `this` instead measured much slower
-            // per validate call.
-            // deno-lint-ignore no-this-alias
-            const self = this;
-
-            const props: StandardSchemaV1.Props<unknown, OutputType> = {
-                version: 1,
-                vendor: 'paseri',
-                validate(
-                    value: unknown,
-                    options?: StandardSchemaV1.Options | undefined,
-                ): StandardSchemaV1.Result<OutputType> {
-                    // Calls _parse directly (mirroring safeParse) so a success builds the spec's result object
-                    // straight away instead of wrapping an intermediate ParseResult.
-                    const issueOrSuccess = self._parse(value, 0, DEFAULT_MAX_DEPTH);
-                    if (issueOrSuccess === undefined) {
-                        return { value: value as OutputType };
-                    }
-                    if (isParseSuccess(issueOrSuccess)) {
-                        return { value: issueOrSuccess.value };
-                    }
-
-                    return {
-                        issues: new ParseErrorResult(issueOrSuccess).messages(
-                            options?.libraryOptions?.locale as Translations | undefined,
-                        ),
-                    };
-                },
-            };
-            // Frozen so one consumer patching the shared object (e.g. wrapping `validate`) fails loudly
-            // instead of silently rewiring every other consumer of this schema.
-            const frozenProps = Object.freeze(props);
-            if (isExtensible) {
-                this._standardProps = frozenProps;
-            } else {
-                nonExtensibleStandardProps.set(this, frozenProps);
+        }
+        return this._standardProps();
+    }
+    // Built and stored like `_entryFunctions`: bound to this instance, never stored for a prototype.
+    /** @internal */
+    private _standardProps(): StandardSchemaV1.Props<unknown, OutputType> {
+        const entryCache = this._entryCache;
+        const canStore = entryCache !== undefined && Object.isExtensible(entryCache);
+        if (!canStore) {
+            const cached = nonExtensibleStandardProps.get(this);
+            if (cached !== undefined) {
+                return cached as StandardSchemaV1.Props<unknown, OutputType>;
             }
-
-            return frozenProps;
         }
 
-        return this._standardProps;
+        // The alias is deliberate: an arrow property reading `this` instead measured much slower per validate call.
+        // deno-lint-ignore no-this-alias
+        const self = this;
+
+        const props: StandardSchemaV1.Props<unknown, OutputType> = {
+            version: 1,
+            vendor: 'paseri',
+            validate(
+                value: unknown,
+                options?: StandardSchemaV1.Options | undefined,
+            ): StandardSchemaV1.Result<OutputType> {
+                // Calls _parse directly (mirroring safeParse) so a success builds the spec's result object
+                // straight away instead of wrapping an intermediate ParseResult.
+                const issueOrSuccess = self._parse(value, 0, DEFAULT_MAX_DEPTH);
+                if (issueOrSuccess === undefined) {
+                    return { value: value as OutputType };
+                }
+                if (isParseSuccess(issueOrSuccess)) {
+                    return { value: issueOrSuccess.value };
+                }
+
+                return {
+                    issues: new ParseErrorResult(issueOrSuccess).messages(
+                        options?.libraryOptions?.locale as Translations | undefined,
+                    ),
+                };
+            },
+        };
+        // Frozen so one consumer patching the shared object (e.g. wrapping `validate`) fails loudly
+        // instead of silently rewiring every other consumer of this schema.
+        const frozenProps = Object.freeze(props);
+        if (entryCache === undefined) {
+            return frozenProps;
+        }
+        if (canStore) {
+            entryCache.standardProps = frozenProps;
+        } else {
+            nonExtensibleStandardProps.set(this, frozenProps);
+        }
+
+        return frozenProps;
     }
 
     /** @internal */
@@ -125,46 +176,108 @@ abstract class Schema<OutputType> implements StandardSchemaV1<unknown, OutputTyp
         return this;
     }
     /**
-     * Validate `value` and return the typed output, throwing {@link PaseriError} if validation fails.
-     * @param value The value to validate.
-     * @param options Parsing options; `maxDepth` caps the nesting depth of recursive input (default 1000).
+     * Validate a value and return the typed output, throwing {@link PaseriError} if validation fails. Takes the value
+     * and optional parsing options, where `maxDepth` caps the nesting depth of recursive input (default 1000). Bound
+     * to this schema, so it also works when passed on its own, as in `promise.then(schema.parse)`.
      */
-    parse(value: unknown, options?: ParseOptions): OutputType {
-        const maxDepth = options?.maxDepth ?? DEFAULT_MAX_DEPTH;
-        if (!Number.isInteger(maxDepth) || maxDepth < 1) {
-            throw new Error('maxDepth must be a positive integer.');
+    get parse(): (value: unknown, options?: ParseOptions) => OutputType {
+        const entryCache = this._entryCache;
+        if (entryCache === undefined) {
+            return unboundParse as (value: unknown, options?: ParseOptions) => OutputType;
         }
-        const issueOrSuccess = this._parse(value, 0, maxDepth);
-        if (issueOrSuccess === undefined) {
-            return value as OutputType;
+        const cached = entryCache.parse;
+        if (cached !== undefined) {
+            return cached;
         }
-        if (isParseSuccess(issueOrSuccess)) {
-            return issueOrSuccess.value;
-        }
-        throw new PaseriError(issueOrSuccess);
+        return this._entryFunctions().parse;
+    }
+    // Lets a mock be assigned: the value becomes a plain property on that object, in place of the accessor.
+    set parse(value: (value: unknown, options?: ParseOptions) => OutputType) {
+        Object.defineProperty(this, 'parse', { value, writable: true, enumerable: true, configurable: true });
     }
     /**
-     * Validate `value` and return a result object instead of throwing: `{ ok: true, value }` on success, or
-     * `{ ok: false }` carrying the issue and a `messages()` accessor on failure.
-     * @param value The value to validate.
-     * @param options Parsing options; `maxDepth` caps the nesting depth of recursive input (default 1000).
+     * Validate a value and return a result object instead of throwing: `{ ok: true, value }` on success, or
+     * `{ ok: false }` carrying the issue and a `messages()` accessor on failure. Takes the value and optional parsing
+     * options, where `maxDepth` caps the nesting depth of recursive input (default 1000). Bound to this schema, so it
+     * also works when passed on its own.
      */
-    safeParse(value: unknown, options?: ParseOptions): ParseResult<OutputType> {
-        const maxDepth = options?.maxDepth ?? DEFAULT_MAX_DEPTH;
-        if (!Number.isInteger(maxDepth) || maxDepth < 1) {
-            throw new Error('maxDepth must be a positive integer.');
+    get safeParse(): (value: unknown, options?: ParseOptions) => ParseResult<OutputType> {
+        const entryCache = this._entryCache;
+        if (entryCache === undefined) {
+            return unboundSafeParse as (value: unknown, options?: ParseOptions) => ParseResult<OutputType>;
         }
-        const issueOrSuccess = this._parse(value, 0, maxDepth);
-        if (issueOrSuccess === undefined) {
-            // We're dealing with a primitive value, and no issue was found, so just assert type and pass it through.
-            return { ok: true, value: value as OutputType };
+        const cached = entryCache.safeParse;
+        if (cached !== undefined) {
+            return cached;
+        }
+        return this._entryFunctions().safeParse;
+    }
+    set safeParse(value: (value: unknown, options?: ParseOptions) => ParseResult<OutputType>) {
+        Object.defineProperty(this, 'safeParse', { value, writable: true, enumerable: true, configurable: true });
+    }
+    // Built on first access and bound to this instance. A deep-frozen schema keeps its functions in the WeakMap
+    // instead. Plain assignment: `Object.defineProperty` here measured much slower on the first call.
+    /** @internal */
+    private _entryFunctions(): EntryFunctions<OutputType> {
+        const entryCache = this._entryCache;
+        const canStore = entryCache !== undefined && Object.isExtensible(entryCache);
+        if (!canStore) {
+            const cached = nonExtensibleEntryFunctions.get(this);
+            if (cached !== undefined) {
+                return cached as EntryFunctions<OutputType>;
+            }
         }
 
-        if (isParseSuccess(issueOrSuccess)) {
-            return issueOrSuccess;
+        // The alias is deliberate, as in `~standard`: an arrow function reading `this` measured slower per call.
+        // deno-lint-ignore no-this-alias
+        const self = this;
+
+        const functions: EntryFunctions<OutputType> = {
+            parse(value: unknown, options?: ParseOptions): OutputType {
+                const maxDepth = options?.maxDepth ?? DEFAULT_MAX_DEPTH;
+                if (!Number.isInteger(maxDepth) || maxDepth < 1) {
+                    throw new Error('maxDepth must be a positive integer.');
+                }
+                const issueOrSuccess = self._parse(value, 0, maxDepth);
+                if (issueOrSuccess === undefined) {
+                    return value as OutputType;
+                }
+                if (isParseSuccess(issueOrSuccess)) {
+                    return issueOrSuccess.value;
+                }
+                throw new PaseriError(issueOrSuccess);
+            },
+            safeParse(value: unknown, options?: ParseOptions): ParseResult<OutputType> {
+                const maxDepth = options?.maxDepth ?? DEFAULT_MAX_DEPTH;
+                if (!Number.isInteger(maxDepth) || maxDepth < 1) {
+                    throw new Error('maxDepth must be a positive integer.');
+                }
+                const issueOrSuccess = self._parse(value, 0, maxDepth);
+                if (issueOrSuccess === undefined) {
+                    // We're dealing with a primitive value, and no issue was found, so just assert type and pass it
+                    // through.
+                    return { ok: true, value: value as OutputType };
+                }
+
+                if (isParseSuccess(issueOrSuccess)) {
+                    return issueOrSuccess;
+                }
+
+                return new ParseErrorResult(issueOrSuccess);
+            },
+        };
+
+        if (entryCache === undefined) {
+            return functions;
+        }
+        if (canStore) {
+            entryCache.parse = functions.parse;
+            entryCache.safeParse = functions.safeParse;
+        } else {
+            nonExtensibleEntryFunctions.set(this, functions);
         }
 
-        return new ParseErrorResult(issueOrSuccess);
+        return functions;
     }
     /**
      * Returns a new schema that also accepts `undefined`. The returned schema also provides a `.default(value)`
