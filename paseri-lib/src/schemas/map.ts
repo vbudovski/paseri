@@ -124,6 +124,86 @@ class MapSchema<
 
         return undefined;
     }
+    override _is(value: unknown, _depth: number, _maxDepth: number): boolean {
+        if (!(value instanceof Map)) {
+            return false;
+        }
+
+        const size = value.size;
+
+        if (size > this._maxSize) {
+            return false;
+        }
+
+        if (size < this._minSize) {
+            return false;
+        }
+
+        const [elementKeySchema, elementValueSchema] = this._element;
+        const canChangeKey = elementKeySchema._canChangeInput();
+        // Checking and then parsing would run the callbacks inside twice, and through a lazy schema would check each
+        // level of recursion once for every level above it, so parsing answers alone.
+        if (canChangeKey && (this._containsCallback() || this._containsLazy())) {
+            return this._parsesWithoutDuplicateKeys(value, _depth, _maxDepth);
+        }
+
+        for (const [childKey, childValue] of value) {
+            if (!elementKeySchema._is(childKey, _depth, _maxDepth)) {
+                return false;
+            }
+
+            if (!elementValueSchema._is(childValue, _depth, _maxDepth)) {
+                return false;
+            }
+        }
+
+        // Changed keys can duplicate each other, which only _parse can see.
+        return !canChangeKey || super._is(value, _depth, _maxDepth);
+    }
+    // Changed keys can duplicate each other, so each key is judged by the value parsing changes it to.
+    private _parsesWithoutDuplicateKeys(value: Map<unknown, unknown>, _depth: number, _maxDepth: number): boolean {
+        const [elementKeySchema, elementValueSchema] = this._element;
+        const seenKeys = new Set<unknown>();
+        let count = 0;
+        for (const [childKey, childValue] of value) {
+            const issueOrSuccess = elementKeySchema._parse(childKey, _depth, _maxDepth);
+            let changedKey: unknown = childKey;
+            if (issueOrSuccess !== undefined) {
+                if (!isParseSuccess(issueOrSuccess)) {
+                    return false;
+                }
+
+                changedKey = issueOrSuccess.value;
+            }
+
+            if (!elementValueSchema._is(childValue, _depth, _maxDepth)) {
+                return false;
+            }
+
+            seenKeys.add(changedKey);
+            count++;
+            if (seenKeys.size !== count) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+    protected override _computeCanChangeInput(visiting: Set<Schema<unknown>>): boolean {
+        const [elementKeySchema, elementValueSchema] = this._element;
+
+        return elementKeySchema._canChangeInput(visiting) || elementValueSchema._canChangeInput(visiting);
+    }
+    protected override _computeContainsCallback(visiting: Set<Schema<unknown>>): boolean {
+        const [elementKeySchema, elementValueSchema] = this._element;
+
+        return elementKeySchema._containsCallback(visiting) || elementValueSchema._containsCallback(visiting);
+    }
+    protected override _computeContainsLazy(): boolean {
+        const [elementKeySchema, elementValueSchema] = this._element;
+
+        return elementKeySchema._containsLazy() || elementValueSchema._containsLazy();
+    }
     min(size: number): MapSchema<ElementKeySchemaType, ElementValueSchemaType> {
         if (!Number.isInteger(size) || size < 0) {
             throw new Error('Size must be a non-negative integer.');

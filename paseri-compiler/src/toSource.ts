@@ -3,10 +3,12 @@ import ts from '@typescript/typescript6';
 import {
     binary,
     block,
+    booleanType,
     call,
     castTo,
     constStatement,
     equals,
+    falseLiteral,
     identifier,
     ifStatement,
     newExpression,
@@ -16,6 +18,7 @@ import {
     property,
     returnStatement,
     stringLiteral,
+    trueLiteral,
     typeReference,
     typeUnion,
     undefinedExpression,
@@ -39,7 +42,7 @@ import { emitNever } from './emitters/never.ts';
 import { emitNull } from './emitters/null.ts';
 import { emitNullable } from './emitters/nullable.ts';
 import { emitNumber } from './emitters/number.ts';
-import { emitObject, tryEmitShapeEntryBody } from './emitters/object/index.ts';
+import { emitObject, emitObjectInline, tryEmitShapeEntryBody } from './emitters/object/index.ts';
 import { emitOptional } from './emitters/optional.ts';
 import { emitPlainDate } from './emitters/plainDate.ts';
 import { emitPlainDateTime } from './emitters/plainDateTime.ts';
@@ -47,7 +50,7 @@ import { emitPlainMonthDay } from './emitters/plainMonthDay.ts';
 import { emitPlainTime } from './emitters/plainTime.ts';
 import { emitPlainYearMonth } from './emitters/plainYearMonth.ts';
 import { emitRecord } from './emitters/record.ts';
-import { emitRef } from './emitters/ref.ts';
+import { emitRef, rejectFunctionName } from './emitters/ref.ts';
 import { emitRefine } from './emitters/refine/index.ts';
 import { emitSet } from './emitters/set.ts';
 import { emitString } from './emitters/string.ts';
@@ -67,7 +70,7 @@ import {
 } from './issues.ts';
 import { ResolutionError } from './resolver.ts';
 import { RUNTIME_SOURCE } from './runtime.gen.ts';
-import { defaultNeedsFreeze, makeState, type Sink, type State } from './state.ts';
+import { defaultNeedsFreeze, makeState, type RejectSink, type Sink, type State } from './state.ts';
 
 // `toSource` is public, so a direct reference to paseri-lib's IRGraph would leak as a private-type-ref in deno doc.
 // Keep this local @internal alias rather than inlining it.
@@ -82,7 +85,7 @@ const { factory } = ts;
 interface ToSourceOptions {
     /**
      * Name of the exported object. The compiled module exports a single `const ${name}` mirroring the runtime
-     * schema's surface (`.safeParse`, `.parse`, `['~standard']`), so it is a drop-in for a runtime schema of the
+     * schema's surface (`.safeParse`, `.parse`, `.is`, `['~standard']`), so it is a drop-in for a runtime schema of the
      * same name — `name: 'Greeting'` exports a `Greeting` usable as `Greeting.safeParse(...)` or `someLib(Greeting)`.
      */
     readonly name: string;
@@ -481,7 +484,147 @@ function buildSafeParseWrapper(
 }
 
 /**
- * Emits the module's sole export: the `${name}` object. `safeParse`/`parse` alias the internal wrapper functions;
+ * Emits the internal `_is${Name}` function(s): whether the value is valid, the same answer as
+ * `safeParse${Name}(...).ok` (mirroring paseri-lib's runtime `is`). `_is${Name}` is aliased onto `${Name}` as its `is`
+ * method. It stops at the first failed check. When the validator splits, `_is${Name}` runs the same shape check. If
+ * that check is exact, a failed check returns `false` and nothing else is emitted. Otherwise it falls back to
+ * `_isSlow${Name}`, and an unsplit validator gets one reject entry; both call a `_is_${name}` per cyclic named entry.
+ */
+function buildIsFunctions(
+    isName: string,
+    isSlowName: string,
+    graph: IRGraph,
+    validatorSplit: SplitFunctions | undefined,
+    state: State,
+): ts.FunctionDeclaration[] {
+    // Known from the validator's shape check, so reject functions an exact entry never calls are not emitted at all.
+    if (validatorSplit?.shapeExact === true) {
+        const exactEntry = tryEmitIsEntry(isName, graph.entry, () => returnStatement(falseLiteral), state);
+        if (exactEntry?.shapeExact === true) {
+            return [exactEntry.entryFunction];
+        }
+    }
+    const functions: ts.FunctionDeclaration[] = [];
+    for (const [name, ir] of Object.entries(graph.named)) {
+        if (state.cyclicNames.has(name)) {
+            functions.push(emitNamedRejectFunction(name, ir, state));
+        }
+    }
+    const isSlowCall = (entry: EntryParameters): ts.Statement =>
+        returnStatement(call(identifier(isSlowName), [entry.valueParameter, entry.optionsParameter]));
+    const splitEntry =
+        validatorSplit === undefined ? undefined : tryEmitIsEntry(isName, graph.entry, isSlowCall, state);
+    if (splitEntry === undefined) {
+        functions.push(buildRejectIsEntry(isName, graph.entry, state));
+        return functions;
+    }
+    functions.push(buildRejectIsEntry(isSlowName, graph.entry, state), splitEntry.entryFunction);
+    return functions;
+}
+
+/**
+ * The statements of a reject function's body. An object root is the body itself, as in `_validate${Name}`; any
+ * object nested in it outlines into a boolean helper (see `emitObject`).
+ */
+function emitRejectBody(ir: IR, valueExpression: ts.Expression, sink: RejectSink, state: State): ts.Statement[] {
+    if (ir.kind === 'object') {
+        return emitObjectInline(ir, valueExpression, sink, state);
+    }
+    return emitValidation(ir, valueExpression, sink, state);
+}
+
+/** The body followed by `return true`, unless it already ends in a return. */
+function withTrailingAccept(body: readonly ts.Statement[]): ts.Statement[] {
+    if (endsWithReturn(body)) {
+        return [...body];
+    }
+    return [...body, returnStatement(trueLiteral)];
+}
+
+/**
+ * Emits a reject function with the entry's `(value, options?)` parameters that checks the value under a reject sink,
+ * building no issue or output: the first failed check returns `false`, and reaching the end returns `true`. Shares the
+ * validator's `maxDepth` setup, so an invalid `maxDepth` throws the same error.
+ */
+function buildRejectIsEntry(isName: string, ir: IR, state: State): ts.FunctionDeclaration {
+    const entry = buildEntryParameters(state);
+    const sink: RejectSink = { kind: 'reject', failure: returnStatement(falseLiteral) };
+    const body = emitRejectBody(ir, entry.valueParameter, sink, state);
+    return factory.createFunctionDeclaration(
+        undefined,
+        undefined,
+        isName,
+        undefined,
+        entry.parameters,
+        booleanType,
+        block([...entry.setupStatements, ...withTrailingAccept(body)]),
+    );
+}
+
+/**
+ * A `_is${Name}` running the validator's shape check, which returns `true` on a match and runs `slowCall` wherever
+ * the check fails, and whether that check is exact (see `State.shapeInexactMarks`). Undefined when the IR isn't
+ * shape-checkable.
+ */
+function tryEmitIsEntry(
+    isName: string,
+    ir: IR,
+    slowCall: (entry: EntryParameters) => ts.Statement,
+    state: State,
+): { readonly entryFunction: ts.FunctionDeclaration; readonly shapeExact: boolean } | undefined {
+    const entry = buildEntryParameters(state);
+    const marksBefore = state.shapeInexactMarks;
+    const shapeEntryBody = tryEmitShapeEntryBody(ir, entry.valueParameter, slowCall(entry), 'boolean', state);
+    if (shapeEntryBody === undefined) {
+        return undefined;
+    }
+    const entryFunction = factory.createFunctionDeclaration(
+        undefined,
+        undefined,
+        isName,
+        undefined,
+        entry.parameters,
+        booleanType,
+        block([...entry.setupStatements, ...shapeEntryBody]),
+    );
+    return { entryFunction, shapeExact: state.shapeInexactMarks === marksBefore };
+}
+
+/**
+ * Emits `_is_${name}(value, depth, maxDepth): boolean`, the reject form of a cyclic named entry. Mirrors
+ * `emitNamedFunction`'s depth accounting: `false` once `depth >= maxDepth`, and refs inside pass `depth + 1`.
+ */
+function emitNamedRejectFunction(name: string, ir: IR, state: State): ts.FunctionDeclaration {
+    const valueParameter = identifier('value');
+    const depthParameter = identifier('depth');
+    const maxDepthParameter = identifier('maxDepth');
+
+    state.currentDepth = binary(depthParameter, ts.SyntaxKind.PlusToken, numericLiteral(1));
+    state.maxDepthIdentifier = maxDepthParameter;
+
+    const failure = returnStatement(falseLiteral);
+    const sink: RejectSink = { kind: 'reject', failure };
+    const tooDeepCheck = ifStatement(binary(depthParameter, ts.SyntaxKind.GreaterThanEqualsToken, maxDepthParameter), [
+        failure,
+    ]);
+    const body = emitRejectBody(ir, valueParameter, sink, state);
+    return factory.createFunctionDeclaration(
+        undefined,
+        undefined,
+        rejectFunctionName(name),
+        undefined,
+        [
+            factory.createParameterDeclaration(undefined, undefined, valueParameter, undefined, unknownType),
+            factory.createParameterDeclaration(undefined, undefined, depthParameter, undefined, numberType),
+            factory.createParameterDeclaration(undefined, undefined, maxDepthParameter, undefined, numberType),
+        ],
+        booleanType,
+        block([tooDeepCheck, ...withTrailingAccept(body)]),
+    );
+}
+
+/**
+ * Emits the module's sole export: the `${name}` object. `safeParse`/`parse`/`is` alias the internal entry functions;
  * `~standard` implements the Standard Schema spec over the internal validator directly: a success returns the
  * spec's `{ value }` without the intermediate ParseResult, a failure maps `messages(locale)` to `issues`. The
  * props object is frozen so a consumer patching the shared surface fails loudly; the freeze call's explicit
@@ -497,6 +640,7 @@ function buildStandardSchemaObject(
     validateName: string,
     safeParseName: string,
     parseName: string,
+    isName: string,
     outputType: ts.TypeNode,
 ): ts.Statement[] {
     const valueParameter = identifier('value');
@@ -577,6 +721,7 @@ function buildStandardSchemaObject(
             factory.createPropertyAssignment(stringLiteral('~standard'), standardProps),
             factory.createPropertyAssignment('safeParse', identifier(safeParseName)),
             factory.createPropertyAssignment('parse', identifier(parseName)),
+            factory.createPropertyAssignment('is', identifier(isName)),
         ],
         true,
     );
@@ -595,6 +740,12 @@ function buildStandardSchemaObject(
                 'parse',
                 undefined,
                 factory.createTypeQueryNode(identifier(parseName)),
+            ),
+            factory.createPropertySignature(
+                undefined,
+                'is',
+                undefined,
+                factory.createTypeQueryNode(identifier(isName)),
             ),
         ]),
     ]);
@@ -637,6 +788,12 @@ function buildValidatorFunction(name: string, ir: IR, state: State): ts.Function
     return buildEntryFunction(name, entry.parameters, statements, emitType(ir));
 }
 
+/** The validator's split pair, and whether its shape check is exact (see `State.shapeInexactMarks`). */
+interface SplitFunctions {
+    readonly functions: ts.FunctionDeclaration[];
+    readonly shapeExact: boolean;
+}
+
 /**
  * Tries to emit a split pair (tiny shape-check entry + cold `_slow` validator) for object-typed entries whose
  * structure can be expressed as a pure boolean shape check. Both are internal validators returning
@@ -648,16 +805,18 @@ function tryEmitSplitFunctions(
     slowName: string,
     ir: IR,
     state: State,
-): ts.FunctionDeclaration[] | undefined {
+): SplitFunctions | undefined {
     const entry = buildEntryParameters(state);
     const slowCallArguments: ts.Expression[] = [entry.valueParameter, entry.optionsParameter];
     const slowCall = factory.createReturnStatement(
         factory.createCallExpression(identifier(slowName), undefined, slowCallArguments),
     );
-    const shapeEntryBody = tryEmitShapeEntryBody(ir, entry.valueParameter, slowCall, state);
+    const marksBefore = state.shapeInexactMarks;
+    const shapeEntryBody = tryEmitShapeEntryBody(ir, entry.valueParameter, slowCall, 'parseResult', state);
     if (shapeEntryBody === undefined) {
         return undefined;
     }
+    const shapeExact = state.shapeInexactMarks === marksBefore;
     // Build the slow function only once the split is confirmed — emitting it before the shape-entry check would leak
     // its hoisted constants (e.g. regexes) into the module even when we bail back to a single emitted function.
     const slowFunction = buildValidatorFunction(slowName, ir, state);
@@ -669,7 +828,7 @@ function tryEmitSplitFunctions(
         [...entry.setupStatements, ...shapeEntryBody],
         emitType(ir),
     );
-    return [slowFunction, entryFunction];
+    return { functions: [slowFunction, entryFunction], shapeExact };
 }
 
 /**
@@ -710,9 +869,69 @@ function emitNamedFunction(name: string, ir: IR, state: State): ts.FunctionDecla
 }
 
 /**
+ * The name of an unexported top-level function, which the pass drops when nothing reaches it; undefined for any other
+ * statement, which is always kept.
+ */
+function droppableFunctionName(statement: ts.Statement): string | undefined {
+    if (!ts.isFunctionDeclaration(statement) || statement.name === undefined) {
+        return undefined;
+    }
+    const exported = statement.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword) ?? false;
+    return exported ? undefined : statement.name.text;
+}
+
+/**
+ * The top-level functions no other statement reaches, directly or through other functions. A function that only
+ * calls itself is unreached. A text hoist counts as reaching every name it mentions.
+ */
+function unreachedFunctions(statements: readonly ts.Statement[], textHoists: readonly string[]): Set<ts.Statement> {
+    const functions = new Map<string, ts.FunctionDeclaration>();
+    for (const statement of statements) {
+        const name = droppableFunctionName(statement);
+        if (name !== undefined && ts.isFunctionDeclaration(statement)) {
+            functions.set(name, statement);
+        }
+    }
+    const reached = new Set<ts.Statement>();
+    const pending: ts.FunctionDeclaration[] = [];
+    const reach = (name: string): void => {
+        const declaration = functions.get(name);
+        if (declaration !== undefined && !reached.has(declaration)) {
+            reached.add(declaration);
+            pending.push(declaration);
+        }
+    };
+    const visit = (node: ts.Node): void => {
+        if (ts.isIdentifier(node)) {
+            reach(node.text);
+        }
+        ts.forEachChild(node, visit);
+    };
+    for (const statement of statements) {
+        if (droppableFunctionName(statement) === undefined) {
+            visit(statement);
+        }
+    }
+    for (const text of textHoists) {
+        for (const name of text.match(/[\p{ID_Start}$_][\p{ID_Continue}$\u200C\u200D]*/gu) ?? []) {
+            reach(name);
+        }
+    }
+    let declaration = pending.pop();
+    while (declaration !== undefined) {
+        declaration.parameters.forEach(visit);
+        if (declaration.body !== undefined) {
+            visit(declaration.body);
+        }
+        declaration = pending.pop();
+    }
+    return new Set([...functions.values()].filter((statement) => !reached.has(statement)));
+}
+
+/**
  * Compiles an IR graph into a TypeScript module that exports a single `const ${options.name}` object mirroring
- * paseri-lib's runtime schema surface (`.safeParse`, `.parse`, and the Standard Schema `['~standard']`), so it is a
- * drop-in for a runtime schema of the same name. The returned source is a complete module: it imports the
+ * paseri-lib's runtime schema surface (`.safeParse`, `.parse`, `.is`, and the Standard Schema `['~standard']`), so it
+ * is a drop-in for a runtime schema of the same name. The returned source is a complete module: it imports the
  * result/issue/message contract from `@paseri/paseri/internal` and inlines the rest, ready to write to disk or
  * evaluate in place.
  *
@@ -734,15 +953,17 @@ function toSource(graph: IRGraph, options: ToSourceOptions): string {
     state.namedIRs = graph.named;
     state.cyclicNames = new Set(graph.cycles);
     // `_validate${Name}` (+ `_slow${Name}`) is the shared validator returning an `InternalParseResult`; the thin
-    // `safeParse${Name}` / `parse${Name}` wrappers resolve it to a `ParseResult` / value, and the `_schema` object
-    // aliases them.
+    // `safeParse${Name}` / `parse${Name}` wrappers resolve it to a `ParseResult` / value, `_is${Name}` (+
+    // `_isSlow${Name}`) answers yes or no without it, and the `_schema` object aliases them.
     const validateName = `_validate${options.name}`;
     const slowName = `_slow${options.name}`;
     const safeParseName = `safeParse${options.name}`;
     const throwingName = `parse${options.name}`;
+    const isName = `_is${options.name}`;
+    const isSlowName = `_isSlow${options.name}`;
     // Names the generated module binds; the resolver rejects a refine/chain callback that captures a colliding free
     // identifier rather than emitting it (see `reservedIdentifiers` on State). The runtime-contract import and helpers
-    // are fixed; the validator/wrapper functions and named (lazy) entries derive from this graph.
+    // are fixed; the validator/wrapper/is functions and named (lazy) entries derive from this graph.
     state.reservedIdentifiers = new Set<string>([
         'addIssue',
         'issueCodes',
@@ -758,8 +979,11 @@ function toSource(graph: IRGraph, options: ToSourceOptions): string {
         validateName,
         safeParseName,
         throwingName,
+        isName,
         slowName,
+        isSlowName,
         ...Object.keys(graph.named),
+        ...Object.keys(graph.named).map(rejectFunctionName),
     ]);
 
     const namedFunctions: ts.Statement[] = [];
@@ -771,13 +995,23 @@ function toSource(graph: IRGraph, options: ToSourceOptions): string {
         namedFunctions.push(emitNamedFunction(name, ir, state));
     }
     const splitFunctions = tryEmitSplitFunctions(validateName, slowName, graph.entry, state);
-    const entryFunctions: ts.Statement[] = splitFunctions ?? [buildValidatorFunction(validateName, graph.entry, state)];
+    const entryFunctions: ts.Statement[] = splitFunctions?.functions ?? [
+        buildValidatorFunction(validateName, graph.entry, state),
+    ];
     // Thin wrappers over the shared validator (see above); the `${name}` object aliases them, and `~standard`
     // implements the spec over the validator directly.
     entryFunctions.push(buildSafeParseWrapper(safeParseName, validateName, emitType(graph.entry)));
     entryFunctions.push(buildThrowingWrapper(throwingName, safeParseName, emitType(graph.entry)));
+    entryFunctions.push(...buildIsFunctions(isName, isSlowName, graph, splitFunctions, state));
     entryFunctions.push(
-        ...buildStandardSchemaObject(options.name, validateName, safeParseName, throwingName, emitType(graph.entry)),
+        ...buildStandardSchemaObject(
+            options.name,
+            validateName,
+            safeParseName,
+            throwingName,
+            isName,
+            emitType(graph.entry),
+        ),
     );
 
     const needs = analyzeNeeds(graph);
@@ -785,8 +1019,12 @@ function toSource(graph: IRGraph, options: ToSourceOptions): string {
     state.importHoists.push(internalImportStatement(needs));
     // Recursive `type <name>Type` aliases for named (lazy) entries, so `ref` output types resolve.
     const namedTypeAliases = emitNamedTypeAliases(graph);
-    const head = [...runtimeStatements, ...namedTypeAliases, ...state.hoistedDeclarations];
-    const tail = [...namedFunctions, ...entryFunctions];
+    const emittedHead = [...runtimeStatements, ...namedTypeAliases, ...state.hoistedDeclarations];
+    const emittedTail = [...namedFunctions, ...entryFunctions];
+    // Emitters build some functions before they know whether anything will call them.
+    const unreached = unreachedFunctions([...emittedHead, ...emittedTail], state.textHoists);
+    const head = emittedHead.filter((statement) => !unreached.has(statement));
+    const tail = emittedTail.filter((statement) => !unreached.has(statement));
 
     const printer = ts.createPrinter({ newLine: ts.NewLineKind.LineFeed });
     const parts: string[] = ['// Auto-generated by paseri-compiler. Do not edit.'];

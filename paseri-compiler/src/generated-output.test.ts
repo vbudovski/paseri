@@ -2,7 +2,7 @@ import * as p from '@paseri/paseri';
 import { expect } from '@std/expect';
 import { it } from '@std/testing/bdd';
 import '@paseri/paseri/introspect';
-import { compileSync, compileThrowingSync } from './aot-shadow.ts';
+import { compileIsSync, compileSync, compileThrowingSync } from './aot-shadow.ts';
 import { toSource } from './toSource.ts';
 
 // These assert properties of the generated output that the parity harness can't: it transpiles types away (so it
@@ -194,6 +194,52 @@ it('throws on an invalid maxDepth for a non-recursive schema too, matching the r
         expect(() => validator('x', { maxDepth: bad })).toThrow('maxDepth must be a positive integer.');
     }
     expect(validator('x', { maxDepth: 5 }).ok).toBe(true);
+});
+
+it('exposes is on the compiled object', () => {
+    const source = toSource(p.object({ a: p.string() }).toIR(), { name: 'X' });
+    expect(source).toContain('function _isX(');
+    expect(source).toContain('is: _isX');
+});
+
+it('emits a fail-fast is entry for a leaf schema', () => {
+    const source = toSource(p.string().min(2).toIR(), { name: 'X' });
+    expect(source).toContain('function _isX(');
+    // `_isX` is the last function: `_schema` follows it and its `~standard` calls `_validateX`, so the slice ends at
+    // the function's own closing brace rather than at the next `function `.
+    const start = source.indexOf('function _isX(');
+    const isEntry = source.slice(start, source.indexOf('\n}\n', start));
+    expect(isEntry).toContain('return false');
+    expect(isEntry).not.toContain('addIssue');
+    expect(isEntry).not.toContain('_validateX');
+});
+
+it('emits a fail-fast is entry through a refine', () => {
+    const source = toSource(
+        p
+            .array(p.number())
+            .refine((items) => items.length > 0, { code: 'empty' })
+            .toIR(),
+        { name: 'X' },
+    );
+    expect(source).toContain('function _isX(');
+    const start = source.indexOf('function _isX(');
+    const isEntry = source.slice(start, source.indexOf('\n}\n', start));
+    expect(isEntry).toContain('return false');
+    expect(isEntry).not.toContain('addIssue');
+    expect(isEntry).not.toContain('_validateX');
+});
+
+it('throws on an invalid maxDepth from the compiled is, matching the runtime', () => {
+    const compiledIs = compileIsSync(p.string() as p.Schema<unknown>);
+    expect(compiledIs).not.toBe(null);
+    if (compiledIs === null) {
+        return;
+    }
+    for (const bad of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+        expect(() => compiledIs('x', { maxDepth: bad })).toThrow('maxDepth must be a positive integer.');
+    }
+    expect(compiledIs('x', { maxDepth: 5 })).toBe(true);
 });
 
 it('emits a throwing `parse` entry mirroring the runtime: bare value on success, PaseriError on failure', () => {

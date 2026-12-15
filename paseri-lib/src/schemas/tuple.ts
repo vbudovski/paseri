@@ -75,6 +75,35 @@ class TupleSchema<TupleSchemaType extends ValidTupleSchemaType> extends Schema<I
 
         return undefined;
     }
+    override _is(value: unknown, _depth: number, _maxDepth: number): boolean {
+        if (!Array.isArray(value)) {
+            return false;
+        }
+
+        const length = value.length;
+
+        if (length !== this._length) {
+            return false;
+        }
+
+        // Compared with true rather than negated, as in ObjectSchema._is: the element calls aren't all inlined.
+        for (let i = 0; i < length; i++) {
+            if (this._schemas[i]._is(value[i], _depth, _maxDepth) !== true) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+    protected override _computeCanChangeInput(visiting: Set<Schema<unknown>>): boolean {
+        return this._schemas.some((schema) => schema._canChangeInput(visiting));
+    }
+    protected override _computeContainsCallback(visiting: Set<Schema<unknown>>): boolean {
+        return this._schemas.some((schema) => schema._containsCallback(visiting));
+    }
+    protected override _computeContainsLazy(): boolean {
+        return this._schemas.some((schema) => schema._containsLazy());
+    }
 }
 
 /**

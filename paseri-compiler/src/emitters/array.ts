@@ -4,6 +4,7 @@ import {
     assign,
     binary,
     call,
+    constStatement,
     elementAccess,
     equals,
     expressionStatement,
@@ -33,12 +34,49 @@ import {
     leafExpression,
     successPayload,
 } from '../issues.ts';
-import { freshIdentifier, type Sink, type State } from '../state.ts';
+import { freshIdentifier, type RejectSink, type Sink, type State } from '../state.ts';
 import { emitValidation } from '../toSource.ts';
+import { boundCondition } from './_collection-checks.ts';
 
 const { factory } = ts;
 
 type ArrayIR = Extract<IR, { kind: 'array' }>;
+
+/** `for (let index = 0; index < value.length; index++) { body }`, the element loop both sink forms share. */
+function indexLoop(indexIdentifier: ts.Identifier, valueExpression: ts.Expression, body: ts.Statement[]): ts.Statement {
+    return factory.createForStatement(
+        factory.createVariableDeclarationList(
+            [factory.createVariableDeclaration(indexIdentifier, undefined, undefined, numericLiteral(0))],
+            ts.NodeFlags.Let,
+        ),
+        binary(indexIdentifier, ts.SyntaxKind.LessThanToken, property(valueExpression, 'length')),
+        postfixIncrement(indexIdentifier),
+        factory.createBlock(body, true),
+    );
+}
+
+/** Reject-sink array check: the length bounds, then each element under the same sink, building no output. */
+function emitArrayReject(ir: ArrayIR, valueExpression: ts.Expression, sink: RejectSink, state: State): ts.Statement[] {
+    const bodyStatements: ts.Statement[] = ir.checks.map((check) =>
+        ifStatement(not(boundCondition(check, property(valueExpression, 'length'))), [sink.failure]),
+    );
+    const indexIdentifier = freshIdentifier(state, 'index');
+    const elementIdentifier = freshIdentifier(state, 'element');
+    bodyStatements.push(
+        indexLoop(indexIdentifier, valueExpression, [
+            constStatement(elementIdentifier, undefined, elementAccess(valueExpression, indexIdentifier)),
+            ...emitValidation(ir.element, elementIdentifier, sink, state),
+        ]),
+    );
+    return [
+        emitTypeCheckedBlock(
+            call(property(identifier('Array'), 'isArray'), [valueExpression]),
+            leafExpression('invalid_type', { expected: stringLiteral('array') }),
+            bodyStatements,
+            sink,
+        ),
+    ];
+}
 
 /**
  * Emits array validation: min/max length checks then per-element validation
@@ -47,6 +85,9 @@ type ArrayIR = Extract<IR, { kind: 'array' }>;
  * append.
  */
 function emitArray(ir: ArrayIR, valueExpression: ts.Expression, sink: Sink, state: State): ts.Statement[] {
+    if (sink.kind === 'reject') {
+        return emitArrayReject(ir, valueExpression, sink, state);
+    }
     const issueIdentifier = freshIdentifier(state, 'issue');
     const elementCanModify = modifies(ir.element, state);
     const newArrayIdentifier = elementCanModify ? freshIdentifier(state, 'newArray') : undefined;
@@ -61,11 +102,7 @@ function emitArray(ir: ArrayIR, valueExpression: ts.Expression, sink: Sink, stat
     }
 
     for (const check of ir.checks) {
-        const lengthExpression = property(valueExpression, 'length');
-        const condition =
-            check.name === 'min'
-                ? binary(lengthExpression, ts.SyntaxKind.GreaterThanEqualsToken, numericLiteral(check.value))
-                : binary(lengthExpression, ts.SyntaxKind.LessThanEqualsToken, numericLiteral(check.value));
+        const condition = boundCondition(check, property(valueExpression, 'length'));
         const code = check.name === 'min' ? 'too_short' : 'too_long';
         bodyStatements.push(
             ifStatement(not(condition), [
@@ -117,15 +154,7 @@ function emitArray(ir: ArrayIR, valueExpression: ts.Expression, sink: Sink, stat
         );
     }
 
-    const elementLoop = factory.createForStatement(
-        factory.createVariableDeclarationList(
-            [factory.createVariableDeclaration(indexIdentifier, undefined, undefined, numericLiteral(0))],
-            ts.NodeFlags.Let,
-        ),
-        binary(indexIdentifier, ts.SyntaxKind.LessThanToken, property(valueExpression, 'length')),
-        postfixIncrement(indexIdentifier),
-        factory.createBlock(loopBody, true),
-    );
+    const elementLoop = indexLoop(indexIdentifier, valueExpression, loopBody);
     // Mirror the runtime: a failed length bound short-circuits before element validation, so the issue carries only
     // the single too_short/too_long leaf rather than that leaf plus a per-element issue for every invalid element.
     if (ir.checks.length > 0) {

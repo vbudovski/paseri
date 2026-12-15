@@ -41,107 +41,107 @@ function _slowObjectDefault(value: unknown, options?: {
     if (!(isPlainObject(value))) {
         return { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" };
     }
-    let _issue4: TreeNode | undefined;
-    let _modified5: Record<string, unknown> | undefined;
-    let _hasModification6 = false;
-    let _unrecognized7: Set<string> | undefined;
-    let _seen_foo8 = false;
-    let _seen_count9 = false;
-    for (const _key10 in value) {
-        switch (_key10) {
+    let _issue3: TreeNode | undefined;
+    let _modified4: Record<string, unknown> | undefined;
+    let _hasModification5 = false;
+    let _unrecognized6: Set<string> | undefined;
+    let _seen_foo7 = false;
+    let _seen_count8 = false;
+    for (const _key9 in value) {
+        switch (_key9) {
             case "foo":
-                _seen_foo8 = true;
-                let _value11 = (value as Record<PropertyKey, unknown>)["foo"];
-                if (!(typeof _value11 === "string")) {
-                    _issue4 = addIssue(_issue4, { type: "nest", key: "foo", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
+                _seen_foo7 = true;
+                let _value10: unknown = (value as Record<PropertyKey, unknown>)["foo"];
+                if (!(typeof _value10 === "string")) {
+                    _issue3 = addIssue(_issue3, { type: "nest", key: "foo", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
                 }
                 else {
                 }
                 break;
             case "count":
-                _seen_count9 = true;
-                let _value12 = (value as Record<PropertyKey, unknown>)["count"];
-                let _fieldModified13 = false;
-                if (_value12 === undefined) {
-                    _value12 = _default0;
-                    _fieldModified13 = true;
+                _seen_count8 = true;
+                let _value11: unknown = (value as Record<PropertyKey, unknown>)["count"];
+                let _fieldModified12 = false;
+                if (_value11 === undefined) {
+                    _value11 = _default0;
+                    _fieldModified12 = true;
                 }
                 else {
-                    if (!(typeof _value12 === "number" && !(Number.isNaN(_value12)))) {
-                        _issue4 = addIssue(_issue4, { type: "nest", key: "count", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" } });
+                    if (!(typeof _value11 === "number" && !(Number.isNaN(_value11)))) {
+                        _issue3 = addIssue(_issue3, { type: "nest", key: "count", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" } });
                     }
                     else {
                     }
                 }
-                if (_fieldModified13) {
-                    if (_modified5 === undefined) {
-                        _modified5 = { ...value as Record<PropertyKey, unknown> };
+                if (_fieldModified12) {
+                    if (_modified4 === undefined) {
+                        _modified4 = { ...value as Record<PropertyKey, unknown> };
                     }
-                    _modified5["count"] = _value12;
-                    _hasModification6 = true;
+                    _modified4["count"] = _value11;
+                    _hasModification5 = true;
                 }
                 break;
             default:
-                if (_unrecognized7 === undefined) {
-                    _unrecognized7 = new Set();
+                if (_unrecognized6 === undefined) {
+                    _unrecognized6 = new Set();
                 }
-                _unrecognized7.add(_key10);
+                _unrecognized6.add(_key9);
         }
     }
-    if (!(_seen_foo8)) {
+    if (!(_seen_foo7)) {
         if ("foo" in (value as Record<PropertyKey, unknown>)) {
-            let _value11 = (value as Record<PropertyKey, unknown>)["foo"];
-            if (!(typeof _value11 === "string")) {
-                _issue4 = addIssue(_issue4, { type: "nest", key: "foo", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
+            let _value10: unknown = (value as Record<PropertyKey, unknown>)["foo"];
+            if (!(typeof _value10 === "string")) {
+                _issue3 = addIssue(_issue3, { type: "nest", key: "foo", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
             }
             else {
             }
         }
         else {
-            _issue4 = addIssue(_issue4, { type: "nest", key: "foo", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
+            _issue3 = addIssue(_issue3, { type: "nest", key: "foo", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
         }
     }
-    if (!(_seen_count9)) {
+    if (!(_seen_count8)) {
         if ("count" in (value as Record<PropertyKey, unknown>)) {
-            let _value12 = (value as Record<PropertyKey, unknown>)["count"];
-            let _fieldModified13 = false;
-            if (_value12 === undefined) {
-                _value12 = _default0;
-                _fieldModified13 = true;
+            let _value11: unknown = (value as Record<PropertyKey, unknown>)["count"];
+            let _fieldModified12 = false;
+            if (_value11 === undefined) {
+                _value11 = _default0;
+                _fieldModified12 = true;
             }
             else {
-                if (!(typeof _value12 === "number" && !(Number.isNaN(_value12)))) {
-                    _issue4 = addIssue(_issue4, { type: "nest", key: "count", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" } });
+                if (!(typeof _value11 === "number" && !(Number.isNaN(_value11)))) {
+                    _issue3 = addIssue(_issue3, { type: "nest", key: "count", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" } });
                 }
                 else {
                 }
             }
-            if (_fieldModified13) {
-                if (_modified5 === undefined) {
-                    _modified5 = { ...value as Record<PropertyKey, unknown> };
+            if (_fieldModified12) {
+                if (_modified4 === undefined) {
+                    _modified4 = { ...value as Record<PropertyKey, unknown> };
                 }
-                _modified5["count"] = _value12;
-                _hasModification6 = true;
+                _modified4["count"] = _value11;
+                _hasModification5 = true;
             }
         }
         else {
-            if (_modified5 === undefined) {
-                _modified5 = { ...value as Record<PropertyKey, unknown> };
+            if (_modified4 === undefined) {
+                _modified4 = { ...value as Record<PropertyKey, unknown> };
             }
-            _modified5["count"] = _default0;
-            _hasModification6 = true;
+            _modified4["count"] = _default0;
+            _hasModification5 = true;
         }
     }
-    if (_unrecognized7 !== undefined) {
-        for (const _unrecognizedKey14 of _unrecognized7) {
-            _issue4 = addIssue(_issue4, { type: "nest", key: _unrecognizedKey14, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
+    if (_unrecognized6 !== undefined) {
+        for (const _unrecognizedKey13 of _unrecognized6) {
+            _issue3 = addIssue(_issue3, { type: "nest", key: _unrecognizedKey13, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
         }
     }
-    if (_issue4 !== undefined) {
-        return _issue4;
+    if (_issue3 !== undefined) {
+        return _issue3;
     }
-    if (_hasModification6) {
-        return { ok: true as const, value: _modified5 as {
+    if (_hasModification5) {
+        return { ok: true as const, value: _modified4 as {
                 "foo": string;
                 "count": number;
             } };
@@ -162,18 +162,16 @@ function _validateObjectDefault(value: unknown, options?: {
     if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
         throw new Error("maxDepth must be a positive integer.");
     }
-    if (isPlainObject(value) && typeof (value as Record<PropertyKey, unknown>)["foo"] === "string" && ((value as Record<PropertyKey, unknown>)["count"] === undefined || typeof (value as Record<PropertyKey, unknown>)["count"] === "number" && !(Number.isNaN((value as Record<PropertyKey, unknown>)["count"])))) {
-        let _count2 = 0;
-        for (const _k3 in value) {
-            _count2++;
-        }
-        if (_count2 > 1 + ((value as Record<PropertyKey, unknown>)["count"] !== undefined ? 1 : 0)) {
-            return _slowObjectDefault(value, options);
+    if (isPlainObject(value) && typeof value["foo"] === "string" && (value["count"] === undefined || typeof value["count"] === "number" && !(Number.isNaN(value["count"])))) {
+        for (const _k2 in value) {
+            if (!(_k2 === "foo" || _k2 === "count")) {
+                return _slowObjectDefault(value, options);
+            }
         }
         {
-            if ((value as Record<PropertyKey, unknown>)["count"] === undefined) {
+            if (value["count"] === undefined) {
                 const _out1 = { ...value as Record<PropertyKey, unknown> };
-                if ((value as Record<PropertyKey, unknown>)["count"] === undefined) {
+                if (value["count"] === undefined) {
                     _out1["count"] = _default0;
                 }
                 return { ok: true as const, value: _out1 as {
@@ -219,12 +217,31 @@ function parseObjectDefault(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isObjectDefault(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    if (isPlainObject(value) && typeof value["foo"] === "string" && (value["count"] === undefined || typeof value["count"] === "number" && !(Number.isNaN(value["count"])))) {
+        for (const _k15 in value) {
+            if (!(_k15 === "foo" || _k15 === "count")) {
+                return false;
+            }
+        }
+        return true;
+    }
+    return false;
+}
+
 const _schema: StandardSchemaV1<unknown, {
     "foo": string;
     "count": number;
 }> & {
     safeParse: typeof safeParseObjectDefault;
     parse: typeof parseObjectDefault;
+    is: typeof _isObjectDefault;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, {
         "foo": string;
@@ -255,7 +272,8 @@ const _schema: StandardSchemaV1<unknown, {
         }
     }),
     safeParse: safeParseObjectDefault,
-    parse: parseObjectDefault
+    parse: parseObjectDefault,
+    is: _isObjectDefault
 };
 
 export { _schema as ObjectDefault };

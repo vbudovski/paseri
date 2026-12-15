@@ -65,7 +65,7 @@ function checkBody(ir: NumberIR, valueExpression: ts.Expression, sink: Sink, sta
     if (ir.checks.length === 0) {
         return [];
     }
-    if (sink.kind === 'return') {
+    if (sink.kind !== 'accumulate') {
         return ir.checks.flatMap((check) => {
             const [condition, issue] = checkExpression(check, valueExpression);
             return [ifStatement(not(condition), [emitFailureRouting(issue, sink)])];

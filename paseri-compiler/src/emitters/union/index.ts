@@ -3,11 +3,13 @@ import ts from '@typescript/typescript6';
 import {
     assign,
     block,
+    breakStatement,
     call,
     equals,
     falseLiteral,
     identifier,
     ifStatement,
+    labeled,
     letStatement,
     not,
     returnStatement,
@@ -20,7 +22,7 @@ import {
 } from '../../builders.ts';
 import { modifies } from '../../can-modify.ts';
 import { emitFailureRouting, emitSuccessRouting, successPayload } from '../../issues.ts';
-import { freshIdentifier, type Sink, type State } from '../../state.ts';
+import { freshIdentifier, type RejectSink, type Sink, type State } from '../../state.ts';
 import { emitValidation } from '../../toSource.ts';
 import { emitEnum } from '../enum.ts';
 import { containsReachableDefault, tryShapeSelfContained, withShapeAttempt } from '../object/shape.ts';
@@ -79,10 +81,67 @@ function tryBuildShapePreCheck(ir: UnionIR, valueExpression: ts.Expression, stat
 }
 
 /**
+ * Whether `ir` is an object schema, opening optional/nullable/default/refine/chain/lazy wrappers and union
+ * members. Container elements are not inspected: skipping the pre-check for them was faster on misses.
+ */
+function holdsObject(ir: IR, state: State, visited: Set<string>): boolean {
+    switch (ir.kind) {
+        case 'object':
+            return true;
+        case 'optional':
+        case 'nullable':
+        case 'default':
+        case 'refine':
+            return holdsObject(ir.inner, state, visited);
+        case 'chain':
+            return holdsObject(ir.from, state, visited) || holdsObject(ir.to, state, visited);
+        case 'union':
+            return ir.members.some((member) => holdsObject(member, state, visited));
+        case 'ref': {
+            if (visited.has(ir.name)) {
+                return false;
+            }
+            visited.add(ir.name);
+            const target = state.namedIRs[ir.name];
+            return target !== undefined && holdsObject(target, state, visited);
+        }
+        default:
+            return false;
+    }
+}
+
+/**
+ * Reject-sink try-each: each member but the last runs in a labelled block and breaks to the next on failure; a
+ * matching member breaks out. The last member routes failure to the outer sink. When a member holds an object, the
+ * shape pre-check runs first and skips the try-each on a match. Without one, the pre-check only repeats every
+ * member's checks on a miss.
+ */
+function emitUnionReject(ir: UnionIR, valueExpression: ts.Expression, sink: RejectSink, state: State): ts.Statement[] {
+    const preCheck = ir.members.some((member) => holdsObject(member, state, new Set()))
+        ? tryBuildShapePreCheck(ir, valueExpression, state)
+        : undefined;
+    const unionLabel = freshIdentifier(state, 'union');
+    const statements: ts.Statement[] = [];
+    for (const member of ir.members.slice(0, -1)) {
+        const memberLabel = freshIdentifier(state, 'member');
+        const memberSink: RejectSink = { kind: 'reject', failure: breakStatement(memberLabel) };
+        const memberStatements = emitValidation(member, valueExpression, memberSink, state);
+        statements.push(labeled(memberLabel, block([...memberStatements, breakStatement(unionLabel)])));
+    }
+    statements.push(...emitValidation(ir.members[ir.members.length - 1], valueExpression, sink, state));
+    const tryEach = labeled(unionLabel, block(statements));
+    if (preCheck === undefined) {
+        return [tryEach];
+    }
+    return [ifStatement(not(preCheck), [tryEach])];
+}
+
+/**
  * Emits union validation. Dispatches to `emitDiscriminatedUnion` when a
  * discriminator field is found; otherwise emits the general try-each-member
  * form (set `memberSuccess` on first match, accumulate per-member issues),
- * preceded by a boolean shape pre-check that bypasses it on clean matches.
+ * preceded by a boolean shape pre-check that bypasses it on clean matches. A reject sink takes `emitUnionReject`
+ * instead of the try-each form.
  */
 function emitUnion(ir: UnionIR, valueExpression: ts.Expression, sink: Sink, state: State): ts.Statement[] {
     const discriminator = findDiscriminator(ir);
@@ -93,6 +152,9 @@ function emitUnion(ir: UnionIR, valueExpression: ts.Expression, sink: Sink, stat
     const literalSet = tryEmitLiteralSet(ir, valueExpression, sink, state);
     if (literalSet !== undefined) {
         return literalSet;
+    }
+    if (sink.kind === 'reject') {
+        return emitUnionReject(ir, valueExpression, sink, state);
     }
 
     const preCheck = tryBuildShapePreCheck(ir, valueExpression, state);

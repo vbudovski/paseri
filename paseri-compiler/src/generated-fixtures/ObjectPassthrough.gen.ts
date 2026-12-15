@@ -106,11 +106,29 @@ function parseObjectPassthrough(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isObjectPassthrough(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    if (!(isPlainObject(value))) {
+        return false;
+    }
+    const _field5 = (value as Record<PropertyKey, unknown>)["foo"];
+    if (!(typeof _field5 === "string")) {
+        return false;
+    }
+    return true;
+}
+
 const _schema: StandardSchemaV1<unknown, {
     "foo": string;
 }> & {
     safeParse: typeof safeParseObjectPassthrough;
     parse: typeof parseObjectPassthrough;
+    is: typeof _isObjectPassthrough;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, {
         "foo": string;
@@ -138,7 +156,8 @@ const _schema: StandardSchemaV1<unknown, {
         }
     }),
     safeParse: safeParseObjectPassthrough,
-    parse: parseObjectPassthrough
+    parse: parseObjectPassthrough,
+    is: _isObjectPassthrough
 };
 
 export { _schema as ObjectPassthrough };

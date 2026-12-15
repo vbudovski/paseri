@@ -76,6 +76,40 @@ class ArraySchema<ElementSchemaType extends AnySchemaType> extends Schema<Infer<
 
         return undefined;
     }
+    override _is(value: unknown, _depth: number, _maxDepth: number): boolean {
+        if (!Array.isArray(value)) {
+            return false;
+        }
+
+        const length = value.length;
+
+        if (length > this._maxLength) {
+            return false;
+        }
+
+        if (length < this._minLength) {
+            return false;
+        }
+
+        const schema = this._element;
+
+        for (let i = 0; i < length; i++) {
+            if (!schema._is(value[i], _depth, _maxDepth)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+    protected override _computeCanChangeInput(visiting: Set<Schema<unknown>>): boolean {
+        return this._element._canChangeInput(visiting);
+    }
+    protected override _computeContainsCallback(visiting: Set<Schema<unknown>>): boolean {
+        return this._element._containsCallback(visiting);
+    }
+    protected override _computeContainsLazy(): boolean {
+        return this._element._containsLazy();
+    }
     min(length: number): ArraySchema<ElementSchemaType> {
         if (!Number.isInteger(length) || length < 0) {
             throw new Error('Length must be a non-negative integer.');

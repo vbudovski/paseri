@@ -40,9 +40,25 @@ function parsePlainDateTime(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isPlainDateTime(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    {
+        if (!(value instanceof Temporal.PlainDateTime)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 const _schema: StandardSchemaV1<unknown, Temporal.PlainDateTime> & {
     safeParse: typeof safeParsePlainDateTime;
     parse: typeof parsePlainDateTime;
+    is: typeof _isPlainDateTime;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, Temporal.PlainDateTime>>({
         version: 1,
@@ -64,7 +80,8 @@ const _schema: StandardSchemaV1<unknown, Temporal.PlainDateTime> & {
         }
     }),
     safeParse: safeParsePlainDateTime,
-    parse: parsePlainDateTime
+    parse: parsePlainDateTime,
+    is: _isPlainDateTime
 };
 
 export { _schema as PlainDateTime };

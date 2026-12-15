@@ -17,6 +17,19 @@ class BooleanSchema extends Schema<boolean> {
 
         return undefined;
     }
+    override _is(value: unknown, _depth: number, _maxDepth: number): boolean {
+        if (typeof value !== 'boolean') {
+            return false;
+        }
+
+        return true;
+    }
+    override _canChangeInput(): boolean {
+        return false;
+    }
+    override _containsCallback(): boolean {
+        return false;
+    }
 }
 
 const singleton = /* @__PURE__ */ new BooleanSchema();

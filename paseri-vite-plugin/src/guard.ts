@@ -1,5 +1,5 @@
 // Static guard: a `.schema.ts` export becomes a compiled stand-in after AOT compilation — a single object
-// with `safeParse` / `parse` methods and a Standard Schema `~standard` (the same surface the runtime schema
+// with `safeParse` / `parse` / `is` methods and a Standard Schema `~standard` (the same surface the runtime schema
 // exposes for those members). In dev/editor it's the full schema, so using it as anything else (e.g.
 // `User.optional()`) works in dev but breaks at build. This flags such use-sites in app code at build time
 // with a clear error. It is a single-module heuristic — direct member access and destructuring on schema
@@ -8,9 +8,9 @@ import { parseSync } from 'vite';
 import { type AstNode, identifierName, isNode, walk } from './ast.ts';
 import { SCHEMA_SUFFIX } from './constants.ts';
 
-const ALLOWED_MEMBERS: ReadonlySet<string> = new Set(['safeParse', 'parse', '~standard']);
+const ALLOWED_MEMBERS: ReadonlySet<string> = new Set(['safeParse', 'parse', 'is', '~standard']);
 const DERIVATION_ADVICE =
-    `After AOT compilation that export only has .safeParse / .parse / ['~standard'] — move schema derivation ` +
+    `After AOT compilation that export only has .safeParse / .parse / .is / ['~standard']. Move schema derivation ` +
     `(.optional(), .array(), etc.) into a ${SCHEMA_SUFFIX} file.`;
 
 // A `.schema.ts` module can be imported with the extension (`./x.schema.ts`), without it (`./x.schema`), or via
@@ -111,12 +111,12 @@ function forbiddenDestructureError(id: string, reference: string, key: string): 
 function dynamicAccessError(id: string, usage: string): Error {
     return new Error(
         `paseri: ${id} uses "${usage}" on a ${SCHEMA_SUFFIX} import, which can't be statically verified ` +
-            `against the surface (.safeParse / .parse / ['~standard']) left after AOT compilation. Access the ` +
-            `schema only via .safeParse / .parse / ['~standard'], or move derivation into a ${SCHEMA_SUFFIX} file.`,
+            `against the surface (.safeParse / .parse / .is / ['~standard']) left after AOT compilation. Access the ` +
+            `schema only via .safeParse / .parse / .is / ['~standard'], or move derivation into a ${SCHEMA_SUFFIX} file.`,
     );
 }
 
-// Flags `<schema>.member` / `<schema>["member"]` where member isn't safeParse/parse/~standard.
+// Flags `<schema>.member` / `<schema>["member"]` where member isn't safeParse/parse/is/~standard.
 function checkMemberExpression(node: AstNode, bindings: SchemaBindings, id: string): void {
     const reference = schemaReference(node.object, bindings);
     if (reference === undefined) {
@@ -139,7 +139,7 @@ function checkMemberExpression(node: AstNode, bindings: SchemaBindings, id: stri
     throw forbiddenMemberError(id, `${reference}.${propertyName}`);
 }
 
-// Flags `const { optional } = <schema>` (any key beyond safeParse/parse/~standard).
+// Flags `const { optional } = <schema>` (any key beyond safeParse/parse/is/~standard).
 function checkDestructuring(node: AstNode, bindings: SchemaBindings, id: string): void {
     const reference = schemaReference(node.init, bindings);
     if (reference === undefined) {
@@ -151,7 +151,7 @@ function checkDestructuring(node: AstNode, bindings: SchemaBindings, id: string)
     }
     for (const property of pattern.properties) {
         // A RestElement (`...rest`) captures only the remaining members, which on the
-        // stand-in are at most safeParse/parse/~standard — nothing to flag.
+        // stand-in are at most safeParse/parse/is/~standard, so nothing to flag.
         if (!isNode(property) || property.type !== 'Property') {
             continue;
         }

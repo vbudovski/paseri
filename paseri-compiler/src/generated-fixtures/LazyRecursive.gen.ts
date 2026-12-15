@@ -31,19 +31,20 @@ type _lazy_0Type = {
     "next"?: _lazy_0Type | undefined;
 };
 
-function _extrasOk11(_obj8: Record<string, unknown>): boolean {
-    let _count9 = 0;
-    for (const _k10 in _obj8) {
-        _count9++;
+function _extrasOk10(_obj8: Record<string, unknown>): boolean {
+    for (const _k9 in _obj8) {
+        if (!(_k9 === "value" || _k9 === "next")) {
+            return false;
+        }
     }
-    return _count9 <= 1 + ((_obj8 as Record<PropertyKey, unknown>)["next"] !== undefined ? 1 : 0);
+    return true;
 }
 
 function _shapeLazy7(value: unknown, depth: number, maxDepth: number): boolean {
     if (depth >= maxDepth) {
         return false;
     }
-    return isPlainObject(value) && typeof (value as Record<PropertyKey, unknown>)["value"] === "string" && ((value as Record<PropertyKey, unknown>)["next"] === undefined || _shapeLazy7((value as Record<PropertyKey, unknown>)["next"], depth + 1, maxDepth)) && _extrasOk11(value as Record<PropertyKey, unknown>);
+    return isPlainObject(value) && typeof value["value"] === "string" && (value["next"] === undefined || _shapeLazy7(value["next"], depth + 1, maxDepth)) && _extrasOk10(value as Record<PropertyKey, unknown>);
 }
 
 function _lazy_0(value: unknown, depth: number, maxDepth: number): InternalParseResult<{
@@ -137,9 +138,23 @@ function parseLazyRecursive(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isLazyRecursive(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    if (_shapeLazy7(value, 0, maxDepth)) {
+        return true;
+    }
+    return false;
+}
+
 const _schema: StandardSchemaV1<unknown, _lazy_0Type> & {
     safeParse: typeof safeParseLazyRecursive;
     parse: typeof parseLazyRecursive;
+    is: typeof _isLazyRecursive;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, _lazy_0Type>>({
         version: 1,
@@ -161,7 +176,8 @@ const _schema: StandardSchemaV1<unknown, _lazy_0Type> & {
         }
     }),
     safeParse: safeParseLazyRecursive,
-    parse: parseLazyRecursive
+    parse: parseLazyRecursive,
+    is: _isLazyRecursive
 };
 
 export { _schema as LazyRecursive };

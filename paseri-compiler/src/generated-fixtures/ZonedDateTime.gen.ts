@@ -40,9 +40,25 @@ function parseZonedDateTime(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isZonedDateTime(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    {
+        if (!(value instanceof Temporal.ZonedDateTime)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 const _schema: StandardSchemaV1<unknown, Temporal.ZonedDateTime> & {
     safeParse: typeof safeParseZonedDateTime;
     parse: typeof parseZonedDateTime;
+    is: typeof _isZonedDateTime;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, Temporal.ZonedDateTime>>({
         version: 1,
@@ -64,7 +80,8 @@ const _schema: StandardSchemaV1<unknown, Temporal.ZonedDateTime> & {
         }
     }),
     safeParse: safeParseZonedDateTime,
-    parse: parseZonedDateTime
+    parse: parseZonedDateTime,
+    is: _isZonedDateTime
 };
 
 export { _schema as ZonedDateTime };

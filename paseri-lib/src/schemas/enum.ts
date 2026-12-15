@@ -43,6 +43,18 @@ class EnumSchema<const T extends readonly LiteralType[]> extends Schema<T[number
         }
         return this.issues.INVALID_ENUM_VALUE;
     }
+    override _is(value: unknown, _depth: number, _maxDepth: number): boolean {
+        if (this._set.has(value as T[number])) {
+            return true;
+        }
+        return false;
+    }
+    override _canChangeInput(): boolean {
+        return false;
+    }
+    override _containsCallback(): boolean {
+        return false;
+    }
     extract<const U extends readonly T[number][]>(...values: U): EnumSchema<U> {
         return new EnumSchema(...values);
     }

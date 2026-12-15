@@ -75,6 +75,30 @@ describe('checkSchemaImportUsage', () => {
         expect(() => checkSchemaImportUsage(code, 'app.js')).not.toThrow();
     });
 
+    it('allows .is on a schema import', () => {
+        const code = `import { User } from './user.schema.ts'; export const a = User.is(x);`;
+        expect(() => checkSchemaImportUsage(code, 'app.js')).not.toThrow();
+    });
+
+    it('allows a string-literal computed is like User["is"]', () => {
+        const code = `import { User } from './user.schema.ts'; export const a = User['is'](x);`;
+        expect(() => checkSchemaImportUsage(code, 'app.js')).not.toThrow();
+    });
+
+    it('allows destructuring is', () => {
+        const code = `import { User } from './user.schema.ts'; const { is } = User;`;
+        expect(() => checkSchemaImportUsage(code, 'app.js')).not.toThrow();
+    });
+
+    it('names the full surface in every error message', () => {
+        const derivation = `import { User } from './user.schema.ts'; User.optional();`;
+        const destructure = `import { User } from './user.schema.ts'; const { optional } = User;`;
+        const dynamic = `import { User } from './user.schema.ts'; User[name]();`;
+        for (const code of [derivation, destructure, dynamic]) {
+            expect(() => checkSchemaImportUsage(code, 'app.js')).toThrow("safeParse / .parse / .is / ['~standard']");
+        }
+    });
+
     it('throws on derivation via a namespace import', () => {
         const code = `import * as s from './user.schema.ts'; export const o = s.User.optional();`;
         expect(() => checkSchemaImportUsage(code, 'app.js')).toThrow('s.User.optional');

@@ -35,9 +35,20 @@ function parseUnknown(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isUnknown(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    return true;
+}
+
 const _schema: StandardSchemaV1<unknown, unknown> & {
     safeParse: typeof safeParseUnknown;
     parse: typeof parseUnknown;
+    is: typeof _isUnknown;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, unknown>>({
         version: 1,
@@ -59,7 +70,8 @@ const _schema: StandardSchemaV1<unknown, unknown> & {
         }
     }),
     safeParse: safeParseUnknown,
-    parse: parseUnknown
+    parse: parseUnknown,
+    is: _isUnknown
 };
 
 export { _schema as Unknown };

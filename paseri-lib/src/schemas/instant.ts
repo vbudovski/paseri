@@ -57,6 +57,40 @@ class InstantSchema extends Schema<Temporal.Instant> {
 
         return undefined;
     }
+    override _is(value: unknown, _depth: number, _maxDepth: number): boolean {
+        if (!(value instanceof Temporal.Instant)) {
+            return false;
+        }
+
+        if (this._checks !== undefined) {
+            const checks = this._checks;
+            // One read per check: the getter allocates a fresh BigInt.
+            const epochNanoseconds = value.epochNanoseconds;
+            for (let i = 0; i < checks.length; i++) {
+                const { tag, boundEpochNanoseconds } = checks[i];
+                switch (tag) {
+                    case TAG_MIN:
+                        if (epochNanoseconds < boundEpochNanoseconds) {
+                            return false;
+                        }
+                        break;
+                    case TAG_MAX:
+                        if (epochNanoseconds > boundEpochNanoseconds) {
+                            return false;
+                        }
+                        break;
+                }
+            }
+        }
+
+        return true;
+    }
+    override _canChangeInput(): boolean {
+        return false;
+    }
+    override _containsCallback(): boolean {
+        return false;
+    }
     min(value: Temporal.Instant): InstantSchema {
         if (boundsContradict(this._checks, TAG_MAX, value, Temporal.Instant.compare, 1)) {
             throw new Error('Minimum must not exceed maximum.');

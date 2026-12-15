@@ -1,5 +1,6 @@
 import { expect } from '@std/expect';
 import { describe, it } from '@std/testing/bdd';
+import { spy } from '@std/testing/mock';
 import { expectTypeOf } from 'expect-type';
 import fc from 'fast-check';
 import * as p from '../index.ts';
@@ -340,4 +341,70 @@ it('accepts nullable values', () => {
             }
         }),
     );
+});
+
+describe('refine over an element that changes', () => {
+    const elements = fc.uniqueArray(fc.option(fc.constantFrom('x', 'y', 'z'), { nil: undefined }));
+
+    it('checks the defaulted element, top-level or nested', () => {
+        // One predicate rejects the default and the other needs a string, so each answer depends on seeing the default.
+        const rejectsDefault = p
+            .string()
+            .optional()
+            .default('x')
+            .refine((value) => value !== 'x', { code: 'default' });
+        const needsString = p
+            .string()
+            .optional()
+            .default('x')
+            .refine((value) => typeof value === 'string', { code: 'not_string' });
+
+        fc.assert(
+            fc.property(elements, (values) => {
+                const input = new Set(values);
+                const filled = values.map((value) => value ?? 'x');
+                const cases: [p.Schema<unknown>, boolean][] = [
+                    [p.set(rejectsDefault), filled.every((value) => value !== 'x')],
+                    [p.set(needsString), new Set(filled).size === filled.length],
+                    [p.set(p.string().optional().default('x')), new Set(filled).size === filled.length],
+                ];
+                for (const [schema, expected] of cases) {
+                    const nested = p.object({ items: schema });
+                    expect(schema.safeParse(input).ok).toBe(expected);
+                    expect(schema.is(input)).toBe(expected);
+                    expect(nested.safeParse({ items: input }).ok).toBe(expected);
+                    expect(nested.is({ items: input })).toBe(expected);
+                }
+            }),
+        );
+    });
+
+    it('gives the refine the stripped or transformed element, through a spy the element carries', () => {
+        // A spy can't be compiled, so the predicate calls one the element carries and a compiled build's calls count.
+        type Tracked = { track: (value: unknown) => boolean };
+        const track = spy((_value: unknown): boolean => true);
+        const stripped = p
+            .object({ track: p.unknown() })
+            .strip()
+            .refine((value) => (value as Tracked).track(value), { code: 'custom' });
+        const chained = p
+            .object({ track: p.unknown() })
+            .chain(p.unknown(), (value) => p.ok({ ...value, chained: true }))
+            .refine((value) => (value as Tracked).track(value), { code: 'custom' });
+        const cases: [p.Schema<unknown>, unknown, unknown][] = [
+            [p.set(stripped), new Set([{ track, extra: 1 }]), { track }],
+            [p.set(chained), new Set([{ track }]), { track, chained: true }],
+        ];
+        for (const [schema, input, expected] of cases) {
+            for (const check of [() => schema.safeParse(input).ok, () => schema.is(input)]) {
+                const before = track.calls.length;
+                expect(check()).toBe(true);
+                const calls = track.calls.slice(before);
+                expect(calls.length).toBeGreaterThan(0);
+                for (const call of calls) {
+                    expect(call.args).toEqual([expected]);
+                }
+            }
+        }
+    });
 });

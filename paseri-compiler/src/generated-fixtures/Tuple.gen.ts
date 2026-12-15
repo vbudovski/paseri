@@ -104,6 +104,19 @@ function parseTuple(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isTuple(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    if (Array.isArray(value) && value.length === 3 && typeof value[0] === "string" && (typeof value[1] === "number" && !(Number.isNaN(value[1]))) && value[2] === 123n) {
+        return true;
+    }
+    return false;
+}
+
 const _schema: StandardSchemaV1<unknown, [
     string,
     number,
@@ -111,6 +124,7 @@ const _schema: StandardSchemaV1<unknown, [
 ]> & {
     safeParse: typeof safeParseTuple;
     parse: typeof parseTuple;
+    is: typeof _isTuple;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, [
         string,
@@ -144,7 +158,8 @@ const _schema: StandardSchemaV1<unknown, [
         }
     }),
     safeParse: safeParseTuple,
-    parse: parseTuple
+    parse: parseTuple,
+    is: _isTuple
 };
 
 export { _schema as Tuple };

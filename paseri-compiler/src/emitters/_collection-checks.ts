@@ -1,7 +1,29 @@
+import type { IR, LengthCheck, SizeCheck } from '@paseri/paseri/introspect';
 import ts from '@typescript/typescript6';
-import { binary, ifStatement, notEquals, property, undefinedExpression } from '../builders.ts';
+import {
+    binary,
+    call,
+    constStatement,
+    expressionStatement,
+    falseLiteral,
+    identifier,
+    ifStatement,
+    letStatement,
+    newExpression,
+    notEquals,
+    numericLiteral,
+    postfixIncrement,
+    property,
+    typeReference,
+    typeUnion,
+    undefinedExpression,
+    undefinedType,
+    unknownType,
+} from '../builders.ts';
 import { emitFailureRouting, leafExpression } from '../issues.ts';
-import type { Sink } from '../state.ts';
+import { type AccumulateSink, freshIdentifier, type RejectSink, type Sink, type State } from '../state.ts';
+import { emitValidation } from '../toSource.ts';
+import { refineReadsChangedValue } from './refine/index.ts';
 
 /**
  * Emits nested guards `if (newContainer !== undefined) { if (newContainer.size !== index) { <duplicate_key failure> } }`.
@@ -27,4 +49,95 @@ function emitDuplicateKeyCheck(
     ];
 }
 
-export { emitDuplicateKeyCheck };
+/** The condition a length or size bound holds on: `count >= value` for `min`, `count <= value` for `max`. */
+function boundCondition(check: LengthCheck | SizeCheck, countExpression: ts.Expression): ts.Expression {
+    return check.name === 'min'
+        ? binary(countExpression, ts.SyntaxKind.GreaterThanEqualsToken, numericLiteral(check.value))
+        : binary(countExpression, ts.SyntaxKind.LessThanEqualsToken, numericLiteral(check.value));
+}
+
+/**
+ * Under a reject sink, runs a container's full validation into a fresh issue and fails when it reports one. A set or
+ * map needs this when its elements or keys can change, because changed values can duplicate each other and only the
+ * full validation builds them.
+ */
+function emitFullValidationCheck(
+    emitAccumulated: (accumulateSink: AccumulateSink) => ts.Statement[],
+    sink: RejectSink,
+    state: State,
+): ts.Statement[] {
+    const issueIdentifier = freshIdentifier(state, 'issue');
+    return [
+        letStatement(issueIdentifier, typeUnion([typeReference('TreeNode'), undefinedType])),
+        ...emitAccumulated({ kind: 'accumulate', issueIdentifier, keyExpression: undefined }),
+        ifStatement(notEquals(issueIdentifier, undefinedExpression), [sink.failure]),
+    ];
+}
+
+/** Declares the changed values seen so far, their count, and the issue a failing element or key reports into. */
+function emitChangedValueDeclarations(
+    seenIdentifier: ts.Identifier,
+    countIdentifier: ts.Identifier,
+    issueIdentifier: ts.Identifier,
+): ts.Statement[] {
+    return [
+        constStatement(seenIdentifier, undefined, newExpression(identifier('Set'), undefined, [])),
+        letStatement(countIdentifier, undefined, numericLiteral(0)),
+        letStatement(issueIdentifier, typeUnion([typeReference('TreeNode'), undefinedType])),
+    ];
+}
+
+/**
+ * Under a reject sink, validates one set element or map key that can change into `issueIdentifier`, failing when it
+ * reports an issue, and leaves the value it changes to in `changedIdentifier`.
+ */
+function emitChangedValueValidation(
+    ir: IR,
+    inputIdentifier: ts.Identifier,
+    changedIdentifier: ts.Identifier,
+    issueIdentifier: ts.Identifier,
+    sink: RejectSink,
+    state: State,
+): ts.Statement[] {
+    const isChangedIdentifier = freshIdentifier(state, 'isChanged');
+    // A refine over a changing value predicates the binding it is handed, so it needs the one the change lands in.
+    const validatedValue = refineReadsChangedValue(ir, state) ? changedIdentifier : inputIdentifier;
+    const changedSink: AccumulateSink = {
+        kind: 'accumulate',
+        issueIdentifier,
+        keyExpression: undefined,
+        outputSlot: { target: changedIdentifier, isModified: isChangedIdentifier },
+    };
+    return [
+        letStatement(changedIdentifier, unknownType, inputIdentifier),
+        letStatement(isChangedIdentifier, undefined, falseLiteral),
+        ...emitValidation(ir, validatedValue, changedSink, state),
+        ifStatement(notEquals(issueIdentifier, undefinedExpression), [sink.failure]),
+    ];
+}
+
+/** Under a reject sink, records a changed value as seen and fails when it repeats an earlier one. */
+function emitSeenCheck(
+    seenIdentifier: ts.Identifier,
+    countIdentifier: ts.Identifier,
+    changedIdentifier: ts.Identifier,
+    sink: RejectSink,
+): ts.Statement[] {
+    return [
+        expressionStatement(call(property(seenIdentifier, 'add'), [changedIdentifier])),
+        expressionStatement(postfixIncrement(countIdentifier)),
+        ifStatement(
+            binary(property(seenIdentifier, 'size'), ts.SyntaxKind.ExclamationEqualsEqualsToken, countIdentifier),
+            [sink.failure],
+        ),
+    ];
+}
+
+export {
+    boundCondition,
+    emitChangedValueDeclarations,
+    emitChangedValueValidation,
+    emitDuplicateKeyCheck,
+    emitFullValidationCheck,
+    emitSeenCheck,
+};

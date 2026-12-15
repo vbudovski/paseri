@@ -30,6 +30,44 @@ class LazySchema<OutputType> extends Schema<OutputType> {
 
         return this._schema._parse(value, _depth + 1, _maxDepth);
     }
+    override _is(value: unknown, _depth: number, _maxDepth: number): boolean {
+        if (this._schema === undefined) {
+            this._schema = this._lazy();
+        }
+
+        if (_depth >= _maxDepth) {
+            return false;
+        }
+
+        return this._schema._is(value, _depth + 1, _maxDepth);
+    }
+    // A loop back to a lazy schema already being checked adds no new parts, so it answers no there; the outermost
+    // call still reaches every part.
+    protected override _computeCanChangeInput(visiting: Set<Schema<unknown>>): boolean {
+        if (visiting.has(this)) {
+            return false;
+        }
+        visiting.add(this);
+        if (this._schema === undefined) {
+            this._schema = this._lazy();
+        }
+
+        return this._schema._canChangeInput(visiting);
+    }
+    protected override _computeContainsCallback(visiting: Set<Schema<unknown>>): boolean {
+        if (visiting.has(this)) {
+            return false;
+        }
+        visiting.add(this);
+        if (this._schema === undefined) {
+            this._schema = this._lazy();
+        }
+
+        return this._schema._containsCallback(visiting);
+    }
+    protected override _computeContainsLazy(): boolean {
+        return true;
+    }
 }
 
 /**

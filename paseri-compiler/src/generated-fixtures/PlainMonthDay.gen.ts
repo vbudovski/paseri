@@ -38,9 +38,23 @@ function parsePlainMonthDay(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isPlainMonthDay(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    if (!(value instanceof Temporal.PlainMonthDay)) {
+        return false;
+    }
+    return true;
+}
+
 const _schema: StandardSchemaV1<unknown, Temporal.PlainMonthDay> & {
     safeParse: typeof safeParsePlainMonthDay;
     parse: typeof parsePlainMonthDay;
+    is: typeof _isPlainMonthDay;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, Temporal.PlainMonthDay>>({
         version: 1,
@@ -62,7 +76,8 @@ const _schema: StandardSchemaV1<unknown, Temporal.PlainMonthDay> & {
         }
     }),
     safeParse: safeParsePlainMonthDay,
-    parse: parsePlainMonthDay
+    parse: parsePlainMonthDay,
+    is: _isPlainMonthDay
 };
 
 export { _schema as PlainMonthDay };

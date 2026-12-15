@@ -38,7 +38,9 @@ function _shapeRecord6(_obj4: Record<string, unknown>): boolean {
 
 function _slowRecord(value: unknown, options?: {
     maxDepth?: number;
-}): InternalParseResult<Record<string, number>> {
+}): InternalParseResult<{
+    [key: string]: number;
+}> {
     const maxDepth: number = options?.maxDepth ?? 1000;
     if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
         throw new Error("maxDepth must be a positive integer.");
@@ -66,7 +68,9 @@ function _slowRecord(value: unknown, options?: {
 
 function _validateRecord(value: unknown, options?: {
     maxDepth?: number;
-}): InternalParseResult<Record<string, number>> {
+}): InternalParseResult<{
+    [key: string]: number;
+}> {
     const maxDepth: number = options?.maxDepth ?? 1000;
     if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
         throw new Error("maxDepth must be a positive integer.");
@@ -79,10 +83,14 @@ function _validateRecord(value: unknown, options?: {
 
 function safeParseRecord(value: unknown, options?: {
     maxDepth?: number;
-}): ParseResult<Record<string, number>> {
+}): ParseResult<{
+    [key: string]: number;
+}> {
     const result = _validateRecord(value, options);
     if (result === undefined) {
-        return { ok: true as const, value: value as Record<string, number> };
+        return { ok: true as const, value: value as {
+                [key: string]: number;
+            } };
     }
     if (isParseSuccess(result)) {
         return result;
@@ -92,7 +100,9 @@ function safeParseRecord(value: unknown, options?: {
 
 function parseRecord(value: unknown, options?: {
     maxDepth?: number;
-}): Record<string, number> {
+}): {
+    [key: string]: number;
+} {
     const result = safeParseRecord(value, options);
     if (result.ok) {
         return result.value;
@@ -100,31 +110,54 @@ function parseRecord(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
-const _schema: StandardSchemaV1<unknown, Record<string, number>> & {
+function _isRecord(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    if (isPlainObject(value) && _shapeRecord6(value)) {
+        return true;
+    }
+    return false;
+}
+
+const _schema: StandardSchemaV1<unknown, {
+    [key: string]: number;
+}> & {
     safeParse: typeof safeParseRecord;
     parse: typeof parseRecord;
+    is: typeof _isRecord;
 } = {
-    "~standard": Object.freeze<StandardSchemaV1.Props<unknown, Record<string, number>>>({
+    "~standard": Object.freeze<StandardSchemaV1.Props<unknown, {
+        [key: string]: number;
+    }>>({
         version: 1,
         vendor: "paseri",
         validate(value, options?) {
             const result = _validateRecord(value);
             if (result === undefined) {
-                return { value: value as Record<string, number> };
+                return { value: value as {
+                        [key: string]: number;
+                    } };
             }
             if ((result as {
                 ok?: unknown;
             }).ok === true) {
                 return { value: (result as {
                         ok: true;
-                        value: Record<string, number>;
+                        value: {
+                            [key: string]: number;
+                        };
                     }).value };
             }
             return { issues: new ParseErrorResult(result as TreeNode).messages(options?.libraryOptions?.locale as Translations | undefined) };
         }
     }),
     safeParse: safeParseRecord,
-    parse: parseRecord
+    parse: parseRecord,
+    is: _isRecord
 };
 
 export { _schema as Record };

@@ -64,9 +64,28 @@ function parseRefineOverloadedHelper(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isRefineOverloadedHelper(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    {
+        if (!(typeof value === "number" && !(Number.isNaN(value)))) {
+            return false;
+        }
+    }
+    if (!(_refine1(value as number))) {
+        return false;
+    }
+    return true;
+}
+
 const _schema: StandardSchemaV1<unknown, number> & {
     safeParse: typeof safeParseRefineOverloadedHelper;
     parse: typeof parseRefineOverloadedHelper;
+    is: typeof _isRefineOverloadedHelper;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, number>>({
         version: 1,
@@ -88,7 +107,8 @@ const _schema: StandardSchemaV1<unknown, number> & {
         }
     }),
     safeParse: safeParseRefineOverloadedHelper,
-    parse: parseRefineOverloadedHelper
+    parse: parseRefineOverloadedHelper,
+    is: _isRefineOverloadedHelper
 };
 
 export { _schema as RefineOverloadedHelper };

@@ -4,6 +4,7 @@ import {
     assignOwnProperty,
     assignOwnPropertyDynamic,
     binary,
+    block,
     breakStatement,
     call,
     caseClause,
@@ -41,13 +42,109 @@ import { modifies } from '../../can-modify.ts';
 import {
     emitFailureRouting,
     emitSuccessRouting,
+    emitTypeCheckedBlock,
     leafExpression,
     nestExpression,
     successPayload,
 } from '../../issues.ts';
-import { freshIdentifier, registerDefault, type Sink, type State } from '../../state.ts';
+import {
+    type AccumulateSink,
+    freshIdentifier,
+    type RejectSink,
+    type ReturnSink,
+    registerDefault,
+    type Sink,
+    type State,
+} from '../../state.ts';
 import { emitValidation } from '../../toSource.ts';
 import { containsDefault, isFieldOptional, type ObjectIR, safeIdentifier, shadowsPrototype } from './common.ts';
+
+/**
+ * Reads a field. For a prototype-shadowing name (`__proto__`, `constructor`, …), reading an absent key returns the
+ * inherited value (Object.prototype, the Object constructor, …) via Annex B, not undefined, which would defeat the
+ * wrapped-default `=== undefined` trigger. Requiring own presence makes an absent key read undefined (an own data
+ * property shadows the inherited accessor, so a present key still reads its own value).
+ */
+function fieldRead(valueExpression: ts.Expression, fieldName: string): ts.Expression {
+    return shadowsPrototype(fieldName)
+        ? ternary(
+              call(property(identifier('Object'), 'hasOwn'), [recordCast(valueExpression), stringLiteral(fieldName)]),
+              recordAccess(valueExpression, stringLiteral(fieldName)),
+              undefinedExpression,
+          )
+        : recordAccess(valueExpression, stringLiteral(fieldName));
+}
+
+/**
+ * Whether a key the dispatch loop never saw is present (hidden from for...in but still readable). Plain names use `in`,
+ * the presence rule the fast path also uses. Prototype-shadowing names need `Object.hasOwn`, because `in` would find
+ * the inherited member.
+ */
+function presenceCheck(valueExpression: ts.Expression, fieldName: string): ts.Expression {
+    return shadowsPrototype(fieldName)
+        ? call(property(identifier('Object'), 'hasOwn'), [recordCast(valueExpression), stringLiteral(fieldName)])
+        : binary(stringLiteral(fieldName), ts.SyntaxKind.InKeyword, recordCast(valueExpression));
+}
+
+/**
+ * Reject-sink slow path, for objects with a prototype-shadowing field name: the same `for..in` dispatch and unseen-key
+ * handling as the slow path, building no output, unknown-key set or issue.
+ */
+function emitObjectSlowPathReject(
+    ir: ObjectIR,
+    valueExpression: ts.Expression,
+    sink: RejectSink,
+    state: State,
+): ts.Statement[] {
+    const fields = Object.entries(ir.fields);
+    const bodyStatements: ts.Statement[] = [];
+    const keyIdentifier = freshIdentifier(state, 'key');
+    const clauses: ts.CaseOrDefaultClause[] = [];
+    const unseenStatements: ts.Statement[] = [];
+    for (const [fieldName, fieldIR] of fields) {
+        const seenFieldIdentifier = freshIdentifier(state, `seen_${safeIdentifier(fieldName)}`);
+        bodyStatements.push(letStatement(seenFieldIdentifier, undefined, falseLiteral));
+        const fieldIdentifier = freshIdentifier(state, 'value');
+        // Typed `unknown`, as in the slow path: a prototype-shadowing read infers the inherited member's type, which
+        // the field's own checks then reject as never matching.
+        const coreStatements: ts.Statement[] = [
+            constStatement(fieldIdentifier, unknownType, fieldRead(valueExpression, fieldName)),
+            ...emitValidation(fieldIR, fieldIdentifier, sink, state),
+        ];
+        clauses.push(
+            caseClause(stringLiteral(fieldName), [
+                assign(seenFieldIdentifier, trueLiteral),
+                ...coreStatements,
+                breakStatement(),
+            ]),
+        );
+        const presence = presenceCheck(valueExpression, fieldName);
+        let unseenBody: ts.Statement[];
+        if (fieldIR.kind === 'default' || isFieldOptional(fieldIR)) {
+            unseenBody = [ifStatement(presence, coreStatements)];
+        } else if (containsDefault(fieldIR)) {
+            unseenBody = coreStatements;
+        } else {
+            unseenBody = [ifStatement(presence, coreStatements, [sink.failure])];
+        }
+        unseenStatements.push(ifStatement(not(seenFieldIdentifier), unseenBody));
+    }
+    if (ir.mode === 'strict') {
+        clauses.push(defaultClause([block([sink.failure])]));
+    }
+    bodyStatements.push(
+        forIn(keyIdentifier, valueExpression, [switchStatement(keyIdentifier, clauses)]),
+        ...unseenStatements,
+    );
+    return [
+        emitTypeCheckedBlock(
+            call(identifier('isPlainObject'), [valueExpression]),
+            leafExpression('invalid_type', { expected: stringLiteral('object') }),
+            bodyStatements,
+            sink,
+        ),
+    ];
+}
 
 /**
  * Slow path: `for..in` loop with switch dispatch over field names. Used when
@@ -56,7 +153,12 @@ import { containsDefault, isFieldOptional, type ObjectIR, safeIdentifier, shadow
  * either emitting `unrecognized_key` issues (strict) or building a sanitised
  * output (strip).
  */
-function emitObjectSlowPath(ir: ObjectIR, valueExpression: ts.Expression, sink: Sink, state: State): ts.Statement[] {
+function emitObjectSlowPath(
+    ir: ObjectIR,
+    valueExpression: ts.Expression,
+    sink: ReturnSink | AccumulateSink,
+    state: State,
+): ts.Statement[] {
     const fields = Object.entries(ir.fields);
     const mode = ir.mode;
     const trackUnrecognized = mode === 'strict' || mode === 'strip';
@@ -136,22 +238,11 @@ function emitObjectSlowPath(ir: ObjectIR, valueExpression: ts.Expression, sink: 
 
         // Use the literal field name for the property access. V8 inline-caches
         // `value["fieldName"]` like a dot-access on a stable shape; the dynamic
-        // `value[loopKey]` form forces a generic lookup per iteration.
-        // For a prototype-shadowing name (`__proto__`, `constructor`, …), reading an absent key returns the
-        // inherited value (Object.prototype, the Object constructor, …) via Annex B, not undefined — which would
-        // defeat the wrapped-default `=== undefined` trigger. Gate on own-presence so an absent key reads undefined
-        // (an own data property shadows the inherited accessor, so a present key still reads its own value).
-        const fieldRead = shadowsPrototype(fieldName)
-            ? ternary(
-                  call(property(identifier('Object'), 'hasOwn'), [
-                      recordCast(valueExpression),
-                      stringLiteral(fieldName),
-                  ]),
-                  recordAccess(valueExpression, stringLiteral(fieldName)),
-                  undefinedExpression,
-              )
-            : recordAccess(valueExpression, stringLiteral(fieldName));
-        const coreStatements: ts.Statement[] = [letStatement(fieldIdentifier, undefined, fieldRead)];
+        // `value[loopKey]` form forces a generic lookup per iteration. The local is typed `unknown` because a
+        // prototype-shadowing read infers the inherited member's type, which rejects a changed value written back.
+        const coreStatements: ts.Statement[] = [
+            letStatement(fieldIdentifier, unknownType, fieldRead(valueExpression, fieldName)),
+        ];
         if (fieldIsModified) {
             coreStatements.push(letStatement(fieldIsModified, undefined, falseLiteral));
         }
@@ -187,12 +278,8 @@ function emitObjectSlowPath(ir: ObjectIR, valueExpression: ts.Expression, sink: 
 
         // After-loop handler for a key the dispatch loop never saw: own-present means hidden from
         // for...in but still readable, so validate it like an enumerated key (the core nodes are reused —
-        // the case clause and this if-block are separate scopes); otherwise the key is absent. The bare
-        // `in` operator beats the `Object.hasOwn` call and only differs from own-presence for
-        // prototype-shadowing field names, which keep `hasOwn`.
-        const hasOwnCall = shadowsPrototype(fieldName)
-            ? call(property(identifier('Object'), 'hasOwn'), [recordCast(valueExpression), stringLiteral(fieldName)])
-            : binary(stringLiteral(fieldName), ts.SyntaxKind.InKeyword, recordCast(valueExpression));
+        // the case clause and this if-block are separate scopes); otherwise the key is absent.
+        const hasOwnCall = presenceCheck(valueExpression, fieldName);
         let unseenBody: ts.Statement[];
         if (fieldIR.kind === 'default' && modifiedIdentifier && hasModifications) {
             const defaultIdentifier = registerDefault(state, fieldIR.value);
@@ -386,4 +473,4 @@ function emitObjectSlowPath(ir: ObjectIR, valueExpression: ts.Expression, sink: 
     return [ifStatement(not(call(identifier('isPlainObject'), [valueExpression])), [typeFailure], innerBody)];
 }
 
-export { emitObjectSlowPath };
+export { emitObjectSlowPath, emitObjectSlowPathReject };

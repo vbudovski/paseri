@@ -45,9 +45,29 @@ function parseNullable(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isNullable(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    if (value !== null) {
+        {
+            if (!(typeof value === "number" && !(Number.isNaN(value)))) {
+                return false;
+            }
+        }
+    }
+    else {
+    }
+    return true;
+}
+
 const _schema: StandardSchemaV1<unknown, number | null> & {
     safeParse: typeof safeParseNullable;
     parse: typeof parseNullable;
+    is: typeof _isNullable;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, number | null>>({
         version: 1,
@@ -69,7 +89,8 @@ const _schema: StandardSchemaV1<unknown, number | null> & {
         }
     }),
     safeParse: safeParseNullable,
-    parse: parseNullable
+    parse: parseNullable,
+    is: _isNullable
 };
 
 export { _schema as Nullable };

@@ -53,9 +53,23 @@ function parseUnionLiteral(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isUnionLiteral(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    if (value === "a" || value === "b" || value === "c") {
+        return true;
+    }
+    return false;
+}
+
 const _schema: StandardSchemaV1<unknown, "a" | "b" | "c"> & {
     safeParse: typeof safeParseUnionLiteral;
     parse: typeof parseUnionLiteral;
+    is: typeof _isUnionLiteral;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, "a" | "b" | "c">>({
         version: 1,
@@ -77,7 +91,8 @@ const _schema: StandardSchemaV1<unknown, "a" | "b" | "c"> & {
         }
     }),
     safeParse: safeParseUnionLiteral,
-    parse: parseUnionLiteral
+    parse: parseUnionLiteral,
+    is: _isUnionLiteral
 };
 
 export { _schema as UnionLiteral };

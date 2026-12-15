@@ -196,6 +196,51 @@ class UnionSchema<TupleType extends ValidTupleType> extends Schema<Infer<TupleTo
 
         return issue;
     }
+    _isDiscriminated(value: unknown, _depth: number, _maxDepth: number): boolean {
+        if (!isPlainObject(value)) {
+            return false;
+        }
+
+        const discriminator = this._discriminator as WithDiscriminatorResult;
+        const schema = discriminator.schemas.get(value[discriminator.key]);
+        if (schema) {
+            return schema._is(value, _depth, _maxDepth);
+        }
+
+        return false;
+    }
+    _isLiteralSet(value: unknown): boolean {
+        return (this._literalValues as Set<unknown>).has(value);
+    }
+    _isRegular(value: unknown, _depth: number, _maxDepth: number): boolean {
+        for (let i = 0; i < this._elements.length; i++) {
+            if (this._elements[i]._is(value, _depth, _maxDepth)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+    override _is(value: unknown, _depth: number, _maxDepth: number): boolean {
+        const strategy = this._strategy;
+        if (strategy === STRATEGY_REGULAR) {
+            return this._isRegular(value, _depth, _maxDepth);
+        }
+        if (strategy === STRATEGY_DISCRIMINATED) {
+            return this._isDiscriminated(value, _depth, _maxDepth);
+        }
+
+        return this._isLiteralSet(value);
+    }
+    protected override _computeCanChangeInput(visiting: Set<Schema<unknown>>): boolean {
+        return this._elements.some((schema) => schema._canChangeInput(visiting));
+    }
+    protected override _computeContainsCallback(visiting: Set<Schema<unknown>>): boolean {
+        return this._elements.some((schema) => schema._containsCallback(visiting));
+    }
+    protected override _computeContainsLazy(): boolean {
+        return this._elements.some((schema) => schema._containsLazy());
+    }
     _parse(value: unknown, _depth: number, _maxDepth: number): InternalParseResult<Infer<TupleToUnion<TupleType>>> {
         const strategy = this._strategy;
         if (strategy === STRATEGY_REGULAR) {

@@ -58,6 +58,42 @@ class DateSchema extends Schema<Date> {
 
         return undefined;
     }
+    override _is(value: unknown, _depth: number, _maxDepth: number): boolean {
+        if (!(value instanceof Date)) {
+            return false;
+        }
+
+        if (Number.isNaN(value.getTime())) {
+            return false;
+        }
+
+        if (this._checks !== undefined) {
+            const checks = this._checks;
+            for (let i = 0; i < checks.length; i++) {
+                const { tag, param } = checks[i];
+                switch (tag) {
+                    case TAG_MIN:
+                        if (value < param) {
+                            return false;
+                        }
+                        break;
+                    case TAG_MAX:
+                        if (value > param) {
+                            return false;
+                        }
+                        break;
+                }
+            }
+        }
+
+        return true;
+    }
+    override _canChangeInput(): boolean {
+        return false;
+    }
+    override _containsCallback(): boolean {
+        return false;
+    }
     min(value: Date): DateSchema {
         if (Number.isNaN(value.getTime())) {
             throw new Error('Invalid Date is not a valid boundary value.');

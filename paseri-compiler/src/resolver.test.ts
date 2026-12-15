@@ -40,6 +40,11 @@ const h8Helper = ({ limit = H8_FALLBACK }: { limit?: number }): boolean => limit
 // H9: a captured binding whose name collides with one the generated module reserves (the `addIssue` runtime import).
 const addIssue = 5;
 
+// Named like the compiled is functions of the schemas in the test that uses them: `_isSlow<Name>` for a schema whose
+// validator splits, `_is_<lazy name>` for a recursive one.
+const _isSlowReserved = 5;
+const _is__lazy_0 = 5;
+
 // A const whose initializer isn't a reproducible constant: re-evaluating `Date.now()` in the generated module
 // binds a different value than the one the runtime predicate closed over.
 const DYNAMIC_THRESHOLD = Date.now();
@@ -163,6 +168,30 @@ it('does not emit broken code when a captured identifier collides with a reserve
     } else {
         expect(result.ok).toBeTruthy();
     }
+});
+
+it('refuses a callback that captures the name of a compiled is function', () => {
+    const split = p.object({ a: p.number().refine((value) => value > _isSlowReserved, { code: 'big' }) });
+    expect(() => toSource(split.toIR(), { name: 'Reserved' })).toThrow(
+        /'_isSlowReserved'.* collides with a name the generated module reserves/,
+    );
+    type Node = { size: number; next?: Node | undefined };
+    const recursive: p.Schema<Node> = p.lazy(() =>
+        p.object({
+            size: p.number().refine((value) => value > _is__lazy_0, { code: 'big' }),
+            next: recursive.optional(),
+        }),
+    );
+    expect(() => toSource(recursive.toIR(), { name: 'Recursive' })).toThrow(
+        /'_is__lazy_0'.* collides with a name the generated module reserves/,
+    );
+});
+
+it("compiles a refine calling a helper named like the schema's is entry", () => {
+    const schema = p.number().refine((value) => isPositive(value), { code: 'positive' });
+    const source = toSource(schema.toIR(), { name: 'Positive' });
+    expect(source).toMatch(/^import isPositive from /m);
+    expect(source).toContain('is: _isPositive');
 });
 
 it('resolves a predicate written as a named function rather than an arrow', () => {

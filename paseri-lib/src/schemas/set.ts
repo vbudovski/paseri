@@ -92,6 +92,72 @@ class SetSchema<ElementSchemaType extends AnySchemaType> extends Schema<Infer<Se
 
         return undefined;
     }
+    override _is(value: unknown, _depth: number, _maxDepth: number): boolean {
+        if (!(value instanceof Set)) {
+            return false;
+        }
+
+        const size = value.size;
+
+        if (size > this._maxSize) {
+            return false;
+        }
+
+        if (size < this._minSize) {
+            return false;
+        }
+
+        const schema = this._element;
+        const canChangeElement = schema._canChangeInput();
+        // Checking and then parsing would run the callbacks inside twice, and through a lazy schema would check each
+        // level of recursion once for every level above it, so parsing answers alone.
+        if (canChangeElement && (schema._containsCallback() || schema._containsLazy())) {
+            return this._parsesWithoutDuplicates(value, _depth, _maxDepth);
+        }
+
+        for (const childValue of value) {
+            if (!schema._is(childValue, _depth, _maxDepth)) {
+                return false;
+            }
+        }
+
+        // Changed elements can duplicate each other, which only _parse can see.
+        return !canChangeElement || super._is(value, _depth, _maxDepth);
+    }
+    // Changed elements can duplicate each other, so each element is judged by the value parsing changes it to.
+    private _parsesWithoutDuplicates(value: Set<unknown>, _depth: number, _maxDepth: number): boolean {
+        const schema = this._element;
+        const seen = new Set<unknown>();
+        let count = 0;
+        for (const childValue of value) {
+            const issueOrSuccess = schema._parse(childValue, _depth, _maxDepth);
+            let changedValue: unknown = childValue;
+            if (issueOrSuccess !== undefined) {
+                if (!isParseSuccess(issueOrSuccess)) {
+                    return false;
+                }
+
+                changedValue = issueOrSuccess.value;
+            }
+
+            seen.add(changedValue);
+            count++;
+            if (seen.size !== count) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+    protected override _computeCanChangeInput(visiting: Set<Schema<unknown>>): boolean {
+        return this._element._canChangeInput(visiting);
+    }
+    protected override _computeContainsCallback(visiting: Set<Schema<unknown>>): boolean {
+        return this._element._containsCallback(visiting);
+    }
+    protected override _computeContainsLazy(): boolean {
+        return this._element._containsLazy();
+    }
     min(size: number): SetSchema<ElementSchemaType> {
         if (!Number.isInteger(size) || size < 0) {
             throw new Error('Size must be a non-negative integer.');

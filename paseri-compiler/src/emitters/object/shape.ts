@@ -9,7 +9,6 @@ import {
     constStatement,
     elementAccess,
     equals,
-    expressionStatement,
     falseLiteral,
     forIn,
     forOf,
@@ -19,18 +18,14 @@ import {
     incrementDepth,
     instanceOf,
     isZeroDepth,
-    letStatement,
     literalExpression,
     not,
     notEquals,
     numericLiteral,
-    postfixIncrement,
     property,
-    recordAccess,
     recordCast,
     returnStatement,
     stringLiteral,
-    ternary,
     trueLiteral,
     typeofExpression,
     undefinedExpression,
@@ -38,10 +33,18 @@ import {
 } from '../../builders.ts';
 import { emitType } from '../../emit-type.ts';
 import { ResolutionError } from '../../resolver.ts';
-import { freshIdentifier, hoistEnum, hoistRegex, type State } from '../../state.ts';
+import { freshIdentifier, hoistEnum, hoistRegex, type RefShapeHelper, type State } from '../../state.ts';
 import { getOrCreateCallback } from '../refine/index.ts';
 import { regexTestExpression } from '../string.ts';
-import { isFieldOptional, isReconstructableStripObject, PROTOTYPE_NAMES, type StrictLevel } from './common.ts';
+import {
+    type FieldIR,
+    isFieldOptional,
+    isReconstructableStripObject,
+    knownKeyCondition,
+    PROTOTYPE_NAMES,
+    refinesAbsentOptional,
+    type StrictLevel,
+} from './common.ts';
 
 const { factory } = ts;
 
@@ -81,11 +84,45 @@ function collectBoundNames(node: ts.Node, names: string[]): void {
 function normalizeShapeHelper(helperFunction: ts.FunctionDeclaration): string {
     const boundNames: string[] = [];
     collectBoundNames(helperFunction, boundNames);
-    let text = helperKeyPrinter.printNode(ts.EmitHint.Unspecified, helperFunction, helperKeySourceFile);
-    boundNames.forEach((name, index) => {
-        text = text.replace(new RegExp(`\\b${name}\\b`, 'g'), `__bound${index}__`);
-    });
+    const placeholders = new Map(boundNames.map((name, index) => [name, `__bound${index}__`]));
+    const renamed = ts.transform(helperFunction, [boundNameRenamer(placeholders)]);
+    const text = helperKeyPrinter.printNode(ts.EmitHint.Unspecified, renamed.transformed[0], helperKeySourceFile);
+    renamed.dispose();
     return text;
+}
+
+/**
+ * Renames bound identifiers on the syntax tree, so a string literal or property name that happens to read like a local
+ * (a field named `_k7`) keeps its text and still tells two helpers apart.
+ */
+function boundNameRenamer(placeholders: ReadonlyMap<string, string>): ts.TransformerFactory<ts.FunctionDeclaration> {
+    return (context) => {
+        const visit = (node: ts.Node): ts.Node => {
+            if (ts.isIdentifier(node)) {
+                const placeholder = placeholders.get(node.text);
+                return placeholder === undefined ? node : factory.createIdentifier(placeholder);
+            }
+            if (ts.isPropertyAccessExpression(node)) {
+                return factory.updatePropertyAccessExpression(
+                    node,
+                    ts.visitNode(node.expression, visit, ts.isExpression),
+                    node.name,
+                );
+            }
+            if (ts.isPropertyAssignment(node)) {
+                return factory.updatePropertyAssignment(
+                    node,
+                    node.name,
+                    ts.visitNode(node.initializer, visit, ts.isExpression),
+                );
+            }
+            if (ts.isShorthandPropertyAssignment(node)) {
+                return node;
+            }
+            return ts.visitEachChild(node, visit, context);
+        };
+        return (root) => ts.visitNode(root, visit, ts.isFunctionDeclaration);
+    };
 }
 
 const numberType = factory.createKeywordTypeNode(ts.SyntaxKind.NumberKeyword);
@@ -95,7 +132,7 @@ type HelperParameter = { readonly name: ts.Identifier; readonly type: ts.TypeNod
 /**
  * Hoists a module-scope `function <namePrefix>N(...parameters): boolean` with the given body. Returns the helper's
  * name. Used by container shape-checks (array/record/set/map) to outline a tight per-element check that V8 can
- * inline at the call site, and by the strict-extras key-count check. Deduplicated by normalized body, so
+ * inline at the call site, and by the strict-extras check. Deduplicated by normalized body, so
  * structurally-identical helpers share one declaration. While a ref-shape transaction is open the declaration is
  * buffered on it instead of hoisted directly (see `State.refShapeSession`).
  */
@@ -132,39 +169,75 @@ function emitShapeHelper(
     return helperName;
 }
 
-/**
- * Hoists `function _extrasOkN(obj): boolean` returning whether `obj`'s enumerable key count stays within
- * `requiredCount` plus the actually-present optional fields — the same threshold `buildSuccessWithExtrasCheck`
- * emits in statement form. Used where a strict/strip level can't propagate to the entry's statement-form pass
- * (container elements, union members, recursive ref targets): a `false` routes the value to the slow path, which
- * re-validates and reports the unrecognised keys exactly.
- */
-function emitExtrasHelper(state: State, requiredCount: number, optionalFieldNames: readonly string[]): ts.Identifier {
-    const objectParameter = freshIdentifier(state, 'obj');
-    const countIdentifier = freshIdentifier(state, 'count');
+/** Statements that run `onExtras` when `objectExpression` has an enumerable key outside `fieldNames`. */
+function extrasCheckStatements(
+    fieldNames: readonly string[],
+    objectExpression: ts.Expression,
+    onExtras: ts.Statement,
+    state: State,
+): ts.Statement[] {
     const keyIdentifier = freshIdentifier(state, 'k');
-    let threshold: ts.Expression = numericLiteral(requiredCount);
-    for (const fieldName of optionalFieldNames) {
-        threshold = binary(
-            threshold,
-            ts.SyntaxKind.PlusToken,
-            ternary(
-                notEquals(recordAccess(objectParameter, stringLiteral(fieldName)), undefinedExpression),
-                numericLiteral(1),
-                numericLiteral(0),
-            ),
-        );
-    }
+    const isUnknown = not(knownKeyCondition(keyIdentifier, fieldNames));
+    return [forIn(keyIdentifier, objectExpression, [ifStatement(isUnknown, [onExtras])])];
+}
+
+/**
+ * Hoists `function _extrasOkN(obj): boolean` returning whether `obj` has no enumerable key outside the level's fields,
+ * by the same check `buildSuccessWithExtrasCheck` emits in statement form. Used where a strict/strip level can't
+ * propagate to the entry's statement-form pass (container elements, union members, recursive ref targets): a `false`
+ * routes the value to the slow path, which re-validates and reports the unrecognised keys exactly.
+ */
+function emitExtrasHelper(state: State, level: StrictLevel): ts.Identifier {
+    const objectParameter = freshIdentifier(state, 'obj');
     const statements: ts.Statement[] = [
-        letStatement(countIdentifier, undefined, numericLiteral(0)),
-        forIn(keyIdentifier, objectParameter, [expressionStatement(postfixIncrement(countIdentifier))]),
-        returnStatement(binary(countIdentifier, ts.SyntaxKind.LessThanEqualsToken, threshold)),
+        ...extrasCheckStatements(level.fieldNames, objectParameter, returnStatement(falseLiteral), state),
+        returnStatement(trueLiteral),
     ];
     const parameterType = factory.createTypeReferenceNode('Record', [
         factory.createKeywordTypeNode(ts.SyntaxKind.StringKeyword),
         unknownType,
     ]);
     return emitShapeHelper(state, 'extrasOk', [{ name: objectParameter, type: parameterType }], statements);
+}
+
+/** Records that the shape check being built can fail a value the validator accepts (see `State.shapeInexactMarks`). */
+function markShapeInexact(state: State): void {
+    state.shapeInexactMarks += 1;
+}
+
+/**
+ * Adds a level for the caller's extras pass. A strip level fails on extras the slow path drops, so it makes the check
+ * inexact. A strict level fails only on a key the validator rejects too.
+ */
+function pushStrictLevel(
+    strictLevels: StrictLevel[],
+    mode: 'strict' | 'strip',
+    level: StrictLevel,
+    state: State,
+): void {
+    if (mode === 'strip') {
+        markShapeInexact(state);
+    }
+    strictLevels.push(level);
+}
+
+/**
+ * Whether a cached ref-shape helper and every helper it reaches leave the shape check exact. A helper still being
+ * built counts as exact here: its marks land in the shape check that is building it.
+ */
+function isRefShapeHelperExact(name: string, state: State, visited: Set<string>): boolean {
+    if (visited.has(name)) {
+        return true;
+    }
+    visited.add(name);
+    const helper = state.refShapeCache.get(name);
+    if (helper === undefined || helper === 'failed') {
+        return false;
+    }
+    if (helper.exact === undefined) {
+        return true;
+    }
+    return helper.exact && helper.references.every((reference) => isRefShapeHelperExact(reference, state, visited));
 }
 
 /**
@@ -219,7 +292,7 @@ function containsReachableDefault(ir: IR, state: State, visited: Set<string>): b
  * stay `'failed'`). A leftover declaration could otherwise reference a recursive identifier that is never emitted,
  * and even a self-contained one would be dead module code. The outermost attempt owns the session and flushes the
  * surviving buffer to `hoistedDeclarations`; nested attempts (union members inside an entry attempt, refs inside
- * anything) roll back only their own slice.
+ * anything) roll back only their own slice. A failed attempt also takes back its inexact marks.
  */
 function withShapeAttempt<T>(state: State, generate: () => T | undefined): T | undefined {
     const isRoot = state.refShapeSession === undefined;
@@ -233,8 +306,10 @@ function withShapeAttempt<T>(state: State, generate: () => T | undefined): T | u
     const declarationsMark = session.bufferedDeclarations.length;
     const namesMark = session.names.length;
     const keysMark = session.shapeHelperKeys.length;
+    const inexactMarks = state.shapeInexactMarks;
     const result = generate();
     if (result === undefined) {
+        state.shapeInexactMarks = inexactMarks;
         for (const name of session.names.slice(namesMark)) {
             if (state.refShapeCache.get(name) !== 'failed') {
                 state.refShapeCache.delete(name);
@@ -256,9 +331,10 @@ function withShapeAttempt<T>(state: State, generate: () => T | undefined): T | u
 
 /**
  * `tryShape` for positions where strict/strip levels can't aggregate into the caller's statement-form extras pass
- * (container elements, union members, ref targets): each level folds into the expression itself as a hoisted
- * key-count helper call. The calls are appended AFTER the structural conjuncts, so a count only runs once every
- * field of its level is known present — the same ordering argument as `buildSuccessWithExtrasCheck`.
+ * (container elements, union members, ref targets, and the inner of an optional or nullable, whose value may be
+ * absent): each level folds into the expression itself as a hoisted
+ * extras helper call. The calls are appended AFTER the structural conjuncts, so a level's check only runs once the
+ * structure around it has matched, by the same ordering argument as `buildSuccessWithExtrasCheck`.
  */
 function tryShapeSelfContained(ir: IR, valueExpression: ts.Expression, state: State): ts.Expression | undefined {
     const strictLevels: StrictLevel[] = [];
@@ -267,7 +343,7 @@ function tryShapeSelfContained(ir: IR, valueExpression: ts.Expression, state: St
         return undefined;
     }
     for (const level of strictLevels) {
-        const helperName = emitExtrasHelper(state, level.requiredCount, level.optionalFieldNames);
+        const helperName = emitExtrasHelper(state, level);
         result = binary(
             result,
             ts.SyntaxKind.AmpersandAmpersandToken,
@@ -347,8 +423,12 @@ function getOrCreateRefShapeHelper(name: string, state: State): ts.Identifier | 
     if (cached === 'failed') {
         return undefined;
     }
+    state.refShapeReferences?.push(name);
     if (cached !== undefined) {
-        return cached;
+        if (!isRefShapeHelperExact(name, state, new Set())) {
+            markShapeInexact(state);
+        }
+        return cached.identifier;
     }
     const target = state.namedIRs[name];
     if (target === undefined) {
@@ -360,9 +440,10 @@ function getOrCreateRefShapeHelper(name: string, state: State): ts.Identifier | 
             return undefined;
         }
         const helperName = freshIdentifier(state, 'shapeLazy');
+        const helper: RefShapeHelper = { identifier: helperName, exact: undefined, references: [] };
         // Cache before generating the body: a recursive reference to `name` mid-generation resolves to this
         // identifier. The attempt records the name, so a failure rolls the cache entry back.
-        state.refShapeCache.set(name, helperName);
+        state.refShapeCache.set(name, helper);
         session.names.push(name);
 
         const valueParameter = identifier('value');
@@ -370,14 +451,19 @@ function getOrCreateRefShapeHelper(name: string, state: State): ts.Identifier | 
         const maxDepthParameter = identifier('maxDepth');
         const savedDepth = state.currentDepth;
         const savedMaxDepth = state.maxDepthIdentifier;
+        const savedReferences = state.refShapeReferences;
+        const marksBefore = state.shapeInexactMarks;
         state.currentDepth = binary(depthParameter, ts.SyntaxKind.PlusToken, numericLiteral(1));
         state.maxDepthIdentifier = maxDepthParameter;
+        state.refShapeReferences = helper.references;
         const shape = tryShapeSelfContained(target, valueParameter, state);
         state.currentDepth = savedDepth;
         state.maxDepthIdentifier = savedMaxDepth;
+        state.refShapeReferences = savedReferences;
         if (shape === undefined) {
             return undefined;
         }
+        helper.exact = state.shapeInexactMarks === marksBefore;
 
         const helperFunction = factory.createFunctionDeclaration(
             undefined,
@@ -404,6 +490,26 @@ function getOrCreateRefShapeHelper(name: string, state: State): ts.Identifier | 
         state.refShapeCache.set(name, 'failed');
     }
     return result;
+}
+
+/**
+ * A field's shape conjunct, passed for an absent key when a refine above the field's `.optional()` would otherwise run
+ * its predicate on `undefined`. Callers exclude prototype-name fields, so `in` can't hit an inherited key.
+ */
+function fieldShapeWhenPresent(
+    fieldIR: FieldIR,
+    fieldName: string,
+    objectExpression: ts.Expression,
+    fieldShape: ts.Expression,
+): ts.Expression {
+    if (!refinesAbsentOptional(fieldIR)) {
+        return fieldShape;
+    }
+    return binary(
+        not(binary(stringLiteral(fieldName), ts.SyntaxKind.InKeyword, recordCast(objectExpression))),
+        ts.SyntaxKind.BarBarToken,
+        fieldShape,
+    );
 }
 
 /**
@@ -610,6 +716,10 @@ function tryShape(
         case 'never':
             return falseLiteral;
         case 'literal':
+            if (typeof ir.value === 'number' && Number.isNaN(ir.value)) {
+                // `===` never matches NaN, while the validator compares with `Number.isNaN`.
+                markShapeInexact(state);
+            }
             return equals(valueExpression, literalExpression(ir.value));
         case 'date': {
             if (ir.checks.length !== 0) {
@@ -658,14 +768,17 @@ function tryShape(
             }
             return instanceOf(valueExpression, property(identifier('Temporal'), 'ZonedDateTime'));
         case 'nullable': {
-            const innerShape = tryShape(ir.inner, valueExpression, strictLevels, state);
+            // Self-contained: a strict/strip level inside would otherwise be checked after the shape check, where the
+            // value may be the null this arm accepted.
+            const innerShape = tryShapeSelfContained(ir.inner, valueExpression, state);
             if (innerShape === undefined) {
                 return undefined;
             }
             return binary(equals(valueExpression, ts.factory.createNull()), ts.SyntaxKind.BarBarToken, innerShape);
         }
         case 'optional': {
-            const innerShape = tryShape(ir.inner, valueExpression, strictLevels, state);
+            // Self-contained for the same reason as `nullable`: the value may be the undefined this arm accepted.
+            const innerShape = tryShapeSelfContained(ir.inner, valueExpression, state);
             if (innerShape === undefined) {
                 return undefined;
             }
@@ -679,6 +792,7 @@ function tryShape(
             if (innerShape === undefined) {
                 return undefined;
             }
+            markShapeInexact(state);
             if (shapeMatchesUndefined(ir.inner)) {
                 return binary(
                     notEquals(valueExpression, undefinedExpression),
@@ -689,7 +803,9 @@ function tryShape(
             return innerShape;
         }
         case 'refine': {
-            const innerShape = tryShape(ir.inner, valueExpression, strictLevels, state);
+            // The predicate may only see a value the inner accepts unchanged, as the runtime's does, so the inner's
+            // extras checks run before it rather than joining the caller's.
+            const innerShape = tryShapeSelfContained(ir.inner, valueExpression, state);
             if (innerShape === undefined) {
                 return undefined;
             }
@@ -729,7 +845,7 @@ function tryShape(
                 return undefined;
             }
             // Members get fresh strictLevels, folded into each member's own expression: we don't know which member
-            // will match at codegen time, so member-specific extras counts can't aggregate with the parent's. A
+            // will match at codegen time, so member-specific extras checks can't aggregate with the parent's. A
             // member whose extras check fails simply doesn't match, and the next member (or the slow path) runs —
             // the same first-match semantics as the runtime's try-each.
             const memberShapes: ts.Expression[] = [];
@@ -979,7 +1095,9 @@ function tryShape(
             // cases are easy to miss when re-inlined).
             let result: ts.Expression = call(identifier('isPlainObject'), [valueExpression]);
             for (const [fieldName, fieldIR] of fields) {
-                const fieldExpression = recordAccess(valueExpression, stringLiteral(fieldName));
+                // A plain read, not a cast: `isPlainObject` above narrows the value, and the read stays a reference
+                // that the field's own checks narrow in turn. A cast would leave nested fields typed `unknown`.
+                const fieldExpression = elementAccess(valueExpression, stringLiteral(fieldName));
                 state.reconstructingStrip = thisReconstructed;
                 const fieldShape = tryShape(fieldIR, fieldExpression, strictLevels, state);
                 if (fieldShape === undefined) {
@@ -995,21 +1113,21 @@ function tryShape(
                         binary(stringLiteral(fieldName), ts.SyntaxKind.InKeyword, recordCast(valueExpression)),
                     );
                 }
-                result = binary(result, ts.SyntaxKind.AmpersandAmpersandToken, fieldShape);
+                result = binary(
+                    result,
+                    ts.SyntaxKind.AmpersandAmpersandToken,
+                    fieldShapeWhenPresent(fieldIR, fieldName, valueExpression, fieldShape),
+                );
             }
-            // A reconstructed strip object needs no count loop (the rebuild drops unknown keys). Strict objects and
+            // A reconstructed strip object needs no extras check (the rebuild drops unknown keys). Strict objects and
             // non-reconstructed strip objects still push a level for the caller's extras pass.
             if (ir.mode === 'strict' || (ir.mode === 'strip' && !thisReconstructed)) {
-                const optionalFieldNames: string[] = [];
-                let requiredCount = 0;
-                for (const [fieldName, fieldIR] of fields) {
-                    if (isFieldOptional(fieldIR)) {
-                        optionalFieldNames.push(fieldName);
-                    } else {
-                        requiredCount += 1;
-                    }
-                }
-                strictLevels.push({ valueExpression, requiredCount, optionalFieldNames });
+                pushStrictLevel(
+                    strictLevels,
+                    ir.mode,
+                    { valueExpression, fieldNames: fields.map(([name]) => name) },
+                    state,
+                );
             }
             return result;
         }
@@ -1059,7 +1177,11 @@ function tryShape(
 
 export {
     containsReachableDefault,
+    extrasCheckStatements,
+    fieldShapeWhenPresent,
+    markShapeInexact,
     normalizeShapeHelper,
+    pushStrictLevel,
     shapeMatchesUndefined,
     tryShape,
     tryShapeSelfContained,

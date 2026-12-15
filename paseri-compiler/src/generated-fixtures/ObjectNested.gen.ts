@@ -26,42 +26,36 @@ function isPlainObject(value: unknown): value is Record<PropertyKey, unknown> {
     return Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null;
 }
 
-function _objectIssues17(_val9: unknown): TreeNode | undefined {
-    let _issue10: TreeNode | undefined;
-    if (!(isPlainObject(_val9))) {
-        _issue10 = addIssue(_issue10, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" });
+function _objectIssues13(_val7: unknown): TreeNode | undefined {
+    let _issue8: TreeNode | undefined;
+    if (!(isPlainObject(_val7))) {
+        _issue8 = addIssue(_issue8, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" });
     }
     else {
-        let _issue11: TreeNode | undefined;
-        let _value12: unknown;
-        const _has13 = "baz" in _val9;
-        if (_has13) {
-            _value12 = (_val9 as Record<PropertyKey, unknown>)["baz"];
-            if (!(typeof _value12 === "number" && !(Number.isNaN(_value12)))) {
-                _issue11 = addIssue(_issue11, { type: "nest", key: "baz", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" } });
+        let _issue9: TreeNode | undefined;
+        let _value10: unknown;
+        const _has11 = "baz" in _val7;
+        if (_has11) {
+            _value10 = (_val7 as Record<PropertyKey, unknown>)["baz"];
+            if (!(typeof _value10 === "number" && !(Number.isNaN(_value10)))) {
+                _issue9 = addIssue(_issue9, { type: "nest", key: "baz", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" } });
             }
             else {
             }
         }
-        if (!(_has13)) {
-            _issue11 = addIssue(_issue11, { type: "nest", key: "baz", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
+        if (!(_has11)) {
+            _issue9 = addIssue(_issue9, { type: "nest", key: "baz", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
         }
-        let _count15 = 0;
-        for (const _k16 in _val9) {
-            _count15++;
-        }
-        if (_count15 !== 1 || !(_has13)) {
-            for (const _key14 in _val9) {
-                if (!(_key14 === "baz")) {
-                    _issue11 = addIssue(_issue11, { type: "nest", key: _key14, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
-                }
+        for (const _key12 in _val7) {
+            if (!(_key12 === "baz")) {
+                _issue9 = addIssue(_issue9, { type: "nest", key: _key12, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
             }
         }
-        if (_issue11 !== undefined) {
-            _issue10 = addIssue(_issue10, _issue11);
+        if (_issue9 !== undefined) {
+            _issue8 = addIssue(_issue8, _issue9);
         }
     }
-    return _issue10;
+    return _issue8;
 }
 
 function _slowObjectNested(value: unknown, options?: {
@@ -78,32 +72,26 @@ function _slowObjectNested(value: unknown, options?: {
     if (!(isPlainObject(value))) {
         return { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" };
     }
-    let _issue6: TreeNode | undefined;
-    let _value7: unknown;
-    const _has8 = "inner" in value;
-    if (_has8) {
-        _value7 = (value as Record<PropertyKey, unknown>)["inner"];
-        const _childIssue18 = _objectIssues17(_value7);
-        if (_childIssue18 !== undefined) {
-            _issue6 = addIssue(_issue6, { type: "nest", key: "inner", child: _childIssue18 });
+    let _issue4: TreeNode | undefined;
+    let _value5: unknown;
+    const _has6 = "inner" in value;
+    if (_has6) {
+        _value5 = (value as Record<PropertyKey, unknown>)["inner"];
+        const _childIssue14 = _objectIssues13(_value5);
+        if (_childIssue14 !== undefined) {
+            _issue4 = addIssue(_issue4, { type: "nest", key: "inner", child: _childIssue14 });
         }
     }
-    if (!(_has8)) {
-        _issue6 = addIssue(_issue6, { type: "nest", key: "inner", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
+    if (!(_has6)) {
+        _issue4 = addIssue(_issue4, { type: "nest", key: "inner", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
     }
-    let _count20 = 0;
-    for (const _k21 in value) {
-        _count20++;
-    }
-    if (_count20 !== 1 || !(_has8)) {
-        for (const _key19 in value) {
-            if (!(_key19 === "inner")) {
-                _issue6 = addIssue(_issue6, { type: "nest", key: _key19, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
-            }
+    for (const _key15 in value) {
+        if (!(_key15 === "inner")) {
+            _issue4 = addIssue(_issue4, { type: "nest", key: _key15, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
         }
     }
-    if (_issue6 !== undefined) {
-        return _issue6;
+    if (_issue4 !== undefined) {
+        return _issue4;
     }
     return undefined;
 }
@@ -123,22 +111,18 @@ function _validateObjectNested(value: unknown, options?: {
         return _slowObjectNested(value, options);
     }
     const _field1 = (value as Record<PropertyKey, unknown>)["inner"];
-    if (!(isPlainObject(_field1) && (typeof (_field1 as Record<PropertyKey, unknown>)["baz"] === "number" && !(Number.isNaN((_field1 as Record<PropertyKey, unknown>)["baz"]))))) {
+    if (!(isPlainObject(_field1) && (typeof _field1["baz"] === "number" && !(Number.isNaN(_field1["baz"]))))) {
         return _slowObjectNested(value, options);
     }
-    let _count2 = 0;
-    for (const _k3 in _field1) {
-        _count2++;
+    for (const _k2 in _field1) {
+        if (!(_k2 === "baz")) {
+            return _slowObjectNested(value, options);
+        }
     }
-    if (_count2 > 1) {
-        return _slowObjectNested(value, options);
-    }
-    let _count4 = 0;
-    for (const _k5 in value) {
-        _count4++;
-    }
-    if (_count4 > 1) {
-        return _slowObjectNested(value, options);
+    for (const _k3 in value) {
+        if (!(_k3 === "inner")) {
+            return _slowObjectNested(value, options);
+        }
     }
     return undefined;
 }
@@ -178,6 +162,33 @@ function parseObjectNested(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isObjectNested(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    if (!(isPlainObject(value))) {
+        return false;
+    }
+    const _field16 = (value as Record<PropertyKey, unknown>)["inner"];
+    if (!(isPlainObject(_field16) && (typeof _field16["baz"] === "number" && !(Number.isNaN(_field16["baz"]))))) {
+        return false;
+    }
+    for (const _k17 in _field16) {
+        if (!(_k17 === "baz")) {
+            return false;
+        }
+    }
+    for (const _k18 in value) {
+        if (!(_k18 === "inner")) {
+            return false;
+        }
+    }
+    return true;
+}
+
 const _schema: StandardSchemaV1<unknown, {
     "inner": {
         "baz": number;
@@ -185,6 +196,7 @@ const _schema: StandardSchemaV1<unknown, {
 }> & {
     safeParse: typeof safeParseObjectNested;
     parse: typeof parseObjectNested;
+    is: typeof _isObjectNested;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, {
         "inner": {
@@ -218,7 +230,8 @@ const _schema: StandardSchemaV1<unknown, {
         }
     }),
     safeParse: safeParseObjectNested,
-    parse: parseObjectNested
+    parse: parseObjectNested,
+    is: _isObjectNested
 };
 
 export { _schema as ObjectNested };

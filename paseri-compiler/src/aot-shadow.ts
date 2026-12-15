@@ -1,6 +1,6 @@
-// Wraps Schema.prototype.safeParse so every call also runs the AOT-compiled validator and asserts the two results
-// match. Skips schemas that can't AOT-compile (no validator means no parity check); other compile/eval failures
-// surface as test errors.
+// Wraps Schema.prototype.safeParse and Schema.prototype.is so every call also runs the AOT-compiled entry and asserts
+// the two results match. Skips schemas that can't AOT-compile (no validator means no parity check); other compile/eval
+// failures surface as test errors.
 
 import { Schema } from '@paseri/paseri';
 import type { IR, IRGraph } from '@paseri/paseri/introspect';
@@ -75,8 +75,10 @@ function graphContainsUnsupported(graph: IRGraph): boolean {
 
 type ThrowingValidator = (value: unknown, options?: { maxDepth?: number }) => unknown;
 
+type CompiledIs = (value: unknown, options?: { maxDepth?: number }) => boolean;
+
 // The generated module's exported `${name}` object surface, used by `compileStandardSync` to parity-check the
-// emitted Standard Schema adapter and the `safeParse`/`parse` methods against the runtime schema.
+// emitted Standard Schema adapter and the `safeParse`/`parse`/`is` methods against the runtime schema.
 interface CompiledStandard {
     readonly '~standard': {
         validate(
@@ -86,11 +88,13 @@ interface CompiledStandard {
     };
     readonly safeParse: CompiledValidator;
     readonly parse: ThrowingValidator;
+    readonly is: CompiledIs;
 }
 
 interface CompiledModule {
     readonly safeParse: CompiledValidator;
     readonly parse: ThrowingValidator;
+    readonly is: CompiledIs;
     readonly standard: CompiledStandard;
 }
 
@@ -181,8 +185,8 @@ function stripModuleSyntax(source: string, sourceFile: ts.SourceFile): string {
 /**
  * Structural cache key for a graph. `toSource` is a pure function of the graph, so equal keys mean byte-identical
  * modules that can share one compile — and `JSON.stringify` is far cheaper than deriving the key from `toSource`
- * output. bigint (the only non-JSON value the IR carries) gets a tagged encoding. Returns `null` when the graph
- * holds a value JSON can't represent faithfully (symbol/function/`undefined`, or a `Set`/`Map`/`RegExp` default
+ * output. bigint and the numbers JSON can't hold (NaN, ±Infinity, -0) get a tagged encoding. Returns `null` when the
+ * graph holds a value JSON can't represent faithfully (symbol/function/`undefined`, or a `Set`/`Map`/`RegExp` default
  * that stringifies to `{}` and so collides with any other of its kind) so the caller compiles per instance rather
  * than risk a key collision.
  */
@@ -191,6 +195,12 @@ function irCacheKey(graph: IRGraph): string | null {
     const key = JSON.stringify(graph, (_key, value) => {
         if (typeof value === 'bigint') {
             return `bigint@:${value}`;
+        }
+        if (typeof value === 'number' && !Number.isFinite(value)) {
+            return `number@:${value}`;
+        }
+        if (Object.is(value, -0)) {
+            return 'number@:-0';
         }
         if (
             typeof value === 'symbol' ||
@@ -208,9 +218,9 @@ function irCacheKey(graph: IRGraph): string | null {
 }
 
 /**
- * Compiles a graph into both generated entries (`safeParse` + the throwing `parse`), evaluated via `new Function(...)`
- * rather than `import(data:...)` — the patched `safeParse` runs synchronously and can't `await` a dynamic import.
- * Returns `null` when the graph can't AOT-compile.
+ * Compiles a graph into its generated entries (`safeParse`, the throwing `parse`, `is`), evaluated via
+ * `new Function(...)` rather than `import(data:...)`, because the patched `safeParse` and `is` run synchronously and
+ * can't `await` a dynamic import. Returns `null` when the graph can't AOT-compile.
  */
 function compileFromGraph(graph: IRGraph): CompiledModule | null {
     if (graphContainsUnsupported(graph)) {
@@ -250,7 +260,7 @@ function compileFromGraph(graph: IRGraph): CompiledModule | null {
     // instead of `undefined`, a divergence from both the runtime and the real AOT output.
     const factory = new Function(
         ...argNames,
-        `'use strict';\n${transpiled}\nreturn { safeParse: safeParseShadow, parse: parseShadow, standard: _schema };`,
+        `'use strict';\n${transpiled}\nreturn { safeParse: safeParseShadow, parse: parseShadow, is: _isShadow, standard: _schema };`,
     );
     return factory(...argValues) as CompiledModule;
 }
@@ -292,8 +302,13 @@ function compileThrowingSync(schema: Schema<unknown>): ThrowingValidator | null 
     return compileModule(schema)?.parse ?? null;
 }
 
-/** The generated `${name}` Standard Schema object (with its `safeParse`/`parse` methods), or `null` when the schema
- * can't AOT-compile. For the Standard Schema parity test, not the prototype patch. */
+/** The generated `is` entry, or `null` when the schema can't AOT-compile. Drives the `is` parity patch. */
+function compileIsSync(schema: Schema<unknown>): CompiledIs | null {
+    return compileModule(schema)?.is ?? null;
+}
+
+/** The generated `${name}` Standard Schema object (with its `safeParse`/`parse`/`is` methods), or `null` when the
+ * schema can't AOT-compile. For the Standard Schema parity test, not the prototype patch. */
 function compileStandardSync(schema: Schema<unknown>): CompiledStandard | null {
     return compileModule(schema)?.standard ?? null;
 }
@@ -506,6 +521,63 @@ Object.defineProperty(Schema.prototype, 'safeParse', {
     },
 });
 
+function withIsParity(
+    schema: Schema<unknown>,
+    value: unknown,
+    options: Parameters<Schema<unknown>['is']>[1],
+    runtimeResult: boolean,
+): boolean {
+    const compiled = compileIsSync(schema);
+    if (compiled !== null) {
+        const aotResult = compiled(value, options);
+        if (aotResult !== runtimeResult) {
+            throw divergenceError(schema, 'is mismatch', value, runtimeResult, aotResult);
+        }
+    }
+    return runtimeResult;
+}
+
+// Patched like `safeParse` above: one cached wrapper per schema, and one wrapper taking `this` at call time for any
+// other receiver.
+const runtimeIsGetter = Object.getOwnPropertyDescriptor(Schema.prototype, 'is')?.get;
+if (runtimeIsGetter === undefined) {
+    throw new Error('aot-shadow expects Schema.prototype.is to be a getter');
+}
+const unboundRuntimeIs: Schema<unknown>['is'] = runtimeIsGetter.call(Schema.prototype);
+const unboundShadowedIs = function (
+    this: Schema<unknown>,
+    value: unknown,
+    options?: Parameters<Schema<unknown>['is']>[1],
+): boolean {
+    return withIsParity(this, value, options, unboundRuntimeIs.call(this, value, options));
+};
+const shadowedIs = new WeakMap<object, Schema<unknown>['is']>();
+Object.defineProperty(Schema.prototype, 'is', {
+    configurable: true,
+    get(this: Schema<unknown>): Schema<unknown>['is'] {
+        const cached = shadowedIs.get(this);
+        if (cached !== undefined) {
+            return cached;
+        }
+        const runtimeIs: Schema<unknown>['is'] = runtimeIsGetter.call(this);
+        if (runtimeIs === unboundRuntimeIs) {
+            return unboundShadowedIs;
+        }
+        const shadowed: Schema<unknown>['is'] = (value, options) =>
+            withIsParity(this, value, options, runtimeIs(value, options));
+        shadowedIs.set(this, shadowed);
+        return shadowed;
+    },
+});
+
 // Exposed for tests that must invoke the AOT validator directly — e.g. asserting it throws on an invalid maxDepth,
 // which the patched safeParse above can't show because the runtime call throws first.
-export { type CompiledStandard, type CompiledValidator, compileStandardSync, compileSync, compileThrowingSync };
+export {
+    type CompiledIs,
+    type CompiledStandard,
+    type CompiledValidator,
+    compileIsSync,
+    compileStandardSync,
+    compileSync,
+    compileThrowingSync,
+};

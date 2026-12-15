@@ -90,9 +90,23 @@ function parseMap(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isMap(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    if (value instanceof Map && _shapeMap7(value)) {
+        return true;
+    }
+    return false;
+}
+
 const _schema: StandardSchemaV1<unknown, Map<string, number>> & {
     safeParse: typeof safeParseMap;
     parse: typeof parseMap;
+    is: typeof _isMap;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, Map<string, number>>>({
         version: 1,
@@ -114,7 +128,8 @@ const _schema: StandardSchemaV1<unknown, Map<string, number>> & {
         }
     }),
     safeParse: safeParseMap,
-    parse: parseMap
+    parse: parseMap,
+    is: _isMap
 };
 
 export { _schema as Map };

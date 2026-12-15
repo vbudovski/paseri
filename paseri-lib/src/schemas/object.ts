@@ -267,6 +267,11 @@ class ObjectSchema<ShapeType extends Record<PropertyKey, AnySchemaType>> extends
                         }
                     }
                 }
+                if (hiddenOwnKeys && this._mode === 'strip') {
+                    // With nothing to strip, the input would come back as-is with the field still non-enumerable. An
+                    // empty set sends it to the rebuild below, which copies the field as when there are keys to strip.
+                    unrecognisedKeys ??= new Set();
+                }
             }
         }
 
@@ -343,6 +348,76 @@ class ObjectSchema<ShapeType extends Record<PropertyKey, AnySchemaType>> extends
 
         return undefined;
     }
+    override _is(value: unknown, _depth: number, _maxDepth: number): boolean {
+        if (!isPlainObject(value)) {
+            return false;
+        }
+
+        let seen = 0;
+        const shapeMap = this._shapeMap;
+        // Branch once per call, not per key: the two loop bodies are identical apart from the lookup
+        // expression, so keep them in sync. The field is read into a local first because passing `value[key]`
+        // straight to `_is` measured slower. The result is compared with `true` rather than negated: when a child's
+        // `_is` isn't inlined, as for a nested object, `!` compiles to a full truthiness check on every key.
+        if (shapeMap === undefined) {
+            for (const key in value) {
+                const schema = this._shape[key];
+                if (schema?._is) {
+                    seen++;
+
+                    const childValue = value[key];
+                    if (schema._is(childValue, _depth, _maxDepth) !== true) {
+                        return false;
+                    }
+                } else if (this._mode === 'strict') {
+                    return false;
+                }
+            }
+        } else {
+            for (const key in value) {
+                const schema = shapeMap.get(key);
+                if (schema?._is) {
+                    seen++;
+
+                    const childValue = value[key];
+                    if (schema._is(childValue, _depth, _maxDepth) !== true) {
+                        return false;
+                    }
+                } else if (this._mode === 'strict') {
+                    return false;
+                }
+            }
+        }
+
+        if (seen < this._shapeSize) {
+            const hasHiddenKeys = Object.getOwnPropertyNames(value).length !== Object.keys(value).length;
+            for (const key of this._requiredKeys) {
+                if (!Object.hasOwn(value, key) && !this._isMissingKey(key, _depth, _maxDepth)) {
+                    return false;
+                }
+            }
+            if (hasHiddenKeys) {
+                for (const key of this._shapeKeys) {
+                    if (Object.hasOwn(value, key) && !Object.prototype.propertyIsEnumerable.call(value, key)) {
+                        if (this._shape[key]._is(value[key], _depth, _maxDepth) !== true) {
+                            return false;
+                        }
+                    }
+                }
+            }
+        }
+
+        return true;
+    }
+    protected override _computeCanChangeInput(visiting: Set<Schema<unknown>>): boolean {
+        return this._mode === 'strip' || this._shapeKeys.some((key) => this._shape[key]._canChangeInput(visiting));
+    }
+    protected override _computeContainsCallback(visiting: Set<Schema<unknown>>): boolean {
+        return this._shapeKeys.some((key) => this._shape[key]._containsCallback(visiting));
+    }
+    protected override _computeContainsLazy(): boolean {
+        return this._shapeKeys.some((key) => this._shape[key]._containsLazy());
+    }
     /**
      * Resolves a missing required key: substitutes the default (a wrapped default runs the whole wrapper
      * chain, so a missing key behaves exactly like explicit undefined) or reports `missing_value`. Kept
@@ -358,6 +433,17 @@ class ObjectSchema<ShapeType extends Record<PropertyKey, AnySchemaType>> extends
             return schema._parse(undefined, _depth, _maxDepth);
         }
         return this.issues.MISSING_VALUE;
+    }
+    private _isMissingKey(key: PropertyKey, _depth: number, _maxDepth: number): boolean {
+        const shapeMap = this._shapeMap;
+        const schema = shapeMap === undefined ? this._shape[key] : (shapeMap.get(key as string) as AnySchemaType);
+        if (schema instanceof DefaultSchema) {
+            return true;
+        }
+        if (schema._hasDefault()) {
+            return schema._is(undefined, _depth, _maxDepth);
+        }
+        return false;
     }
     get shape(): ShapeType {
         return this._shape;

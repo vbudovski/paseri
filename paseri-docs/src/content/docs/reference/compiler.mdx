@@ -79,6 +79,7 @@ Then import and use them as normal:
 import { Greeting } from './greeting.schema.ts';
 
 const result = Greeting.safeParse({ hello: 'world' });
+const isValid = Greeting.is({ hello: 'world' });
 ```
 
 ## Manual compilation
@@ -166,4 +167,5 @@ The generated module exports a single object named after the schema (here, `Gree
 import { Greeting } from './greeting.ts';
 
 const result = Greeting.safeParse({ hello: 'world' });
+const isValid = Greeting.is({ hello: 'world' });
 ```

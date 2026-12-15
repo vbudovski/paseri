@@ -213,3 +213,59 @@ it('rejects when a refine over a non-modifying object fails the predicate', () =
         expect(result.ok).toBeFalsy();
     }
 });
+
+it('gives the predicate only a value its object accepts unchanged, in any position, through a spy the input carries', () => {
+    // A spy can't be compiled, so the predicate calls one the input carries and a compiled build's calls count.
+    type Tracked = { track: (value: unknown) => boolean };
+    const track = spy((_value: unknown): boolean => true);
+    const predicate = (value: { track: unknown }): boolean => (value as Tracked).track(value);
+    const stripped = p.object({ track: p.unknown() }).strip().refine(predicate, { code: 'custom' });
+    const strict = p.object({ track: p.unknown() }).refine(predicate, { code: 'custom' });
+    const positions: [string, (inner: p.Schema<unknown>) => p.Schema<unknown>, (item: unknown) => unknown][] = [
+        ['root', (inner) => inner, (item) => item],
+        ['object field', (inner) => p.object({ item: inner }), (item) => ({ item })],
+        ['array element', (inner) => p.array(inner), (item) => [item]],
+        ['tuple element', (inner) => p.tuple(inner), (item) => [item]],
+        ['record value', (inner) => p.record(inner), (item) => ({ key: item })],
+        ['union member', (inner) => p.union(inner, p.number()), (item) => item],
+    ];
+    for (const [position, wrap, place] of positions) {
+        const input = place({ track, extra: 1 });
+        for (const check of [() => wrap(stripped).safeParse(input).ok, () => wrap(stripped).is(input)]) {
+            const before = track.calls.length;
+            expect(check(), position).toBe(true);
+            const calls = track.calls.slice(before);
+            expect(calls.length, position).toBeGreaterThan(0);
+            for (const call of calls) {
+                expect(call.args, position).toEqual([{ track }]);
+            }
+        }
+        for (const check of [() => wrap(strict).safeParse(input).ok, () => wrap(strict).is(input)]) {
+            const before = track.calls.length;
+            expect(check(), position).toBe(false);
+            assertSpyCalls(track, before);
+        }
+    }
+});
+
+it('calls the predicate once when its object sits beside a missing default, through a spy the input carries', () => {
+    // A spy can't be compiled, so the predicate calls one the input carries. The same refined object at the top level
+    // is called once by each build that runs, so its count is the one to match.
+    type Tracked = { track: (value: unknown) => boolean };
+    const track = spy((_value: unknown): boolean => true);
+    const refined = p.object({ track: p.unknown() }).refine((value) => (value as Tracked).track(value), {
+        code: 'custom',
+    });
+    const fields = { refined, note: p.string().optional().default('x') };
+    const callsDuring = (check: () => unknown): number => {
+        const before = track.calls.length;
+        check();
+        return track.calls.length - before;
+    };
+    const once = callsDuring(() => refined.safeParse({ track }));
+    for (const schema of [p.object(fields), p.object(fields).strip()]) {
+        const input = { refined: { track } };
+        expect(callsDuring(() => expect(schema.safeParse(input).ok).toBe(true))).toBe(once);
+        expect(callsDuring(() => expect(schema.is(input)).toBe(true))).toBe(once);
+    }
+});

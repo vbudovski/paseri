@@ -26,7 +26,16 @@ function isPlainObject(value: unknown): value is Record<PropertyKey, unknown> {
     return Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null;
 }
 
-function _objectIssues16(_val6: unknown): TreeNode | undefined {
+function _extrasOk3(_obj1: Record<string, unknown>): boolean {
+    for (const _k2 in _obj1) {
+        if (!(_k2 === "kind" || _k2 === "value")) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function _objectIssues14(_val6: unknown): TreeNode | undefined {
     let _issue7: TreeNode | undefined;
     if (!(isPlainObject(_val6))) {
         _issue7 = addIssue(_issue7, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" });
@@ -57,15 +66,9 @@ function _objectIssues16(_val6: unknown): TreeNode | undefined {
         if (!(_has12)) {
             _issue8 = addIssue(_issue8, { type: "nest", key: "value", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
         }
-        let _count14 = 0;
-        for (const _k15 in _val6) {
-            _count14++;
-        }
-        if (_count14 !== 2 || !(_has10) || !(_has12)) {
-            for (const _key13 in _val6) {
-                if (!(_key13 === "kind" || _key13 === "value")) {
-                    _issue8 = addIssue(_issue8, { type: "nest", key: _key13, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
-                }
+        for (const _key13 in _val6) {
+            if (!(_key13 === "kind" || _key13 === "value")) {
+                _issue8 = addIssue(_issue8, { type: "nest", key: _key13, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
             }
         }
         if (_issue8 !== undefined) {
@@ -75,7 +78,7 @@ function _objectIssues16(_val6: unknown): TreeNode | undefined {
     return _issue7;
 }
 
-const _refine1: (value: {
+const _refine4: (value: {
     "kind": "a";
     "value": string;
 }) => boolean = (data) => data.value.length > 0;
@@ -98,65 +101,59 @@ function _slowUnionDiscriminatedRefine(value: unknown, options?: {
             return { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" };
         }
         if (value["kind"] === "a") {
-            let _refineIssue18: TreeNode | undefined;
-            let _refineValue19: unknown = value;
-            let _refineModified20 = false;
-            if (!(isPlainObject(_refineValue19))) {
-                _refineIssue18 = addIssue(_refineIssue18, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" });
+            let _refineIssue16: TreeNode | undefined;
+            let _refineValue17: unknown = value;
+            let _refineModified18 = false;
+            if (!(isPlainObject(_refineValue17))) {
+                _refineIssue16 = addIssue(_refineIssue16, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" });
             }
             else {
-                let _issue21: TreeNode | undefined;
-                let _value22: unknown;
-                const _has23 = "kind" in _refineValue19;
-                if (_has23) {
-                    _value22 = (_refineValue19 as Record<PropertyKey, unknown>)["kind"];
-                    if (!(_value22 === "a")) {
-                        _issue21 = addIssue(_issue21, { type: "nest", key: "kind", child: { type: "leaf", code: issueCodes.INVALID_VALUE, expected: "'a'" } });
+                let _issue19: TreeNode | undefined;
+                let _value20: unknown;
+                const _has21 = "kind" in _refineValue17;
+                if (_has21) {
+                    _value20 = (_refineValue17 as Record<PropertyKey, unknown>)["kind"];
+                    if (!(_value20 === "a")) {
+                        _issue19 = addIssue(_issue19, { type: "nest", key: "kind", child: { type: "leaf", code: issueCodes.INVALID_VALUE, expected: "'a'" } });
                     }
                 }
-                let _value24: unknown;
-                const _has25 = "value" in _refineValue19;
-                if (_has25) {
-                    _value24 = (_refineValue19 as Record<PropertyKey, unknown>)["value"];
-                    if (!(typeof _value24 === "string")) {
-                        _issue21 = addIssue(_issue21, { type: "nest", key: "value", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
+                let _value22: unknown;
+                const _has23 = "value" in _refineValue17;
+                if (_has23) {
+                    _value22 = (_refineValue17 as Record<PropertyKey, unknown>)["value"];
+                    if (!(typeof _value22 === "string")) {
+                        _issue19 = addIssue(_issue19, { type: "nest", key: "value", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
                     }
                     else {
                     }
                 }
+                if (!(_has21)) {
+                    _issue19 = addIssue(_issue19, { type: "nest", key: "kind", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
+                }
                 if (!(_has23)) {
-                    _issue21 = addIssue(_issue21, { type: "nest", key: "kind", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
+                    _issue19 = addIssue(_issue19, { type: "nest", key: "value", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
                 }
-                if (!(_has25)) {
-                    _issue21 = addIssue(_issue21, { type: "nest", key: "value", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
-                }
-                let _count27 = 0;
-                for (const _k28 in _refineValue19) {
-                    _count27++;
-                }
-                if (_count27 !== 2 || !(_has23) || !(_has25)) {
-                    for (const _key26 in _refineValue19) {
-                        if (!(_key26 === "kind" || _key26 === "value")) {
-                            _issue21 = addIssue(_issue21, { type: "nest", key: _key26, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
-                        }
+                for (const _key24 in _refineValue17) {
+                    if (!(_key24 === "kind" || _key24 === "value")) {
+                        _issue19 = addIssue(_issue19, { type: "nest", key: _key24, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
                     }
                 }
-                if (_issue21 !== undefined) {
-                    _refineIssue18 = addIssue(_refineIssue18, _issue21);
+                if (_issue19 !== undefined) {
+                    _refineIssue16 = addIssue(_refineIssue16, _issue19);
                 }
             }
-            if (_refineIssue18 !== undefined) {
-                return _refineIssue18;
+            if (_refineIssue16 !== undefined) {
+                return _refineIssue16;
             }
             else {
-                if (!(_refine1(_refineValue19 as {
+                if (!(_refine4(_refineValue17 as {
                     "kind": "a";
                     "value": string;
                 }))) {
                     return { type: "leaf", code: "non_empty" as CustomIssueCode };
                 }
                 else {
-                    return { ok: true as const, value: _refineValue19 as {
+                    return { ok: true as const, value: _refineValue17 as {
                             "kind": "a";
                             "value": string;
                         } | {
@@ -168,9 +165,9 @@ function _slowUnionDiscriminatedRefine(value: unknown, options?: {
         }
         else {
             if (value["kind"] === "b") {
-                const _childIssue17 = _objectIssues16(value);
-                if (_childIssue17 !== undefined) {
-                    return _childIssue17;
+                const _childIssue15 = _objectIssues14(value);
+                if (_childIssue15 !== undefined) {
+                    return _childIssue15;
                 }
                 return undefined;
             }
@@ -198,28 +195,19 @@ function _validateUnionDiscriminatedRefine(value: unknown, options?: {
     if (typeof value === "object" && value !== null) {
         switch ((value as Record<PropertyKey, unknown>)["kind"]) {
             case "a":
-                if (isPlainObject(value) && (value as Record<PropertyKey, unknown>)["kind"] === "a" && typeof (value as Record<PropertyKey, unknown>)["value"] === "string" && _refine1(value as {
+                if (isPlainObject(value) && value["kind"] === "a" && typeof value["value"] === "string" && _extrasOk3(value as Record<PropertyKey, unknown>) && _refine4(value as {
                     "kind": "a";
                     "value": string;
                 })) {
-                    let _count2 = 0;
-                    for (const _k3 in value) {
-                        _count2++;
-                    }
-                    if (_count2 > 2) {
-                        return _slowUnionDiscriminatedRefine(value, options);
-                    }
                     return undefined;
                 }
                 break;
             case "b":
-                if (isPlainObject(value) && (value as Record<PropertyKey, unknown>)["kind"] === "b" && (typeof (value as Record<PropertyKey, unknown>)["value"] === "number" && !(Number.isNaN((value as Record<PropertyKey, unknown>)["value"])))) {
-                    let _count4 = 0;
+                if (isPlainObject(value) && value["kind"] === "b" && (typeof value["value"] === "number" && !(Number.isNaN(value["value"])))) {
                     for (const _k5 in value) {
-                        _count4++;
-                    }
-                    if (_count4 > 2) {
-                        return _slowUnionDiscriminatedRefine(value, options);
+                        if (!(_k5 === "kind" || _k5 === "value")) {
+                            return _slowUnionDiscriminatedRefine(value, options);
+                        }
                     }
                     return undefined;
                 }
@@ -270,6 +258,38 @@ function parseUnionDiscriminatedRefine(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isUnionDiscriminatedRefine(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    if (typeof value === "object" && value !== null) {
+        switch ((value as Record<PropertyKey, unknown>)["kind"]) {
+            case "a":
+                if (isPlainObject(value) && value["kind"] === "a" && typeof value["value"] === "string" && _extrasOk3(value as Record<PropertyKey, unknown>) && _refine4(value as {
+                    "kind": "a";
+                    "value": string;
+                })) {
+                    return true;
+                }
+                break;
+            case "b":
+                if (isPlainObject(value) && value["kind"] === "b" && (typeof value["value"] === "number" && !(Number.isNaN(value["value"])))) {
+                    for (const _k28 in value) {
+                        if (!(_k28 === "kind" || _k28 === "value")) {
+                            return false;
+                        }
+                    }
+                    return true;
+                }
+                break;
+        }
+    }
+    return false;
+}
+
 const _schema: StandardSchemaV1<unknown, {
     "kind": "a";
     "value": string;
@@ -279,6 +299,7 @@ const _schema: StandardSchemaV1<unknown, {
 }> & {
     safeParse: typeof safeParseUnionDiscriminatedRefine;
     parse: typeof parseUnionDiscriminatedRefine;
+    is: typeof _isUnionDiscriminatedRefine;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, {
         "kind": "a";
@@ -318,7 +339,8 @@ const _schema: StandardSchemaV1<unknown, {
         }
     }),
     safeParse: safeParseUnionDiscriminatedRefine,
-    parse: parseUnionDiscriminatedRefine
+    parse: parseUnionDiscriminatedRefine,
+    is: _isUnionDiscriminatedRefine
 };
 
 export { _schema as UnionDiscriminatedRefine };

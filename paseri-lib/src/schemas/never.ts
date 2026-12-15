@@ -13,6 +13,15 @@ class NeverSchema extends Schema<never> {
     _parse(_value: unknown): InternalParseResult<never> {
         return this.issues.INVALID_TYPE;
     }
+    override _is(_value: unknown): boolean {
+        return false;
+    }
+    override _canChangeInput(): boolean {
+        return false;
+    }
+    override _containsCallback(): boolean {
+        return false;
+    }
 }
 
 const singleton = /* @__PURE__ */ new NeverSchema();

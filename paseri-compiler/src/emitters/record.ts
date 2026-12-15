@@ -4,8 +4,10 @@ import {
     assign,
     assignOwnPropertyDynamic,
     call,
+    constStatement,
     equals,
     falseLiteral,
+    forIn,
     identifier,
     ifStatement,
     letStatement,
@@ -29,12 +31,35 @@ import {
     leafExpression,
     successPayload,
 } from '../issues.ts';
-import { freshIdentifier, type Sink, type State } from '../state.ts';
+import { freshIdentifier, type RejectSink, type Sink, type State } from '../state.ts';
 import { emitValidation } from '../toSource.ts';
 
 const { factory } = ts;
 
 type RecordIR = Extract<IR, { kind: 'record' }>;
+
+/** Reject-sink record check: each value under the same sink, building no output. */
+function emitRecordReject(
+    ir: RecordIR,
+    valueExpression: ts.Expression,
+    sink: RejectSink,
+    state: State,
+): ts.Statement[] {
+    const keyIdentifier = freshIdentifier(state, 'key');
+    const valueIdentifier = freshIdentifier(state, 'value');
+    const loop = forIn(keyIdentifier, valueExpression, [
+        constStatement(valueIdentifier, undefined, recordAccess(valueExpression, keyIdentifier)),
+        ...emitValidation(ir.element, valueIdentifier, sink, state),
+    ]);
+    return [
+        emitTypeCheckedBlock(
+            call(identifier('isPlainObject'), [valueExpression]),
+            leafExpression('invalid_type', { expected: stringLiteral('Record') }),
+            [loop],
+            sink,
+        ),
+    ];
+}
 
 /**
  * Emits record validation: for-in loop over input keys, validating each value.
@@ -44,6 +69,9 @@ type RecordIR = Extract<IR, { kind: 'record' }>;
  * use prefix-copy of a fresh container.)
  */
 function emitRecord(ir: RecordIR, valueExpression: ts.Expression, sink: Sink, state: State): ts.Statement[] {
+    if (sink.kind === 'reject') {
+        return emitRecordReject(ir, valueExpression, sink, state);
+    }
     const issueIdentifier = freshIdentifier(state, 'issue');
     const keyIdentifier = freshIdentifier(state, 'key');
     const valueIdentifier = freshIdentifier(state, 'value');

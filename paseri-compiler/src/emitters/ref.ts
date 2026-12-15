@@ -10,6 +10,7 @@ import {
     ifStatement,
     incrementDepth,
     isZeroDepth,
+    not,
     notEquals,
     property,
     returnStatement,
@@ -50,10 +51,16 @@ function emitInlinedRef(ir: RefIR, valueExpression: ts.Expression, sink: Sink, s
     ];
 }
 
+/** Name of the boolean function a reject-sink ref to the cyclic named entry `name` calls. */
+function rejectFunctionName(name: string): string {
+    return `_is_${name}`;
+}
+
 /**
  * Emits a ref. Acyclic targets inline (see `emitInlinedRef`); cyclic targets call the named lazy/recursive
  * function, passing through depth tracking (currentDepth, maxDepth). Return-sink returns the call directly;
- * accumulate-sink captures the result and routes failure / writes modifications to the output slot.
+ * accumulate-sink captures the result and routes failure / writes modifications to the output slot; reject-sink calls
+ * the boolean `_is_${name}` form and routes `failure` when it answers no.
  */
 function emitRef(ir: RefIR, valueExpression: ts.Expression, sink: Sink, state: State): ts.Statement[] {
     if (!state.cyclicNames.has(ir.name)) {
@@ -63,6 +70,9 @@ function emitRef(ir: RefIR, valueExpression: ts.Expression, sink: Sink, state: S
     if (state.maxDepthIdentifier !== undefined) {
         callArguments.push(state.currentDepth);
         callArguments.push(state.maxDepthIdentifier);
+    }
+    if (sink.kind === 'reject') {
+        return [ifStatement(not(call(identifier(rejectFunctionName(ir.name)), callArguments)), [sink.failure])];
     }
     const callExpression = call(identifier(ir.name), callArguments);
 
@@ -104,4 +114,4 @@ function emitRef(ir: RefIR, valueExpression: ts.Expression, sink: Sink, state: S
     return statements;
 }
 
-export { emitRef };
+export { emitRef, rejectFunctionName };

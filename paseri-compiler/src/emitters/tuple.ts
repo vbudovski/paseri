@@ -6,6 +6,7 @@ import {
     block,
     breakStatement,
     call,
+    constStatement,
     elementAccess,
     equals,
     expressionStatement,
@@ -34,12 +35,34 @@ import {
     leafExpression,
     successPayload,
 } from '../issues.ts';
-import { freshIdentifier, type Sink, type State } from '../state.ts';
+import { freshIdentifier, type RejectSink, type Sink, type State } from '../state.ts';
 import { emitValidation } from '../toSource.ts';
 
 const { factory } = ts;
 
 type TupleIR = Extract<IR, { kind: 'tuple' }>;
+
+/** Reject-sink tuple check: the exact length, then each element under the same sink, building no output. */
+function emitTupleReject(ir: TupleIR, valueExpression: ts.Expression, sink: RejectSink, state: State): ts.Statement[] {
+    const bodyStatements: ts.Statement[] = [
+        ifStatement(notEquals(property(valueExpression, 'length'), numericLiteral(ir.elements.length)), [sink.failure]),
+    ];
+    for (const [index, elementIR] of ir.elements.entries()) {
+        const elementIdentifier = freshIdentifier(state, 'value');
+        bodyStatements.push(
+            constStatement(elementIdentifier, undefined, elementAccess(valueExpression, numericLiteral(index))),
+            ...emitValidation(elementIR, elementIdentifier, sink, state),
+        );
+    }
+    return [
+        emitTypeCheckedBlock(
+            call(property(identifier('Array'), 'isArray'), [valueExpression]),
+            leafExpression('invalid_type', { expected: stringLiteral('array') }),
+            bodyStatements,
+            sink,
+        ),
+    ];
+}
 
 /**
  * Emits tuple validation: length check (too_short / too_long) then per-element
@@ -48,6 +71,9 @@ type TupleIR = Extract<IR, { kind: 'tuple' }>;
  * modification copies the unchanged prefix via slice; subsequent pushes append.
  */
 function emitTuple(ir: TupleIR, valueExpression: ts.Expression, sink: Sink, state: State): ts.Statement[] {
+    if (sink.kind === 'reject') {
+        return emitTupleReject(ir, valueExpression, sink, state);
+    }
     const issueIdentifier = freshIdentifier(state, 'issue');
     const skipLabel = freshIdentifier(state, 'labelTuple');
     const anyElementCanModify = ir.elements.some((element) => modifies(element, state));

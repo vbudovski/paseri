@@ -51,9 +51,34 @@ function parseStringConstrained(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isStringConstrained(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    {
+        if (!(typeof value === "string")) {
+            return false;
+        }
+        if (!(value.length >= 1)) {
+            return false;
+        }
+        if (!(value.length <= 10)) {
+            return false;
+        }
+        if (!(_regex1.test(value))) {
+            return false;
+        }
+    }
+    return true;
+}
+
 const _schema: StandardSchemaV1<unknown, string> & {
     safeParse: typeof safeParseStringConstrained;
     parse: typeof parseStringConstrained;
+    is: typeof _isStringConstrained;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, string>>({
         version: 1,
@@ -75,7 +100,8 @@ const _schema: StandardSchemaV1<unknown, string> & {
         }
     }),
     safeParse: safeParseStringConstrained,
-    parse: parseStringConstrained
+    parse: parseStringConstrained,
+    is: _isStringConstrained
 };
 
 export { _schema as StringConstrained };

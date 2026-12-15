@@ -26,6 +26,29 @@ function isPlainObject(value: unknown): value is Record<PropertyKey, unknown> {
     return Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null;
 }
 
+function _objectIs12(_val9: unknown): boolean {
+    {
+        if (!(isPlainObject(_val9))) {
+            return false;
+        }
+        if (!("age" in _val9)) {
+            return false;
+        }
+        const _value10 = (_val9 as Record<PropertyKey, unknown>)["age"];
+        {
+            if (!(typeof _value10 === "number" && !(Number.isNaN(_value10)))) {
+                return false;
+            }
+        }
+        for (const _key11 in _val9) {
+            if (!(_key11 === "age")) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 const ADULT_AGE = 18;
 
 const _refine1: (value: {
@@ -62,15 +85,9 @@ function _validateRefineNamed(value: unknown, options?: {
         if (!(_has7)) {
             _issue5 = addIssue(_issue5, { type: "nest", key: "age", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
         }
-        let _count9 = 0;
-        for (const _k10 in _refineValue3) {
-            _count9++;
-        }
-        if (_count9 !== 1 || !(_has7)) {
-            for (const _key8 in _refineValue3) {
-                if (!(_key8 === "age")) {
-                    _issue5 = addIssue(_issue5, { type: "nest", key: _key8, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
-                }
+        for (const _key8 in _refineValue3) {
+            if (!(_key8 === "age")) {
+                _issue5 = addIssue(_issue5, { type: "nest", key: _key8, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
             }
         }
         if (_issue5 !== undefined) {
@@ -124,11 +141,30 @@ function parseRefineNamed(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isRefineNamed(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    if (!(_objectIs12(value))) {
+        return false;
+    }
+    if (!(_refine1(value as {
+        "age": number;
+    }))) {
+        return false;
+    }
+    return true;
+}
+
 const _schema: StandardSchemaV1<unknown, {
     "age": number;
 }> & {
     safeParse: typeof safeParseRefineNamed;
     parse: typeof parseRefineNamed;
+    is: typeof _isRefineNamed;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, {
         "age": number;
@@ -156,7 +192,8 @@ const _schema: StandardSchemaV1<unknown, {
         }
     }),
     safeParse: safeParseRefineNamed,
-    parse: parseRefineNamed
+    parse: parseRefineNamed,
+    is: _isRefineNamed
 };
 
 export { _schema as RefineNamed };

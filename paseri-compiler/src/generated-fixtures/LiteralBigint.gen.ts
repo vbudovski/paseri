@@ -38,9 +38,23 @@ function parseLiteralBigint(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isLiteralBigint(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    if (!(value === 5n)) {
+        return false;
+    }
+    return true;
+}
+
 const _schema: StandardSchemaV1<unknown, 5n> & {
     safeParse: typeof safeParseLiteralBigint;
     parse: typeof parseLiteralBigint;
+    is: typeof _isLiteralBigint;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, 5n>>({
         version: 1,
@@ -62,7 +76,8 @@ const _schema: StandardSchemaV1<unknown, 5n> & {
         }
     }),
     safeParse: safeParseLiteralBigint,
-    parse: parseLiteralBigint
+    parse: parseLiteralBigint,
+    is: _isLiteralBigint
 };
 
 export { _schema as LiteralBigint };

@@ -4,6 +4,7 @@ import {
     assign,
     call,
     castTo,
+    constStatement,
     falseLiteral,
     functionType,
     ifStatement,
@@ -22,11 +23,38 @@ import {
 import { modifies } from '../can-modify.ts';
 import { emitType } from '../emit-type.ts';
 import { emitFailureRouting, successPayload } from '../issues.ts';
-import { freshIdentifier, type Sink, type State } from '../state.ts';
+import { freshIdentifier, type RejectSink, type Sink, type State } from '../state.ts';
 import { emitValidation } from '../toSource.ts';
-import { getOrCreateCallback } from './refine/index.ts';
+import { emitRejectCallbackInput, getOrCreateCallback } from './refine/index.ts';
 
 type ChainIR = Extract<IR, { kind: 'chain' }>;
+
+/** The transformer's signature: `from`'s output in, a `ParseResult` of `to`'s output back. */
+function transformerType(ir: ChainIR): ts.TypeNode {
+    return functionType(emitType(ir.from), typeReference('ParseResult', [emitType(ir.to)]));
+}
+
+/**
+ * Reject-sink chain, mirroring the runtime's `is`: check `from` and get the transformer's input as refine does, fail
+ * when the transformer fails, then check `to` against its output under the same sink.
+ */
+function emitChainReject(ir: ChainIR, valueExpression: ts.Expression, sink: RejectSink, state: State): ts.Statement[] {
+    const transformerIdentifier = getOrCreateCallback(ir.callback, state, 'chain', transformerType(ir));
+    const input = emitRejectCallbackInput(ir.from, valueExpression, sink, state);
+    const resultIdentifier = freshIdentifier(state, 'chainResult');
+    const toValueIdentifier = freshIdentifier(state, 'chainToValue');
+    return [
+        ...input.statements,
+        constStatement(
+            resultIdentifier,
+            undefined,
+            call(transformerIdentifier, [castTo(input.value, emitType(ir.from))]),
+        ),
+        ifStatement(not(property(resultIdentifier, 'ok')), [sink.failure]),
+        constStatement(toValueIdentifier, unknownType, property(resultIdentifier, 'value')),
+        ...emitValidation(ir.to, toValueIdentifier, sink, state),
+    ];
+}
 
 /**
  * Emits a chain: validate `from`, run the transformer on its (possibly transformed) output, then validate `to`,
@@ -34,15 +62,13 @@ type ChainIR = Extract<IR, { kind: 'chain' }>;
  * can't short-circuit the pipeline with its own `return`.
  */
 function emitChain(ir: ChainIR, valueExpression: ts.Expression, sink: Sink, state: State): ts.Statement[] {
+    if (sink.kind === 'reject') {
+        return emitChainReject(ir, valueExpression, sink, state);
+    }
     // The transformer receives `from`'s output and returns a `ParseResult<to-output>`. Type the hoisted transformer
     // const with that (so its parameter isn't an implicit `any`), and cast the validated `from` value to it at the call.
     const fromType = emitType(ir.from);
-    const transformerIdentifier = getOrCreateCallback(
-        ir.callback,
-        state,
-        'chain',
-        functionType(fromType, typeReference('ParseResult', [emitType(ir.to)])),
-    );
+    const transformerIdentifier = getOrCreateCallback(ir.callback, state, 'chain', transformerType(ir));
     const innerIssueIdentifier = freshIdentifier(state, 'chainIssue');
     const resultIdentifier = freshIdentifier(state, 'chainResult');
 

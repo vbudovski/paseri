@@ -25,9 +25,10 @@ const { factory } = ts;
 /**
  * Where an emitter routes its outcome. `return` means the emitter is at a function boundary and any failure should
  * `return` a `Result` directly; `accumulate` means it's inside a container and failures append to a shared issue
- * list, with modified values optionally piped back via an `OutputSlot`.
+ * list, with modified values optionally piped back via an `OutputSlot`; `reject` means only acceptance matters, so
+ * the first failure leaves through `failure` and success falls through.
  */
-type Sink = ReturnSink | AccumulateSink;
+type Sink = ReturnSink | AccumulateSink | RejectSink;
 
 /** Sink at a function boundary — emitter returns a `Result` whose success value is `valueExpression`. */
 interface ReturnSink {
@@ -60,6 +61,25 @@ interface AccumulateSink {
     readonly outputSlot?: OutputSlot;
 }
 
+/** Sink for a yes/no check: no issue or output is built. */
+interface RejectSink {
+    readonly kind: 'reject';
+    /** Where control goes on a failed check: `return false;` at function level, `break <label>;` inside a block. */
+    readonly failure: ts.Statement;
+}
+
+/** A named entry's recursive boolean shape helper, as `refShapeCache` holds it. */
+interface RefShapeHelper {
+    readonly identifier: ts.Identifier;
+    /**
+     * Whether the helper's own body leaves the shape check exact (see `State.shapeInexactMarks`), not counting the
+     * helpers it calls that were still being built. Undefined while its body is being built.
+     */
+    exact: boolean | undefined;
+    /** The named entries whose helpers its body calls. */
+    readonly references: string[];
+}
+
 interface State {
     /** Monotonic suffix source for fresh identifiers (`freshIdentifier` / `hoistConstant`). */
     counter: number;
@@ -85,6 +105,10 @@ interface State {
      * keys participate in `refShapeSession` rollback and these never do.
      */
     readonly objectIssuesHelperCache: Map<string, ts.Identifier>;
+    /**
+     * Maps an outlined reject-sink object helper's normalized body to its hoisted identifier (see `object/outline.ts`).
+     */
+    readonly objectRejectHelperCache: Map<string, ts.Identifier>;
     /**
      * Module-scope declarations to splice ahead of the entry functions: hoisted consts (defaults, enum `Set`s,
      * temporal bounds) plus emitted shape-helper functions. Printed through the TypeScript printer, unlike `textHoists`.
@@ -134,10 +158,12 @@ interface State {
      */
     cyclicNames: ReadonlySet<string>;
     /**
-     * Per named (lazy) entry, the recursive boolean shape helper's identifier — or `'failed'` when the target (or a
-     * ref it transitively reaches) isn't shape-checkable, so later shape attempts bail without regenerating.
+     * Per named (lazy) entry, the recursive boolean shape helper, or `'failed'` when the target (or a ref it
+     * transitively reaches) isn't shape-checkable, so later shape attempts bail without regenerating.
      */
-    readonly refShapeCache: Map<string, ts.Identifier | 'failed'>;
+    readonly refShapeCache: Map<string, RefShapeHelper | 'failed'>;
+    /** The `references` of the ref-shape helper whose body is being built, if any. */
+    refShapeReferences: string[] | undefined;
     /**
      * In-flight ref-shape generation transaction (see `getOrCreateRefShapeHelper` in `object/shape.ts`). Shape-helper
      * declarations buffer here, then flush on success or discard (with their `shapeHelperCache` keys) on failure —
@@ -150,8 +176,15 @@ interface State {
      */
     refShapeUses: number;
     /**
+     * Count of the places, built so far, where a shape check can fail a value the validator accepts: the slow path
+     * would fill a default, compare a NaN literal with `Number.isNaN`, drop a strip object's extras, or try a later
+     * union member. A compiled `is` whose shape check added none can answer false itself. Shape attempts restore it
+     * when they fail.
+     */
+    shapeInexactMarks: number;
+    /**
      * Whether the object about to be shaped sits where the strip entry rebuilds its value from validated fields. When
-     * set, a reconstructable strip object suppresses its extras count loop (the rebuild drops unknown keys anyway).
+     * set, a reconstructable strip object suppresses its extras check (the rebuild drops unknown keys anyway).
      * `tryShape` clears it on entry and the `object` arm re-sets it only for fields it reconstructs, so it never leaks
      * into by-reference (container/strict) subtrees.
      */
@@ -174,6 +207,7 @@ function makeState(trustedBareSpecifiers: ReadonlySet<string> = new Set()): Stat
         boundsCache: new Map(),
         shapeHelperCache: new Map(),
         objectIssuesHelperCache: new Map(),
+        objectRejectHelperCache: new Map(),
         hoistedDeclarations: [],
         textHoists: [],
         importHoists: [],
@@ -186,7 +220,9 @@ function makeState(trustedBareSpecifiers: ReadonlySet<string> = new Set()): Stat
         cyclicNames: new Set(),
         refShapeCache: new Map(),
         refShapeSession: undefined,
+        refShapeReferences: undefined,
         refShapeUses: 0,
+        shapeInexactMarks: 0,
         reconstructingStrip: false,
         reservedIdentifiers: new Set(),
     };
@@ -406,6 +442,8 @@ export {
     hoistTemporalBound,
     makeState,
     type OutputSlot,
+    type RefShapeHelper,
+    type RejectSink,
     type ReturnSink,
     registerDefault,
     type Sink,
