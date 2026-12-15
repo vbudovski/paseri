@@ -84,6 +84,14 @@ const greeting = Greeting.parse({ hello: 'world' });
 console.log(`Hello ${greeting.hello}!`);
 ```
 
+`Greeting.is` returns `true` or `false`, the same answer as `Greeting.safeParse(data).ok`, without building a result:
+
+```typescript ignore
+import { Greeting } from './greeting.ts';
+
+const isValid = Greeting.is({ hello: 'world' });
+```
+
 `Greeting` is also a [Standard Schema](https://standardschema.dev), so it can be handed directly to any compatible
 library (tRPC, TanStack Form, Drizzle, &hellip;):
 

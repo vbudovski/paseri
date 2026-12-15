@@ -46,6 +46,20 @@ if (result.ok) {
 }
 ```
 
+### `is`
+
+The `is` method takes a `value` parameter as input. It returns `true` or `false`, the same answer as
+`safeParse(value).ok`. It stops at the first failure. It does not return a value or error messages, and it does not
+narrow the type.
+
+```typescript
+import * as p from '@paseri/paseri';
+
+const schema = p.string();
+schema.is('foo'); // true
+schema.is(1); // false
+```
+
 ### `optional`
 
 Allow any schema to accept `undefined` as a valid value.
