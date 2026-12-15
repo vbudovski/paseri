@@ -1,6 +1,14 @@
 import type { IR } from '@paseri/paseri/introspect';
 import type ts from '@typescript/typescript6';
-import { assign, equals, ifStatement, returnStatement, trueLiteral, undefinedExpression } from '../builders.ts';
+import {
+    assign,
+    equals,
+    ifStatement,
+    notEquals,
+    returnStatement,
+    trueLiteral,
+    undefinedExpression,
+} from '../builders.ts';
 import { successPayload } from '../issues.ts';
 import { registerDefault, type Sink, type State } from '../state.ts';
 import { emitValidation } from '../toSource.ts';
@@ -8,6 +16,14 @@ import { emitValidation } from '../toSource.ts';
 type DefaultIR = Extract<IR, { kind: 'default' }>;
 
 function emitDefault(ir: DefaultIR, valueExpression: ts.Expression, sink: Sink, state: State): ts.Statement[] {
+    if (sink.kind === 'reject') {
+        return [
+            ifStatement(
+                notEquals(valueExpression, undefinedExpression),
+                emitValidation(ir.inner, valueExpression, sink, state),
+            ),
+        ];
+    }
     const defaultIdentifier = registerDefault(state, ir.value);
     if (sink.kind === 'return') {
         return [

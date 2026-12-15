@@ -93,6 +93,63 @@ class NumberSchema extends Schema<number> {
 
         return undefined;
     }
+    override _is(value: unknown, _depth: number, _maxDepth: number): boolean {
+        if (typeof value !== 'number' || Number.isNaN(value)) {
+            return false;
+        }
+
+        if (this._checks !== undefined) {
+            const checks = this._checks;
+            for (let i = 0; i < checks.length; i++) {
+                const { tag, param } = checks[i];
+                switch (tag) {
+                    case TAG_GTE:
+                        if (value < param) {
+                            return false;
+                        }
+                        break;
+                    case TAG_GT:
+                        if (value <= param) {
+                            return false;
+                        }
+                        break;
+                    case TAG_LTE:
+                        if (value > param) {
+                            return false;
+                        }
+                        break;
+                    case TAG_LT:
+                        if (value >= param) {
+                            return false;
+                        }
+                        break;
+                    case TAG_INT:
+                        if (!Number.isInteger(value)) {
+                            return false;
+                        }
+                        break;
+                    case TAG_FINITE:
+                        if (!Number.isFinite(value)) {
+                            return false;
+                        }
+                        break;
+                    case TAG_SAFE:
+                        if (!Number.isSafeInteger(value)) {
+                            return false;
+                        }
+                        break;
+                }
+            }
+        }
+
+        return true;
+    }
+    override _canChangeInput(): boolean {
+        return false;
+    }
+    override _containsCallback(): boolean {
+        return false;
+    }
     gte(value: number): NumberSchema {
         if (Number.isNaN(value)) {
             throw new Error('NaN is not a valid boundary value.');

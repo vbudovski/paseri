@@ -32,7 +32,9 @@ function _slowObjectCollectionFields(value: unknown, options?: {
     "tags": string[];
     "perms": Set<string>;
     "flags": Map<string, boolean>;
-    "meta": Record<string, string>;
+    "meta": {
+        [key: string]: string;
+    };
 }> {
     const maxDepth: number = options?.maxDepth ?? 1000;
     if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
@@ -41,129 +43,123 @@ function _slowObjectCollectionFields(value: unknown, options?: {
     if (!(isPlainObject(value))) {
         return { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" };
     }
-    let _issue15: TreeNode | undefined;
-    let _value16: unknown;
-    const _has17 = "tags" in value;
-    if (_has17) {
-        _value16 = (value as Record<PropertyKey, unknown>)["tags"];
-        if (!(Array.isArray(_value16))) {
-            _issue15 = addIssue(_issue15, { type: "nest", key: "tags", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "array" } });
+    let _issue14: TreeNode | undefined;
+    let _value15: unknown;
+    const _has16 = "tags" in value;
+    if (_has16) {
+        _value15 = (value as Record<PropertyKey, unknown>)["tags"];
+        if (!(Array.isArray(_value15))) {
+            _issue14 = addIssue(_issue14, { type: "nest", key: "tags", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "array" } });
         }
         else {
-            let _issue18: TreeNode | undefined;
-            for (let _index19 = 0; _index19 < _value16.length; _index19++) {
-                let _element20 = _value16[_index19];
-                if (!(typeof _element20 === "string")) {
-                    _issue18 = addIssue(_issue18, { type: "nest", key: _index19, child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
+            let _issue17: TreeNode | undefined;
+            for (let _index18 = 0; _index18 < _value15.length; _index18++) {
+                let _element19 = _value15[_index18];
+                if (!(typeof _element19 === "string")) {
+                    _issue17 = addIssue(_issue17, { type: "nest", key: _index18, child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
                 }
                 else {
                 }
             }
-            if (_issue18 !== undefined) {
-                _issue15 = addIssue(_issue15, { type: "nest", key: "tags", child: _issue18 });
+            if (_issue17 !== undefined) {
+                _issue14 = addIssue(_issue14, { type: "nest", key: "tags", child: _issue17 });
             }
         }
     }
-    let _value21: unknown;
-    const _has22 = "perms" in value;
-    if (_has22) {
-        _value21 = (value as Record<PropertyKey, unknown>)["perms"];
-        if (!(_value21 instanceof Set)) {
-            _issue15 = addIssue(_issue15, { type: "nest", key: "perms", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Set" } });
+    let _value20: unknown;
+    const _has21 = "perms" in value;
+    if (_has21) {
+        _value20 = (value as Record<PropertyKey, unknown>)["perms"];
+        if (!(_value20 instanceof Set)) {
+            _issue14 = addIssue(_issue14, { type: "nest", key: "perms", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Set" } });
         }
         else {
-            let _issue23: TreeNode | undefined;
-            let _index24 = 0;
-            for (const _element25 of _value21) {
-                if (!(typeof _element25 === "string")) {
-                    _issue23 = addIssue(_issue23, { type: "nest", key: _index24, child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
+            let _issue22: TreeNode | undefined;
+            let _index23 = 0;
+            for (const _element24 of _value20) {
+                if (!(typeof _element24 === "string")) {
+                    _issue22 = addIssue(_issue22, { type: "nest", key: _index23, child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
                 }
                 else {
                 }
-                _index24++;
+                _index23++;
             }
-            if (_issue23 !== undefined) {
-                _issue15 = addIssue(_issue15, { type: "nest", key: "perms", child: _issue23 });
+            if (_issue22 !== undefined) {
+                _issue14 = addIssue(_issue14, { type: "nest", key: "perms", child: _issue22 });
             }
         }
     }
-    let _value26: unknown;
-    const _has27 = "flags" in value;
-    if (_has27) {
-        _value26 = (value as Record<PropertyKey, unknown>)["flags"];
-        if (!(_value26 instanceof Map)) {
-            _issue15 = addIssue(_issue15, { type: "nest", key: "flags", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Map" } });
+    let _value25: unknown;
+    const _has26 = "flags" in value;
+    if (_has26) {
+        _value25 = (value as Record<PropertyKey, unknown>)["flags"];
+        if (!(_value25 instanceof Map)) {
+            _issue14 = addIssue(_issue14, { type: "nest", key: "flags", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Map" } });
         }
         else {
-            let _issue28: TreeNode | undefined;
-            let _index29 = 0;
-            for (const [_key30, _value31] of _value26) {
-                let _childIssue32: TreeNode | undefined;
-                if (!(typeof _key30 === "string")) {
-                    _childIssue32 = addIssue(_childIssue32, { type: "nest", key: 0, child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
+            let _issue27: TreeNode | undefined;
+            let _index28 = 0;
+            for (const [_key29, _value30] of _value25) {
+                let _childIssue31: TreeNode | undefined;
+                if (!(typeof _key29 === "string")) {
+                    _childIssue31 = addIssue(_childIssue31, { type: "nest", key: 0, child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
                 }
                 else {
                 }
-                if (!(typeof _value31 === "boolean")) {
-                    _childIssue32 = addIssue(_childIssue32, { type: "nest", key: 1, child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "boolean" } });
+                if (!(typeof _value30 === "boolean")) {
+                    _childIssue31 = addIssue(_childIssue31, { type: "nest", key: 1, child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "boolean" } });
                 }
-                if (_childIssue32 !== undefined) {
-                    _issue28 = addIssue(_issue28, { type: "nest", key: _index29, child: _childIssue32 });
+                if (_childIssue31 !== undefined) {
+                    _issue27 = addIssue(_issue27, { type: "nest", key: _index28, child: _childIssue31 });
                 }
-                _index29++;
+                _index28++;
             }
-            if (_issue28 !== undefined) {
-                _issue15 = addIssue(_issue15, { type: "nest", key: "flags", child: _issue28 });
+            if (_issue27 !== undefined) {
+                _issue14 = addIssue(_issue14, { type: "nest", key: "flags", child: _issue27 });
             }
         }
     }
-    let _value33: unknown;
-    const _has34 = "meta" in value;
-    if (_has34) {
-        _value33 = (value as Record<PropertyKey, unknown>)["meta"];
-        if (!(isPlainObject(_value33))) {
-            _issue15 = addIssue(_issue15, { type: "nest", key: "meta", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Record" } });
+    let _value32: unknown;
+    const _has33 = "meta" in value;
+    if (_has33) {
+        _value32 = (value as Record<PropertyKey, unknown>)["meta"];
+        if (!(isPlainObject(_value32))) {
+            _issue14 = addIssue(_issue14, { type: "nest", key: "meta", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Record" } });
         }
         else {
-            let _issue35: TreeNode | undefined;
-            for (const _key36 in _value33) {
-                let _value37 = (_value33 as Record<PropertyKey, unknown>)[_key36];
-                if (!(typeof _value37 === "string")) {
-                    _issue35 = addIssue(_issue35, { type: "nest", key: _key36, child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
+            let _issue34: TreeNode | undefined;
+            for (const _key35 in _value32) {
+                let _value36 = (_value32 as Record<PropertyKey, unknown>)[_key35];
+                if (!(typeof _value36 === "string")) {
+                    _issue34 = addIssue(_issue34, { type: "nest", key: _key35, child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
                 }
                 else {
                 }
             }
-            if (_issue35 !== undefined) {
-                _issue15 = addIssue(_issue15, { type: "nest", key: "meta", child: _issue35 });
+            if (_issue34 !== undefined) {
+                _issue14 = addIssue(_issue14, { type: "nest", key: "meta", child: _issue34 });
             }
         }
     }
-    if (!(_has17)) {
-        _issue15 = addIssue(_issue15, { type: "nest", key: "tags", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
+    if (!(_has16)) {
+        _issue14 = addIssue(_issue14, { type: "nest", key: "tags", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
     }
-    if (!(_has22)) {
-        _issue15 = addIssue(_issue15, { type: "nest", key: "perms", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
+    if (!(_has21)) {
+        _issue14 = addIssue(_issue14, { type: "nest", key: "perms", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
     }
-    if (!(_has27)) {
-        _issue15 = addIssue(_issue15, { type: "nest", key: "flags", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
+    if (!(_has26)) {
+        _issue14 = addIssue(_issue14, { type: "nest", key: "flags", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
     }
-    if (!(_has34)) {
-        _issue15 = addIssue(_issue15, { type: "nest", key: "meta", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
+    if (!(_has33)) {
+        _issue14 = addIssue(_issue14, { type: "nest", key: "meta", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
     }
-    let _count39 = 0;
-    for (const _k40 in value) {
-        _count39++;
-    }
-    if (_count39 !== 4 || !(_has17) || !(_has22) || !(_has27) || !(_has34)) {
-        for (const _key38 in value) {
-            if (!(_key38 === "tags" || _key38 === "perms" || _key38 === "flags" || _key38 === "meta")) {
-                _issue15 = addIssue(_issue15, { type: "nest", key: _key38, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
-            }
+    for (const _key37 in value) {
+        if (!(_key37 === "tags" || _key37 === "perms" || _key37 === "flags" || _key37 === "meta")) {
+            _issue14 = addIssue(_issue14, { type: "nest", key: _key37, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
         }
     }
-    if (_issue15 !== undefined) {
-        return _issue15;
+    if (_issue14 !== undefined) {
+        return _issue14;
     }
     return undefined;
 }
@@ -174,7 +170,9 @@ function _validateObjectCollectionFields(value: unknown, options?: {
     "tags": string[];
     "perms": Set<string>;
     "flags": Map<string, boolean>;
-    "meta": Record<string, string>;
+    "meta": {
+        [key: string]: string;
+    };
 }> {
     const maxDepth: number = options?.maxDepth ?? 1000;
     if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
@@ -226,12 +224,10 @@ function _validateObjectCollectionFields(value: unknown, options?: {
             return _slowObjectCollectionFields(value, options);
         }
     }
-    let _count13 = 0;
-    for (const _k14 in value) {
-        _count13++;
-    }
-    if (_count13 > 4) {
-        return _slowObjectCollectionFields(value, options);
+    for (const _k13 in value) {
+        if (!(_k13 === "tags" || _k13 === "perms" || _k13 === "flags" || _k13 === "meta")) {
+            return _slowObjectCollectionFields(value, options);
+        }
     }
     return undefined;
 }
@@ -242,7 +238,9 @@ function safeParseObjectCollectionFields(value: unknown, options?: {
     "tags": string[];
     "perms": Set<string>;
     "flags": Map<string, boolean>;
-    "meta": Record<string, string>;
+    "meta": {
+        [key: string]: string;
+    };
 }> {
     const result = _validateObjectCollectionFields(value, options);
     if (result === undefined) {
@@ -250,7 +248,9 @@ function safeParseObjectCollectionFields(value: unknown, options?: {
                 "tags": string[];
                 "perms": Set<string>;
                 "flags": Map<string, boolean>;
-                "meta": Record<string, string>;
+                "meta": {
+                    [key: string]: string;
+                };
             } };
     }
     if (isParseSuccess(result)) {
@@ -265,7 +265,9 @@ function parseObjectCollectionFields(value: unknown, options?: {
     "tags": string[];
     "perms": Set<string>;
     "flags": Map<string, boolean>;
-    "meta": Record<string, string>;
+    "meta": {
+        [key: string]: string;
+    };
 } {
     const result = safeParseObjectCollectionFields(value, options);
     if (result.ok) {
@@ -274,20 +276,86 @@ function parseObjectCollectionFields(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isObjectCollectionFields(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    if (!(isPlainObject(value))) {
+        return false;
+    }
+    const _field38 = (value as Record<PropertyKey, unknown>)["tags"];
+    if (!(Array.isArray(_field38))) {
+        return false;
+    }
+    for (let _i40 = 0; _i40 < _field38.length; _i40++) {
+        const _el39 = _field38[_i40];
+        if (!(typeof _el39 === "string")) {
+            return false;
+        }
+    }
+    const _field41 = (value as Record<PropertyKey, unknown>)["perms"];
+    if (!(_field41 instanceof Set)) {
+        return false;
+    }
+    for (const _el42 of _field41) {
+        if (!(typeof _el42 === "string")) {
+            return false;
+        }
+    }
+    const _field43 = (value as Record<PropertyKey, unknown>)["flags"];
+    if (!(_field43 instanceof Map)) {
+        return false;
+    }
+    for (const _entry46 of _field43) {
+        const _mk44 = _entry46[0];
+        const _mv45 = _entry46[1];
+        if (!(typeof _mk44 === "string")) {
+            return false;
+        }
+        if (!(typeof _mv45 === "boolean")) {
+            return false;
+        }
+    }
+    const _field47 = (value as Record<PropertyKey, unknown>)["meta"];
+    if (!(isPlainObject(_field47))) {
+        return false;
+    }
+    for (const _k49 in _field47) {
+        const _el48 = _field47[_k49];
+        if (!(typeof _el48 === "string")) {
+            return false;
+        }
+    }
+    for (const _k50 in value) {
+        if (!(_k50 === "tags" || _k50 === "perms" || _k50 === "flags" || _k50 === "meta")) {
+            return false;
+        }
+    }
+    return true;
+}
+
 const _schema: StandardSchemaV1<unknown, {
     "tags": string[];
     "perms": Set<string>;
     "flags": Map<string, boolean>;
-    "meta": Record<string, string>;
+    "meta": {
+        [key: string]: string;
+    };
 }> & {
     safeParse: typeof safeParseObjectCollectionFields;
     parse: typeof parseObjectCollectionFields;
+    is: typeof _isObjectCollectionFields;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, {
         "tags": string[];
         "perms": Set<string>;
         "flags": Map<string, boolean>;
-        "meta": Record<string, string>;
+        "meta": {
+            [key: string]: string;
+        };
     }>>({
         version: 1,
         vendor: "paseri",
@@ -298,7 +366,9 @@ const _schema: StandardSchemaV1<unknown, {
                         "tags": string[];
                         "perms": Set<string>;
                         "flags": Map<string, boolean>;
-                        "meta": Record<string, string>;
+                        "meta": {
+                            [key: string]: string;
+                        };
                     } };
             }
             if ((result as {
@@ -310,7 +380,9 @@ const _schema: StandardSchemaV1<unknown, {
                             "tags": string[];
                             "perms": Set<string>;
                             "flags": Map<string, boolean>;
-                            "meta": Record<string, string>;
+                            "meta": {
+                                [key: string]: string;
+                            };
                         };
                     }).value };
             }
@@ -318,7 +390,8 @@ const _schema: StandardSchemaV1<unknown, {
         }
     }),
     safeParse: safeParseObjectCollectionFields,
-    parse: parseObjectCollectionFields
+    parse: parseObjectCollectionFields,
+    is: _isObjectCollectionFields
 };
 
 export { _schema as ObjectCollectionFields };

@@ -1,5 +1,6 @@
 import { expect } from '@std/expect';
 import { describe, it } from '@std/testing/bdd';
+import { assertSpyCalls, spy } from '@std/testing/mock';
 import { expectTypeOf } from 'expect-type';
 import fc from 'fast-check';
 import * as p from '../index.ts';
@@ -75,12 +76,21 @@ it('rejects symbol shape keys', () => {
 });
 
 it('rejects invalid types', () => {
+    class Holder {
+        foo = 'x';
+    }
     const schema = p.object({ foo: p.string() });
 
     fc.assert(
         fc.property(
-            fc.anything({ withDate: true, withSet: true, withMap: true }).filter((value) => !isPlainObject(value)),
+            fc.oneof(
+                fc
+                    .anything({ withBoxedValues: true, withDate: true, withSet: true, withMap: true })
+                    .filter((value) => !isPlainObject(value)),
+                fc.constant(new Holder()),
+            ),
             (data) => {
+                expect(schema.is(data)).toBe(false);
                 const result = schema.safeParse(data);
                 if (!result.ok) {
                     expect(result.messages()).toEqual([{ path: [], message: 'invalid_type' }]);
@@ -401,6 +411,38 @@ describe('strict', () => {
         );
     });
 
+    it('checks each nested object against its own field names, whatever they are called', () => {
+        const fieldName = fc.oneof(
+            fc.nat({ max: 120 }).map((index) => `_k${index}`),
+            fc.nat({ max: 120 }).map((index) => `_obj${index}`),
+            fc.string(),
+        );
+        fc.assert(
+            fc.property(fieldName, fieldName, fc.boolean(), (firstName, secondName, secondIsOptional) => {
+                fc.pre(firstName !== secondName && firstName !== '__proto__' && secondName !== '__proto__');
+                const schema = p.object({
+                    first: p.array(p.object({ [firstName]: p.number() })),
+                    second: p.array(p.object({ [secondName]: secondIsOptional ? p.number().optional() : p.number() })),
+                });
+                const valid = { first: [{ [firstName]: 1 }], second: [{ [secondName]: 1 }] };
+                const swapped = { first: [{ [firstName]: 1 }], second: [{ [firstName]: 1 }] };
+                expect(schema.safeParse(valid).ok).toBe(true);
+                expect(schema.is(valid)).toBe(true);
+                expect(schema.safeParse(swapped).ok).toBe(false);
+                expect(schema.is(swapped)).toBe(false);
+            }),
+            {
+                // Names shaped like the compiler's own local names once let two compiled objects share one name check.
+                examples: [
+                    ['_k7', '_k18', true],
+                    ['_k7', '_k68', true],
+                    ['_k58', '_k69', false],
+                    ['_obj6', '_obj18', true],
+                ],
+            },
+        );
+    });
+
     it('rejects an unrecognised key when an optional field is absent', () => {
         // The unknown key and the absent optional cancel out in key count, so extras detection
         // must not rely on the key count alone.
@@ -658,6 +700,20 @@ it('keeps a validated non-enumerable own field when stripping unrecognised keys'
     }
 });
 
+it('copies a validated non-enumerable own field into the strip output when there is nothing to strip', () => {
+    const schema = p.object({ visible: p.string(), hidden: p.number() }).strip();
+    const data: Record<string, unknown> = { visible: 'ok' };
+    Object.defineProperty(data, 'hidden', { value: 42, enumerable: false, writable: true, configurable: true });
+
+    const result = schema.safeParse(data);
+    if (result.ok) {
+        expect(Object.keys(result.value).sort()).toEqual(['hidden', 'visible']);
+        expect(result.value).toEqual({ visible: 'ok', hidden: 42 });
+    } else {
+        expect(result.ok).toBeTruthy();
+    }
+});
+
 it('validates a non-enumerable own optional field against its schema', () => {
     const schema = p.object({ visible: p.string(), hidden: p.number().optional() });
     const data: Record<string, unknown> = { visible: 'ok' };
@@ -735,6 +791,168 @@ it('does not flag optional-wrapped-in-nullable as missing', () => {
     } else {
         expect(result.ok).toBeTruthy();
     }
+});
+
+describe('optional field under a refine', () => {
+    it('accepts an absent key without running the predicate', () => {
+        const predicate = spy((value: string | undefined): boolean => value !== undefined);
+        const schema = p.object({ field: p.string().optional().refine(predicate, { code: 'present' }) });
+
+        const result = schema.safeParse({});
+        if (result.ok) {
+            expect(result.value).toEqual({});
+        } else {
+            expect(result.ok).toBeTruthy();
+        }
+        assertSpyCalls(predicate, 0);
+    });
+
+    it('runs the predicate on an explicit undefined', () => {
+        const predicate = spy((value: string | undefined): boolean => value !== undefined);
+        const schema = p.object({ field: p.string().optional().refine(predicate, { code: 'present' }) });
+
+        const result = schema.safeParse({ field: undefined });
+        if (!result.ok) {
+            expect(result.messages()).toEqual([{ path: ['field'], message: 'present' }]);
+        } else {
+            expect(result.ok).toBeFalsy();
+        }
+        assertSpyCalls(predicate, 1);
+    });
+
+    it('checks the key only when it is present, whatever the object mode, nesting or sibling', () => {
+        // An inline predicate rather than a spy, so a compiled build of the schema runs these cases too. The sibling
+        // may be invalid, so the absent key is also judged after a sibling has failed.
+        const field = p
+            .string()
+            .optional()
+            .nullable()
+            .refine((value) => value !== undefined, { code: 'present' });
+        const modes = [
+            (shape: Record<string, p.Schema<unknown>>) => p.object(shape),
+            (shape: Record<string, p.Schema<unknown>>) => p.object(shape).strip(),
+            (shape: Record<string, p.Schema<unknown>>) => p.object(shape).passthrough(),
+        ];
+        // A chain sibling keeps a compiled build off its shape check, and `valueOf` is also a prototype member.
+        const siblings: [string, p.Schema<unknown>][] = [
+            ['sibling', p.number()],
+            ['sibling', p.number().optional().default(0)],
+            ['sibling', p.number().chain(p.number(), (value) => p.ok(value))],
+            ['valueOf', p.number().optional()],
+        ];
+        const wrappers = [
+            (schema: p.Schema<unknown>) => schema,
+            (schema: p.Schema<unknown>) => schema.refine(() => true, { code: 'never_fires' }),
+        ];
+        const layouts = modes.flatMap((mode) =>
+            siblings.flatMap(([key, sibling]) =>
+                wrappers.flatMap((wrap) => {
+                    const inner = wrap(mode({ field, [key]: sibling }));
+                    return [
+                        { schema: inner, key, prefix: [] as PropertyKey[] },
+                        { schema: p.object({ outer: inner }), key, prefix: ['outer'] as PropertyKey[] },
+                    ];
+                }),
+            ),
+        );
+        const fieldValue = fc.option(fc.oneof(fc.string(), fc.constant(null)), { nil: undefined });
+        const siblingValue = fc.oneof(fc.double({ noNaN: true }), fc.string());
+
+        fc.assert(
+            fc.property(
+                fc.constantFrom(...layouts),
+                fc.record({ field: fieldValue }, { requiredKeys: [] }),
+                siblingValue,
+                ({ schema, key, prefix }, data, value) => {
+                    const fieldFails = 'field' in data && data.field === undefined;
+                    const siblingFails = typeof value !== 'number';
+                    const expected = [
+                        ...(fieldFails ? [{ path: [...prefix, 'field'], message: 'present' }] : []),
+                        ...(siblingFails ? [{ path: [...prefix, key], message: 'invalid_type' }] : []),
+                    ];
+                    const object = { ...data, [key]: value };
+                    const input = prefix.length === 0 ? object : { outer: object };
+                    expect(schema.is(input)).toBe(!fieldFails && !siblingFails);
+                    const result = schema.safeParse(input);
+                    expect(result.ok).toBe(!fieldFails && !siblingFails);
+                    if (!result.ok) {
+                        expect(result.messages()).toHaveLength(expected.length);
+                        expect(result.messages()).toEqual(expect.arrayContaining(expected));
+                    }
+                },
+            ),
+            { numRuns: 1000 },
+        );
+    });
+});
+
+describe('optional fields beside a default', () => {
+    it('keeps an absent optional key absent and fills the default, whatever the object mode or nesting', () => {
+        const narrowShape = {
+            plain: p.string().optional(),
+            refined: p
+                .string()
+                .optional()
+                .refine((value) => value !== 'bad', { code: 'bad' }),
+            required: p.number(),
+            defaulted: p.number().optional().default(0),
+        };
+        const wideShape = { ...narrowShape, count: p.number().optional(), flag: p.boolean().optional().nullable() };
+        const optionalValues = { plain: 'x', refined: 'x', count: 2, flag: true };
+        const placementsOf = (shape: Record<string, p.Schema<unknown>>) =>
+            [p.object(shape), p.object(shape).strip(), p.object(shape).passthrough()].flatMap(
+                (schema): [p.Schema<unknown>, (data: unknown) => unknown, PropertyKey[]][] => [
+                    [schema, (data) => data, []],
+                    [p.object({ outer: schema }), (data) => ({ outer: data }), ['outer']],
+                ],
+            );
+        const cases = [
+            { optionalNames: ['plain', 'refined'] as const, placements: placementsOf(narrowShape) },
+            { optionalNames: ['plain', 'refined', 'count', 'flag'] as const, placements: placementsOf(wideShape) },
+        ];
+        const keyState = fc.constantFrom('absent', 'undefined', 'value');
+
+        fc.assert(
+            fc.property(
+                fc.record({ plain: keyState, refined: keyState, count: keyState, flag: keyState, defaulted: keyState }),
+                (drawn) => {
+                    for (const { optionalNames, placements } of cases) {
+                        const data: Record<string, unknown> = { required: 1 };
+                        const expected: Record<string, unknown> = { required: 1, defaulted: 0 };
+                        for (const name of optionalNames) {
+                            if (drawn[name] === 'undefined') {
+                                data[name] = undefined;
+                                expected[name] = undefined;
+                            } else if (drawn[name] === 'value') {
+                                data[name] = optionalValues[name];
+                                expected[name] = optionalValues[name];
+                            }
+                        }
+                        if (drawn.defaulted === 'undefined') {
+                            data.defaulted = undefined;
+                        } else if (drawn.defaulted === 'value') {
+                            data.defaulted = 5;
+                            expected.defaulted = 5;
+                        }
+
+                        for (const [schema, wrap, prefix] of placements) {
+                            const result = schema.safeParse(wrap({ ...data }));
+                            if (result.ok) {
+                                const output = prefix.reduce<unknown>(
+                                    (value, key) => (value as Record<PropertyKey, unknown>)[key],
+                                    result.value,
+                                );
+                                expect(Object.keys(output as object).sort()).toEqual(Object.keys(expected).sort());
+                                expect(output).toEqual(expected);
+                            } else {
+                                expect(result.ok).toBeTruthy();
+                            }
+                        }
+                    }
+                },
+            ),
+        );
+    });
 });
 
 it('treats chained optional as required', () => {

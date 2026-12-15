@@ -76,9 +76,23 @@ function parseArrayString(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isArrayString(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    if (Array.isArray(value) && _shapeArray6(value)) {
+        return true;
+    }
+    return false;
+}
+
 const _schema: StandardSchemaV1<unknown, string[]> & {
     safeParse: typeof safeParseArrayString;
     parse: typeof parseArrayString;
+    is: typeof _isArrayString;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, string[]>>({
         version: 1,
@@ -100,7 +114,8 @@ const _schema: StandardSchemaV1<unknown, string[]> & {
         }
     }),
     safeParse: safeParseArrayString,
-    parse: parseArrayString
+    parse: parseArrayString,
+    is: _isArrayString
 };
 
 export { _schema as ArrayString };

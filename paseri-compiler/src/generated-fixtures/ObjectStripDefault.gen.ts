@@ -51,7 +51,7 @@ function _slowObjectStripDefault(value: unknown, options?: {
         switch (_key7) {
             case "host":
                 _seen_host5 = true;
-                let _value8 = (value as Record<PropertyKey, unknown>)["host"];
+                let _value8: unknown = (value as Record<PropertyKey, unknown>)["host"];
                 if (!(typeof _value8 === "string")) {
                     _issue1 = addIssue(_issue1, { type: "nest", key: "host", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
                 }
@@ -60,7 +60,7 @@ function _slowObjectStripDefault(value: unknown, options?: {
                 break;
             case "port":
                 _seen_port6 = true;
-                let _value9 = (value as Record<PropertyKey, unknown>)["port"];
+                let _value9: unknown = (value as Record<PropertyKey, unknown>)["port"];
                 let _fieldModified10 = false;
                 if (_value9 === undefined) {
                     _value9 = _default0;
@@ -90,7 +90,7 @@ function _slowObjectStripDefault(value: unknown, options?: {
     }
     if (!(_seen_host5)) {
         if ("host" in (value as Record<PropertyKey, unknown>)) {
-            let _value8 = (value as Record<PropertyKey, unknown>)["host"];
+            let _value8: unknown = (value as Record<PropertyKey, unknown>)["host"];
             if (!(typeof _value8 === "string")) {
                 _issue1 = addIssue(_issue1, { type: "nest", key: "host", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
             }
@@ -103,7 +103,7 @@ function _slowObjectStripDefault(value: unknown, options?: {
     }
     if (!(_seen_port6)) {
         if ("port" in (value as Record<PropertyKey, unknown>)) {
-            let _value9 = (value as Record<PropertyKey, unknown>)["port"];
+            let _value9: unknown = (value as Record<PropertyKey, unknown>)["port"];
             let _fieldModified10 = false;
             if (_value9 === undefined) {
                 _value9 = _default0;
@@ -187,7 +187,7 @@ function _validateObjectStripDefault(value: unknown, options?: {
     if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
         throw new Error("maxDepth must be a positive integer.");
     }
-    if (isPlainObject(value) && typeof (value as Record<PropertyKey, unknown>)["host"] === "string" && ((value as Record<PropertyKey, unknown>)["port"] === undefined || typeof (value as Record<PropertyKey, unknown>)["port"] === "number" && !(Number.isNaN((value as Record<PropertyKey, unknown>)["port"])))) {
+    if (isPlainObject(value) && typeof value["host"] === "string" && (value["port"] === undefined || typeof value["port"] === "number" && !(Number.isNaN(value["port"])))) {
         return { ok: true as const, value: { host: (value as Record<PropertyKey, unknown>)["host"], port: (value as Record<PropertyKey, unknown>)["port"] === undefined ? _default0 : (value as Record<PropertyKey, unknown>)["port"] } as {
                 "host": string;
                 "port": number;
@@ -228,12 +228,26 @@ function parseObjectStripDefault(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isObjectStripDefault(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    if (isPlainObject(value) && typeof value["host"] === "string" && (value["port"] === undefined || typeof value["port"] === "number" && !(Number.isNaN(value["port"])))) {
+        return true;
+    }
+    return false;
+}
+
 const _schema: StandardSchemaV1<unknown, {
     "host": string;
     "port": number;
 }> & {
     safeParse: typeof safeParseObjectStripDefault;
     parse: typeof parseObjectStripDefault;
+    is: typeof _isObjectStripDefault;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, {
         "host": string;
@@ -264,7 +278,8 @@ const _schema: StandardSchemaV1<unknown, {
         }
     }),
     safeParse: safeParseObjectStripDefault,
-    parse: parseObjectStripDefault
+    parse: parseObjectStripDefault,
+    is: _isObjectStripDefault
 };
 
 export { _schema as ObjectStripDefault };

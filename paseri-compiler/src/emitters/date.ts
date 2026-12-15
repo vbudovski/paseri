@@ -44,8 +44,8 @@ function emitDate(ir: DateIR, valueExpression: ts.Expression, sink: Sink, state:
     }
 
     let checkStatements: ts.Statement[];
-    if (sink.kind === 'return' || failures.length === 1) {
-        // Return sink short-circuits already (each routing emits a `return`); a lone guard has nothing to skip.
+    if (sink.kind !== 'accumulate' || failures.length === 1) {
+        // Return and reject sinks short-circuit already (each routing exits); a lone guard has nothing to skip.
         checkStatements = failures.map(([failure, issue]) => ifStatement(failure, [emitFailureRouting(issue, sink)]));
     } else {
         // Accumulate sink: the first failing check short-circuits the rest (matches Paseri's runtime behaviour within a

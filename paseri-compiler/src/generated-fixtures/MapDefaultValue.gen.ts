@@ -133,9 +133,52 @@ function parseMapDefaultValue(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isSlowMapDefaultValue(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    {
+        if (!(value instanceof Map)) {
+            return false;
+        }
+        for (const [_key26, _value27] of value) {
+            {
+                if (!(typeof _key26 === "string")) {
+                    return false;
+                }
+            }
+            if (_value27 !== undefined) {
+                {
+                    if (!(typeof _value27 === "number" && !(Number.isNaN(_value27)))) {
+                        return false;
+                    }
+                }
+            }
+        }
+    }
+    return true;
+}
+
+function _isMapDefaultValue(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    if (value instanceof Map && _shapeMap7(value)) {
+        return true;
+    }
+    return _isSlowMapDefaultValue(value, options);
+}
+
 const _schema: StandardSchemaV1<unknown, Map<string, number>> & {
     safeParse: typeof safeParseMapDefaultValue;
     parse: typeof parseMapDefaultValue;
+    is: typeof _isMapDefaultValue;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, Map<string, number>>>({
         version: 1,
@@ -157,7 +200,8 @@ const _schema: StandardSchemaV1<unknown, Map<string, number>> & {
         }
     }),
     safeParse: safeParseMapDefaultValue,
-    parse: parseMapDefaultValue
+    parse: parseMapDefaultValue,
+    is: _isMapDefaultValue
 };
 
 export { _schema as MapDefaultValue };

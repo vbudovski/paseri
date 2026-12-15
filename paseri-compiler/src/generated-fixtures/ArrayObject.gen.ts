@@ -26,60 +26,55 @@ function isPlainObject(value: unknown): value is Record<PropertyKey, unknown> {
     return Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null;
 }
 
-function _extrasOk7(_obj4: Record<string, unknown>): boolean {
-    let _count5 = 0;
-    for (const _k6 in _obj4) {
-        _count5++;
-    }
-    return _count5 <= 1;
-}
-
-function _shapeArray10(_arr8: unknown[]): boolean {
-    for (let _i9 = 0; _i9 < _arr8.length; _i9++) {
-        const _el1 = _arr8[_i9];
-        if (!(isPlainObject(_el1) && (typeof (_el1 as Record<PropertyKey, unknown>)["id"] === "number" && !(Number.isNaN((_el1 as Record<PropertyKey, unknown>)["id"]))) && _extrasOk7(_el1 as Record<PropertyKey, unknown>))) {
+function _extrasOk6(_obj4: Record<string, unknown>): boolean {
+    for (const _k5 in _obj4) {
+        if (!(_k5 === "id")) {
             return false;
         }
     }
     return true;
 }
 
-function _objectIssues22(_val14: unknown): TreeNode | undefined {
-    let _issue15: TreeNode | undefined;
-    if (!(isPlainObject(_val14))) {
-        _issue15 = addIssue(_issue15, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" });
+function _shapeArray9(_arr7: unknown[]): boolean {
+    for (let _i8 = 0; _i8 < _arr7.length; _i8++) {
+        const _el1 = _arr7[_i8];
+        if (!(isPlainObject(_el1) && (typeof _el1["id"] === "number" && !(Number.isNaN(_el1["id"]))) && _extrasOk6(_el1 as Record<PropertyKey, unknown>))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function _objectIssues19(_val13: unknown): TreeNode | undefined {
+    let _issue14: TreeNode | undefined;
+    if (!(isPlainObject(_val13))) {
+        _issue14 = addIssue(_issue14, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" });
     }
     else {
-        let _issue16: TreeNode | undefined;
-        let _value17: unknown;
-        const _has18 = "id" in _val14;
-        if (_has18) {
-            _value17 = (_val14 as Record<PropertyKey, unknown>)["id"];
-            if (!(typeof _value17 === "number" && !(Number.isNaN(_value17)))) {
-                _issue16 = addIssue(_issue16, { type: "nest", key: "id", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" } });
+        let _issue15: TreeNode | undefined;
+        let _value16: unknown;
+        const _has17 = "id" in _val13;
+        if (_has17) {
+            _value16 = (_val13 as Record<PropertyKey, unknown>)["id"];
+            if (!(typeof _value16 === "number" && !(Number.isNaN(_value16)))) {
+                _issue15 = addIssue(_issue15, { type: "nest", key: "id", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" } });
             }
             else {
             }
         }
-        if (!(_has18)) {
-            _issue16 = addIssue(_issue16, { type: "nest", key: "id", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
+        if (!(_has17)) {
+            _issue15 = addIssue(_issue15, { type: "nest", key: "id", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
         }
-        let _count20 = 0;
-        for (const _k21 in _val14) {
-            _count20++;
-        }
-        if (_count20 !== 1 || !(_has18)) {
-            for (const _key19 in _val14) {
-                if (!(_key19 === "id")) {
-                    _issue16 = addIssue(_issue16, { type: "nest", key: _key19, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
-                }
+        for (const _key18 in _val13) {
+            if (!(_key18 === "id")) {
+                _issue15 = addIssue(_issue15, { type: "nest", key: _key18, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
             }
         }
-        if (_issue16 !== undefined) {
-            _issue15 = addIssue(_issue15, _issue16);
+        if (_issue15 !== undefined) {
+            _issue14 = addIssue(_issue14, _issue15);
         }
     }
-    return _issue15;
+    return _issue14;
 }
 
 function _slowArrayObject(value: unknown, options?: {
@@ -95,16 +90,16 @@ function _slowArrayObject(value: unknown, options?: {
         if (!(Array.isArray(value))) {
             return { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "array" };
         }
-        let _issue11: TreeNode | undefined;
-        for (let _index12 = 0; _index12 < value.length; _index12++) {
-            let _element13 = value[_index12];
-            const _childIssue23 = _objectIssues22(_element13);
-            if (_childIssue23 !== undefined) {
-                _issue11 = addIssue(_issue11, { type: "nest", key: _index12, child: _childIssue23 });
+        let _issue10: TreeNode | undefined;
+        for (let _index11 = 0; _index11 < value.length; _index11++) {
+            let _element12 = value[_index11];
+            const _childIssue20 = _objectIssues19(_element12);
+            if (_childIssue20 !== undefined) {
+                _issue10 = addIssue(_issue10, { type: "nest", key: _index11, child: _childIssue20 });
             }
         }
-        if (_issue11 !== undefined) {
-            return _issue11;
+        if (_issue10 !== undefined) {
+            return _issue10;
         }
         return undefined;
     }
@@ -120,7 +115,7 @@ function _validateArrayObject(value: unknown, options?: {
     if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
         throw new Error("maxDepth must be a positive integer.");
     }
-    if (Array.isArray(value) && _shapeArray10(value)) {
+    if (Array.isArray(value) && _shapeArray9(value)) {
         return undefined;
     }
     return _slowArrayObject(value, options);
@@ -155,11 +150,25 @@ function parseArrayObject(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isArrayObject(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    if (Array.isArray(value) && _shapeArray9(value)) {
+        return true;
+    }
+    return false;
+}
+
 const _schema: StandardSchemaV1<unknown, {
     "id": number;
 }[]> & {
     safeParse: typeof safeParseArrayObject;
     parse: typeof parseArrayObject;
+    is: typeof _isArrayObject;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, {
         "id": number;
@@ -187,7 +196,8 @@ const _schema: StandardSchemaV1<unknown, {
         }
     }),
     safeParse: safeParseArrayObject,
-    parse: parseArrayObject
+    parse: parseArrayObject,
+    is: _isArrayObject
 };
 
 export { _schema as ArrayObject };

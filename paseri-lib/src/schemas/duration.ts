@@ -17,6 +17,19 @@ class DurationSchema extends Schema<Temporal.Duration> {
 
         return undefined;
     }
+    override _is(value: unknown, _depth: number, _maxDepth: number): boolean {
+        if (!(value instanceof Temporal.Duration)) {
+            return false;
+        }
+
+        return true;
+    }
+    override _canChangeInput(): boolean {
+        return false;
+    }
+    override _containsCallback(): boolean {
+        return false;
+    }
 }
 
 const singleton = /* @__PURE__ */ new DurationSchema();

@@ -38,9 +38,23 @@ function parseNever(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isNever(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    if (!(false)) {
+        return false;
+    }
+    return true;
+}
+
 const _schema: StandardSchemaV1<unknown, never> & {
     safeParse: typeof safeParseNever;
     parse: typeof parseNever;
+    is: typeof _isNever;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, never>>({
         version: 1,
@@ -62,7 +76,8 @@ const _schema: StandardSchemaV1<unknown, never> & {
         }
     }),
     safeParse: safeParseNever,
-    parse: parseNever
+    parse: parseNever,
+    is: _isNever
 };
 
 export { _schema as Never };

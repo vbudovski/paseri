@@ -83,9 +83,35 @@ function parseDefaultUnionUndefined(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isDefaultUnionUndefined(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    if (value !== undefined) {
+        _union5: {
+            _member6: {
+                {
+                    if (!(typeof value === "string")) {
+                        break _member6;
+                    }
+                }
+                break _union5;
+            }
+            if (!(value === undefined)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 const _schema: StandardSchemaV1<unknown, string | undefined> & {
     safeParse: typeof safeParseDefaultUnionUndefined;
     parse: typeof parseDefaultUnionUndefined;
+    is: typeof _isDefaultUnionUndefined;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, string | undefined>>({
         version: 1,
@@ -107,7 +133,8 @@ const _schema: StandardSchemaV1<unknown, string | undefined> & {
         }
     }),
     safeParse: safeParseDefaultUnionUndefined,
-    parse: parseDefaultUnionUndefined
+    parse: parseDefaultUnionUndefined,
+    is: _isDefaultUnionUndefined
 };
 
 export { _schema as DefaultUnionUndefined };

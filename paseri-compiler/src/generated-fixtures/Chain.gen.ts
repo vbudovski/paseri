@@ -70,9 +70,35 @@ function parseChain(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isChain(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    {
+        if (!(typeof value === "string")) {
+            return false;
+        }
+    }
+    const _chainResult6 = _chain1(value as string);
+    if (!(_chainResult6.ok)) {
+        return false;
+    }
+    const _chainToValue7: unknown = _chainResult6.value;
+    {
+        if (!(typeof _chainToValue7 === "number" && !(Number.isNaN(_chainToValue7)))) {
+            return false;
+        }
+    }
+    return true;
+}
+
 const _schema: StandardSchemaV1<unknown, number> & {
     safeParse: typeof safeParseChain;
     parse: typeof parseChain;
+    is: typeof _isChain;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, number>>({
         version: 1,
@@ -94,7 +120,8 @@ const _schema: StandardSchemaV1<unknown, number> & {
         }
     }),
     safeParse: safeParseChain,
-    parse: parseChain
+    parse: parseChain,
+    is: _isChain
 };
 
 export { _schema as Chain };

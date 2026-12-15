@@ -9,6 +9,7 @@ import {
     equals,
     expressionStatement,
     falseLiteral,
+    forOf,
     identifier,
     ifStatement,
     instanceOf,
@@ -35,15 +36,84 @@ import {
     leafExpression,
     successPayload,
 } from '../issues.ts';
-import { freshIdentifier, type Sink, type State } from '../state.ts';
+import { containsCallback } from '../reject-support.ts';
+import { freshIdentifier, type RejectSink, type Sink, type State } from '../state.ts';
 import { emitValidation } from '../toSource.ts';
-import { emitDuplicateKeyCheck } from './_collection-checks.ts';
+import {
+    boundCondition,
+    emitChangedValueDeclarations,
+    emitChangedValueValidation,
+    emitDuplicateKeyCheck,
+    emitFullValidationCheck,
+    emitSeenCheck,
+} from './_collection-checks.ts';
+import { subtreeHasRef } from './object/outline.ts';
+import { refineReadsChangedValue } from './refine/index.ts';
 
 const { factory } = ts;
 
 type SetIR = Extract<IR, { kind: 'set' }>;
 
+/**
+ * Reject-sink set check: the size bounds, then each element under the same sink, building no output. Elements that
+ * can change also need the full validation, as the runtime's `is` does. When they reach a refine, chain or ref each
+ * element is validated alone for the value it changes to, which must not repeat an earlier one, since checking first
+ * would run their callbacks twice, or check each level of recursion once for every level above it.
+ */
+function emitSetReject(ir: SetIR, valueExpression: ts.Expression, sink: RejectSink, state: State): ts.Statement[] {
+    const bodyStatements: ts.Statement[] = ir.checks.map((check) =>
+        ifStatement(not(boundCondition(check, property(valueExpression, 'size'))), [sink.failure]),
+    );
+    const elementModifies = modifies(ir.element, state);
+    if (elementModifies && (containsCallback(ir.element, state) || subtreeHasRef(ir.element))) {
+        const elementIdentifier = freshIdentifier(state, 'element');
+        const seenIdentifier = freshIdentifier(state, 'seen');
+        const countIdentifier = freshIdentifier(state, 'count');
+        const issueIdentifier = freshIdentifier(state, 'issue');
+        const changedIdentifier = freshIdentifier(state, 'changedElement');
+        bodyStatements.push(
+            ...emitChangedValueDeclarations(seenIdentifier, countIdentifier, issueIdentifier),
+            forOf(elementIdentifier, valueExpression, [
+                ...emitChangedValueValidation(
+                    ir.element,
+                    elementIdentifier,
+                    changedIdentifier,
+                    issueIdentifier,
+                    sink,
+                    state,
+                ),
+                ...emitSeenCheck(seenIdentifier, countIdentifier, changedIdentifier, sink),
+            ]),
+        );
+    } else {
+        const elementIdentifier = freshIdentifier(state, 'element');
+        bodyStatements.push(
+            forOf(elementIdentifier, valueExpression, emitValidation(ir.element, elementIdentifier, sink, state)),
+        );
+        if (elementModifies) {
+            bodyStatements.push(
+                ...emitFullValidationCheck(
+                    (accumulateSink) => emitSet(ir, valueExpression, accumulateSink, state),
+                    sink,
+                    state,
+                ),
+            );
+        }
+    }
+    return [
+        emitTypeCheckedBlock(
+            instanceOf(valueExpression, identifier('Set')),
+            leafExpression('invalid_type', { expected: stringLiteral('Set') }),
+            bodyStatements,
+            sink,
+        ),
+    ];
+}
+
 function emitSet(ir: SetIR, valueExpression: ts.Expression, sink: Sink, state: State): ts.Statement[] {
+    if (sink.kind === 'reject') {
+        return emitSetReject(ir, valueExpression, sink, state);
+    }
     const elementCanModify = modifies(ir.element, state);
 
     const issueIdentifier = freshIdentifier(state, 'issue');
@@ -61,11 +131,7 @@ function emitSet(ir: SetIR, valueExpression: ts.Expression, sink: Sink, state: S
     }
 
     for (const check of ir.checks) {
-        const sizeExpression = property(valueExpression, 'size');
-        const condition =
-            check.name === 'min'
-                ? binary(sizeExpression, ts.SyntaxKind.GreaterThanEqualsToken, numericLiteral(check.value))
-                : binary(sizeExpression, ts.SyntaxKind.LessThanEqualsToken, numericLiteral(check.value));
+        const condition = boundCondition(check, property(valueExpression, 'size'));
         const code = check.name === 'min' ? 'too_short' : 'too_long';
         bodyStatements.push(
             ifStatement(not(condition), [
@@ -110,7 +176,12 @@ function emitSet(ir: SetIR, valueExpression: ts.Expression, sink: Sink, state: S
             ),
         );
     }
-    loopBody.push(...emitValidation(ir.element, elementIdentifier, elementSink, state));
+    // A refine over a changing element predicates the binding it is handed, so it needs the one the change lands in.
+    const elementValue =
+        modifiedElementIdentifier !== undefined && refineReadsChangedValue(ir.element, state)
+            ? modifiedElementIdentifier
+            : elementIdentifier;
+    loopBody.push(...emitValidation(ir.element, elementValue, elementSink, state));
 
     if (
         elementCanModify &&

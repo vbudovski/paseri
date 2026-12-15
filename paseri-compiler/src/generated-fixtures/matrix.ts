@@ -14,6 +14,21 @@ interface MatrixEntry {
 
 type Node = { value: string; next?: Node | undefined };
 const recursive: p.Schema<Node> = p.lazy(() => p.object({ value: p.string(), next: recursive.optional() }));
+// Recursive schemas whose container field holds the recursion, so a shape helper reads that field.
+type TreeNode = { value: number; children: TreeNode[] };
+const treeArray: p.Schema<TreeNode> = p.lazy(() => p.object({ value: p.number(), children: p.array(treeArray) }));
+const treeSet: p.Schema<unknown> = p.lazy(() =>
+    p.object({ label: p.string().optional().default('x'), children: p.set(treeSet) }),
+);
+const treeMapKey: p.Schema<unknown> = p.lazy(() => p.object({ children: p.map(treeMapKey, p.number()) }));
+const treeTuple: p.Schema<unknown> = p.lazy(() => p.object({ children: p.tuple(treeTuple, p.string()).optional() }));
+// A record whose values recurse, alone and inside a JSON-value union.
+type RecordTree = number | { [key: string]: RecordTree };
+const recordTree: p.Schema<RecordTree> = p.lazy(() => p.union(p.number(), p.record(recordTree)));
+type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
+const jsonValue: p.Schema<JsonValue> = p.lazy(() =>
+    p.union(p.string(), p.number(), p.boolean(), p.null(), p.array(jsonValue), p.record(jsonValue)),
+);
 const temporalBound = Temporal.PlainDate.from('2020-01-01');
 
 // A typed callback passed by name that uses a constant, so the generated module must type-check without its types.
@@ -57,6 +72,16 @@ const MATRIX: readonly MatrixEntry[] = [
     { name: 'EnumNumber', schema: p.enum(1, 2, 3) },
     { name: 'UnionLiteral', schema: p.union(p.literal('a'), p.literal('b'), p.literal('c')) },
     { name: 'UnionMixed', schema: p.union(p.string(), p.number()) },
+    // A failed shape check is final here, so `is` returns false without the reject body.
+    {
+        name: 'UnionDiscriminatedExact',
+        schema: p.union(
+            p.object({ kind: p.literal('a'), id: p.number(), name: p.string() }),
+            p.object({ kind: p.literal('b'), id: p.number(), tags: p.array(p.string()) }),
+        ),
+    },
+    // The shape check compares NaN with `===` and fails it, so `is` keeps the reject body.
+    { name: 'UnionNanLiteral', schema: p.union(p.literal(Number.NaN as never), p.literal('a')) },
     {
         // A refined member must not disable discriminator dispatch; type-checks the refine-in-dispatch emit.
         name: 'UnionDiscriminatedRefine',
@@ -78,6 +103,16 @@ const MATRIX: readonly MatrixEntry[] = [
         schema: p.object({ inner: p.object({ baz: p.number() }).strip() }).strip(),
     },
     {
+        // Strict and strip objects an optional or nullable may leave absent: directly, deeper inside one, and as a
+        // container element.
+        name: 'ObjectAbsentNestedStrip',
+        schema: p.object({
+            direct: p.object({ c: p.number() }).strip().partial().optional(),
+            deep: p.object({ inner: p.object({ c: p.number() }).strip().partial() }).nullable(),
+            pair: p.tuple(p.object({ a: p.number(), b: p.number() }).partial().nullable(), p.unknown()),
+        }),
+    },
+    {
         name: 'ObjectStripDefault',
         schema: p.object({ host: p.string(), port: p.number().optional().default(123) }).strip(),
     },
@@ -91,6 +126,81 @@ const MATRIX: readonly MatrixEntry[] = [
             flags: p.map(p.string(), p.boolean()),
             meta: p.record(p.string()),
         }),
+    },
+    {
+        // Field names that shadow Object.prototype members take the `for..in` dispatch, in every sink.
+        name: 'ObjectPrototypeFields',
+        schema: p
+            .object({
+                constructor: p.string(),
+                toString: p.string().optional(),
+                valueOf: p.number().optional().default(0),
+            })
+            .strict(),
+    },
+    {
+        // Fields named after Object.prototype members with checks that narrow their value, in strip, passthrough,
+        // partial and discriminated positions.
+        name: 'ObjectPrototypeFieldChecks',
+        schema: p.object({
+            stripped: p.array(
+                p.tuple(
+                    p
+                        .object({ valueOf: p.literal(0), toString: p.string().max(3) })
+                        .strip()
+                        .partial(),
+                ),
+            ),
+            passed: p
+                .object({
+                    valueOf: p.union(p.union(p.string().min(1), p.bigint()), p.enum('a', 'b')),
+                    toString: p.union(p.undefined(), p.string().max(3).optional()),
+                })
+                .passthrough(),
+            member: p.union(
+                p
+                    .object({ type: p.literal('A'), toString: p.date(), valueOf: p.boolean() })
+                    .strip()
+                    .partial(),
+                p
+                    .object({ type: p.literal('B'), toString: p.date().optional(), valueOf: p.boolean().optional() })
+                    .strip(),
+            ),
+        }),
+    },
+    {
+        // A refine above `.optional()` is checked only when its key is present: top-level, nested and slow-path forms.
+        name: 'ObjectOptionalRefine',
+        schema: p.object({
+            note: p
+                .string()
+                .optional()
+                .refine((value) => value !== undefined, { code: 'present' }),
+            inner: p.object({
+                note: p
+                    .string()
+                    .optional()
+                    .refine((value) => value !== undefined, { code: 'present' }),
+                count: p.number(),
+            }),
+        }),
+    },
+    {
+        // Strip with a default keeps absent optional keys absent, through both branched and assigned optional fields.
+        name: 'ObjectStripDefaultOptional',
+        schema: p
+            .object({
+                id: p.number(),
+                note: p.string().optional(),
+                tag: p.string().optional().nullable(),
+                rank: p
+                    .number()
+                    .optional()
+                    .refine((value) => value !== 0, { code: 'zero' }),
+                flag: p.boolean().optional(),
+                count: p.number().optional().default(0),
+            })
+            .strip(),
     },
     { name: 'ArrayString', schema: p.array(p.string()) },
     { name: 'ArrayObject', schema: p.array(p.object({ id: p.number() })) },
@@ -117,7 +227,114 @@ const MATRIX: readonly MatrixEntry[] = [
     { name: 'RefineNamed', schema: p.object({ age: p.number() }).refine(isAdult, { code: 'minor' }) },
     { name: 'RefineOverloadedHelper', schema: p.number().refine((age) => isAdultAge(age), { code: 'minor' }) },
     { name: 'Chain', schema: p.string().chain(p.number(), (value) => ({ ok: true, value: Number(value) })) },
+    {
+        // Under a refine or chain whose inner schema changes its input, `is` takes the value from the inner validation:
+        // after a check when no callback is inside, alone when one is.
+        name: 'RefineChangingInner',
+        schema: p.object({
+            filled: p
+                .object({ count: p.number().optional().default(0) })
+                .refine((value) => value.count >= 0, { code: 'negative' }),
+            nested: p
+                .object({
+                    count: p.number().refine((value) => value >= 0, { code: 'negative' }),
+                    label: p.string().optional().default('x'),
+                })
+                .refine((value) => value.label.length > 0, { code: 'empty' }),
+            parsed: p
+                .string()
+                .optional()
+                .default('0')
+                .chain(p.number(), (value) => ({ ok: true, value: Number(value) })),
+        }),
+    },
+    {
+        name: 'CollectionRefineChangingItem',
+        schema: p.object({
+            tags: p.set(
+                p
+                    .string()
+                    .optional()
+                    .default('x')
+                    .refine((value) => value.length > 0, { code: 'empty' }),
+            ),
+            entries: p.map(
+                p
+                    .object({ id: p.number() })
+                    .strip()
+                    .refine((value) => value.id >= 0, { code: 'negative' }),
+                p
+                    .string()
+                    .optional()
+                    .default('x')
+                    .refine((value) => value.length > 0, { code: 'empty' }),
+            ),
+        }),
+    },
+    // A refined object beside a defaulted field, under a strict and a strip outer: the default fills inline.
+    {
+        name: 'RefineObjectDefaultSibling',
+        schema: p.object({
+            refined: p
+                .object({ id: p.number(), name: p.string() })
+                .refine((value) => value.id >= 0, { code: 'negative' }),
+            note: p.string().optional().default('x'),
+        }),
+    },
+    {
+        name: 'StripRefineObjectDefaultSibling',
+        schema: p
+            .object({
+                refined: p
+                    .object({ id: p.number(), name: p.string() })
+                    .refine((value) => value.id >= 0, { code: 'negative' }),
+                note: p.string().optional().default('x'),
+            })
+            .strip(),
+    },
     { name: 'LazyRecursive', schema: recursive },
+    // A nested field is read off its parent inside one shape condition, so its checks must type-check through that
+    // read: container helpers, length and size bounds, tuple indexes and extras loops, in every position.
+    { name: 'LazyTreeArray', schema: treeArray },
+    { name: 'LazyTreeSet', schema: treeSet },
+    { name: 'LazyTreeMapKey', schema: treeMapKey },
+    { name: 'LazyTreeTuple', schema: treeTuple },
+    { name: 'LazyRecordTree', schema: recordTree },
+    { name: 'LazyJsonValue', schema: jsonValue },
+    {
+        name: 'UnionNestedObjects',
+        schema: p.union(
+            p.object({ a: p.object({ b: p.array(p.number()) }) }),
+            p.object({ a: p.string() }).strip(),
+            p.number(),
+        ),
+    },
+    {
+        name: 'ObjectNestedChecks',
+        schema: p.object({
+            outer: p
+                .object({
+                    name: p.string().min(1),
+                    count: p.number().gte(0),
+                    tags: p.array(p.string()).min(1),
+                    pair: p.tuple(p.string(), p.number()),
+                    seen: p.set(p.string()).min(1),
+                    flags: p.map(p.string(), p.boolean()),
+                    meta: p.record(p.string()),
+                })
+                .strict(),
+        }),
+    },
+    { name: 'ArrayObjectChecks', schema: p.array(p.object({ name: p.string().min(1), pair: p.tuple(p.number()) })) },
+    {
+        name: 'ObjectDefaultUnionMember',
+        schema: p.object({
+            field: p
+                .union(p.object({ id: p.number() }), p.string())
+                .optional()
+                .default('x'),
+        }),
+    },
     { name: 'Instant', schema: p.instant() },
     { name: 'Duration', schema: p.duration() },
     { name: 'PlainDate', schema: p.plainDate().min(temporalBound).max(temporalBound) },

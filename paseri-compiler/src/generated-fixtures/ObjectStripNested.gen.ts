@@ -49,7 +49,7 @@ function _slowObjectStripNested(value: unknown, options?: {
         switch (_key7) {
             case "inner":
                 _seen_inner6 = true;
-                let _value8 = (value as Record<PropertyKey, unknown>)["inner"];
+                let _value8: unknown = (value as Record<PropertyKey, unknown>)["inner"];
                 let _fieldModified9 = false;
                 if (!(isPlainObject(_value8))) {
                     _issue2 = addIssue(_issue2, { type: "nest", key: "inner", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" } });
@@ -70,26 +70,20 @@ function _slowObjectStripNested(value: unknown, options?: {
                     if (!(_has13)) {
                         _issue10 = addIssue(_issue10, { type: "nest", key: "baz", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
                     }
-                    let _count15 = 0;
-                    for (const _k16 in _value8) {
-                        _count15++;
-                    }
-                    if (_count15 !== 1 || !(_has13)) {
-                        for (const _key14 in _value8) {
-                            if (!(_key14 === "baz")) {
-                                _hasExtras11 = true;
-                            }
+                    for (const _key14 in _value8) {
+                        if (!(_key14 === "baz")) {
+                            _hasExtras11 = true;
                         }
                     }
                     if (_issue10 !== undefined) {
                         _issue2 = addIssue(_issue2, { type: "nest", key: "inner", child: _issue10 });
                     }
                     if (_hasExtras11) {
-                        const _sanitized17: Record<PropertyKey, unknown> = {};
+                        const _sanitized15: Record<PropertyKey, unknown> = {};
                         if (_has13) {
-                            _sanitized17["baz"] = _value12;
+                            _sanitized15["baz"] = _value12;
                         }
-                        _value8 = _sanitized17;
+                        _value8 = _sanitized15;
                         _fieldModified9 = true;
                     }
                 }
@@ -110,7 +104,7 @@ function _slowObjectStripNested(value: unknown, options?: {
     }
     if (!(_seen_inner6)) {
         if ("inner" in (value as Record<PropertyKey, unknown>)) {
-            let _value8 = (value as Record<PropertyKey, unknown>)["inner"];
+            let _value8: unknown = (value as Record<PropertyKey, unknown>)["inner"];
             let _fieldModified9 = false;
             if (!(isPlainObject(_value8))) {
                 _issue2 = addIssue(_issue2, { type: "nest", key: "inner", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" } });
@@ -131,26 +125,20 @@ function _slowObjectStripNested(value: unknown, options?: {
                 if (!(_has13)) {
                     _issue10 = addIssue(_issue10, { type: "nest", key: "baz", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
                 }
-                let _count15 = 0;
-                for (const _k16 in _value8) {
-                    _count15++;
-                }
-                if (_count15 !== 1 || !(_has13)) {
-                    for (const _key14 in _value8) {
-                        if (!(_key14 === "baz")) {
-                            _hasExtras11 = true;
-                        }
+                for (const _key14 in _value8) {
+                    if (!(_key14 === "baz")) {
+                        _hasExtras11 = true;
                     }
                 }
                 if (_issue10 !== undefined) {
                     _issue2 = addIssue(_issue2, { type: "nest", key: "inner", child: _issue10 });
                 }
                 if (_hasExtras11) {
-                    const _sanitized17: Record<PropertyKey, unknown> = {};
+                    const _sanitized15: Record<PropertyKey, unknown> = {};
                     if (_has13) {
-                        _sanitized17["baz"] = _value12;
+                        _sanitized15["baz"] = _value12;
                     }
-                    _value8 = _sanitized17;
+                    _value8 = _sanitized15;
                     _fieldModified9 = true;
                 }
             }
@@ -170,31 +158,31 @@ function _slowObjectStripNested(value: unknown, options?: {
         return _issue2;
     }
     if (_unrecognized5 !== undefined) {
-        const _sanitized18: Record<PropertyKey, unknown> = {};
-        for (const _sanitizedKey19 in value) {
-            if (_unrecognized5.has(_sanitizedKey19)) {
+        const _sanitized16: Record<PropertyKey, unknown> = {};
+        for (const _sanitizedKey17 in value) {
+            if (_unrecognized5.has(_sanitizedKey17)) {
                 continue;
             }
-            if (_sanitizedKey19 === "__proto__") {
-                Object.defineProperty(_sanitized18, _sanitizedKey19, { value: _hasModification4 && Object.hasOwn(_modified3 as Record<PropertyKey, unknown>, _sanitizedKey19) ? (_modified3 as Record<PropertyKey, unknown>)[_sanitizedKey19] : (value as Record<PropertyKey, unknown>)[_sanitizedKey19], writable: true, enumerable: true, configurable: true });
+            if (_sanitizedKey17 === "__proto__") {
+                Object.defineProperty(_sanitized16, _sanitizedKey17, { value: _hasModification4 && Object.hasOwn(_modified3 as Record<PropertyKey, unknown>, _sanitizedKey17) ? (_modified3 as Record<PropertyKey, unknown>)[_sanitizedKey17] : (value as Record<PropertyKey, unknown>)[_sanitizedKey17], writable: true, enumerable: true, configurable: true });
             }
             else {
-                _sanitized18[_sanitizedKey19] = _hasModification4 && Object.hasOwn(_modified3 as Record<PropertyKey, unknown>, _sanitizedKey19) ? (_modified3 as Record<PropertyKey, unknown>)[_sanitizedKey19] : (value as Record<PropertyKey, unknown>)[_sanitizedKey19];
+                _sanitized16[_sanitizedKey17] = _hasModification4 && Object.hasOwn(_modified3 as Record<PropertyKey, unknown>, _sanitizedKey17) ? (_modified3 as Record<PropertyKey, unknown>)[_sanitizedKey17] : (value as Record<PropertyKey, unknown>)[_sanitizedKey17];
             }
         }
         if (_hasModification4 && _modified3 !== undefined) {
-            for (const _modifiedKey20 in _modified3) {
-                if (!(Object.hasOwn(value as Record<PropertyKey, unknown>, _modifiedKey20))) {
-                    if (_modifiedKey20 === "__proto__") {
-                        Object.defineProperty(_sanitized18, _modifiedKey20, { value: (_modified3 as Record<PropertyKey, unknown>)[_modifiedKey20], writable: true, enumerable: true, configurable: true });
+            for (const _modifiedKey18 in _modified3) {
+                if (!(Object.hasOwn(value as Record<PropertyKey, unknown>, _modifiedKey18))) {
+                    if (_modifiedKey18 === "__proto__") {
+                        Object.defineProperty(_sanitized16, _modifiedKey18, { value: (_modified3 as Record<PropertyKey, unknown>)[_modifiedKey18], writable: true, enumerable: true, configurable: true });
                     }
                     else {
-                        _sanitized18[_modifiedKey20] = (_modified3 as Record<PropertyKey, unknown>)[_modifiedKey20];
+                        _sanitized16[_modifiedKey18] = (_modified3 as Record<PropertyKey, unknown>)[_modifiedKey18];
                     }
                 }
             }
         }
-        return { ok: true as const, value: _sanitized18 as {
+        return { ok: true as const, value: _sanitized16 as {
                 "inner": {
                     "baz": number;
                 };
@@ -228,7 +216,7 @@ function _validateObjectStripNested(value: unknown, options?: {
         return _slowObjectStripNested(value, options);
     }
     const _field1 = (value as Record<PropertyKey, unknown>)["inner"];
-    if (!(isPlainObject(_field1) && (typeof (_field1 as Record<PropertyKey, unknown>)["baz"] === "number" && !(Number.isNaN((_field1 as Record<PropertyKey, unknown>)["baz"]))))) {
+    if (!(isPlainObject(_field1) && (typeof _field1["baz"] === "number" && !(Number.isNaN(_field1["baz"]))))) {
         return _slowObjectStripNested(value, options);
     }
     return { ok: true as const, value: { inner: { baz: (_field1 as Record<PropertyKey, unknown>)["baz"] } } as {
@@ -273,6 +261,23 @@ function parseObjectStripNested(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isObjectStripNested(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    if (!(isPlainObject(value))) {
+        return false;
+    }
+    const _field19 = (value as Record<PropertyKey, unknown>)["inner"];
+    if (!(isPlainObject(_field19) && (typeof _field19["baz"] === "number" && !(Number.isNaN(_field19["baz"]))))) {
+        return false;
+    }
+    return true;
+}
+
 const _schema: StandardSchemaV1<unknown, {
     "inner": {
         "baz": number;
@@ -280,6 +285,7 @@ const _schema: StandardSchemaV1<unknown, {
 }> & {
     safeParse: typeof safeParseObjectStripNested;
     parse: typeof parseObjectStripNested;
+    is: typeof _isObjectStripNested;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, {
         "inner": {
@@ -313,7 +319,8 @@ const _schema: StandardSchemaV1<unknown, {
         }
     }),
     safeParse: safeParseObjectStripNested,
-    parse: parseObjectStripNested
+    parse: parseObjectStripNested,
+    is: _isObjectStripNested
 };
 
 export { _schema as ObjectStripNested };

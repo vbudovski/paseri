@@ -84,9 +84,27 @@ function parseTemporalDefault(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isTemporalDefault(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    if (value !== undefined) {
+        {
+            if (!(value instanceof Temporal.PlainDate)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 const _schema: StandardSchemaV1<unknown, Temporal.PlainDate> & {
     safeParse: typeof safeParseTemporalDefault;
     parse: typeof parseTemporalDefault;
+    is: typeof _isTemporalDefault;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, Temporal.PlainDate>>({
         version: 1,
@@ -108,7 +126,8 @@ const _schema: StandardSchemaV1<unknown, Temporal.PlainDate> & {
         }
     }),
     safeParse: safeParseTemporalDefault,
-    parse: parseTemporalDefault
+    parse: parseTemporalDefault,
+    is: _isTemporalDefault
 };
 
 export { _schema as TemporalDefault };

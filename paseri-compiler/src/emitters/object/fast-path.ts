@@ -5,7 +5,6 @@ import {
     call,
     constStatement,
     elementAccess,
-    expressionStatement,
     falseLiteral,
     forIn,
     identifier,
@@ -13,9 +12,7 @@ import {
     letStatement,
     not,
     notEquals,
-    numericLiteral,
     objectLiteral,
-    postfixIncrement,
     recordAccess,
     recordType,
     returnStatement,
@@ -30,20 +27,80 @@ import {
 import {
     emitFailureRouting,
     emitSuccessRouting,
+    emitTypeCheckedBlock,
     leafExpression,
     nestExpression,
     successPayload,
 } from '../../issues.ts';
-import { freshIdentifier, type Sink, type State } from '../../state.ts';
+import {
+    type AccumulateSink,
+    freshIdentifier,
+    type RejectSink,
+    type ReturnSink,
+    type Sink,
+    type State,
+} from '../../state.ts';
 import { emitValidation } from '../../toSource.ts';
-import { isFieldOptional, type ObjectIR } from './common.ts';
+import { containsDefault, isFieldOptional, knownKeyCondition, type ObjectIR, refinesAbsentOptional } from './common.ts';
+
+/**
+ * Reject-sink object check by direct field reads, building no output. Only for field names that don't shadow
+ * `Object.prototype`, where `in` answers presence. Absent keys follow the slow path: an optional or `.default()` field
+ * is skipped, a wrapped default validates the `undefined` an absent read yields, and any other field fails. A strict
+ * object judges unknown keys by name.
+ */
+function emitObjectFastPathReject(
+    ir: ObjectIR,
+    valueExpression: ts.Expression,
+    sink: RejectSink,
+    state: State,
+): ts.Statement[] {
+    const fields = Object.entries(ir.fields);
+    const bodyStatements: ts.Statement[] = [];
+    for (const [fieldName, fieldIR] of fields) {
+        const fieldValueIdentifier = freshIdentifier(state, 'value');
+        const presence = binary(stringLiteral(fieldName), ts.SyntaxKind.InKeyword, valueExpression);
+        const checkStatements: ts.Statement[] = [
+            constStatement(fieldValueIdentifier, undefined, recordAccess(valueExpression, stringLiteral(fieldName))),
+            ...emitValidation(fieldIR, fieldValueIdentifier, sink, state),
+        ];
+        if (fieldIR.kind === 'default' || isFieldOptional(fieldIR)) {
+            bodyStatements.push(ifStatement(presence, checkStatements));
+        } else if (containsDefault(fieldIR)) {
+            bodyStatements.push(...checkStatements);
+        } else {
+            bodyStatements.push(ifStatement(not(presence), [sink.failure]), ...checkStatements);
+        }
+    }
+    if (ir.mode === 'strict') {
+        const keyIdentifier = freshIdentifier(state, 'key');
+        const fieldNames = fields.map(([fieldName]) => fieldName);
+        const scanLoop = forIn(keyIdentifier, valueExpression, [
+            ifStatement(not(knownKeyCondition(keyIdentifier, fieldNames)), [sink.failure]),
+        ]);
+        bodyStatements.push(scanLoop);
+    }
+    return [
+        emitTypeCheckedBlock(
+            call(identifier('isPlainObject'), [valueExpression]),
+            leafExpression('invalid_type', { expected: stringLiteral('object') }),
+            bodyStatements,
+            sink,
+        ),
+    ];
+}
 
 /**
  * Fast path: per-field direct property access + `in` check, replacing the
  * `for..in` + switch dispatch. Inline-cacheable on stable input shapes;
  * the happy path skips presence checks entirely.
  */
-function emitObjectFastPath(ir: ObjectIR, valueExpression: ts.Expression, sink: Sink, state: State): ts.Statement[] {
+function emitObjectFastPath(
+    ir: ObjectIR,
+    valueExpression: ts.Expression,
+    sink: ReturnSink | AccumulateSink,
+    state: State,
+): ts.Statement[] {
     const fields = Object.entries(ir.fields);
     const mode = ir.mode;
     const trackUnrecognized = mode === 'strict' || mode === 'strip';
@@ -81,11 +138,22 @@ function emitObjectFastPath(ir: ObjectIR, valueExpression: ts.Expression, sink: 
         if (optional) {
             // Optional fields: just access and validate. The optional IR emit
             // handles `undefined` (missing or explicit) by skipping the inner
-            // validation, which matches the runtime.
-            bodyStatements.push(
+            // validation, which matches the runtime. A refine above the optional
+            // would still run its predicate, so that field is read only when present.
+            const checkStatements: ts.Statement[] = [
                 assign(fieldValueIdentifier, recordAccess(valueExpression, stringLiteral(fieldName))),
                 ...emitValidation(fieldIR, fieldValueIdentifier, fieldSink, state),
-            );
+            ];
+            if (refinesAbsentOptional(fieldIR)) {
+                bodyStatements.push(
+                    ifStatement(
+                        binary(stringLiteral(fieldName), ts.SyntaxKind.InKeyword, valueExpression),
+                        checkStatements,
+                    ),
+                );
+            } else {
+                bodyStatements.push(...checkStatements);
+            }
         } else {
             // Required: gate on `KEY in value` so missing keys take the
             // missing_value branch in phase 2 instead of the typecheck path
@@ -131,28 +199,12 @@ function emitObjectFastPath(ir: ObjectIR, valueExpression: ts.Expression, sink: 
     }
 
     // Phase 3: unrecognised key detection (strict/strip).
-    //
-    // Fast common path: when the input has exactly `fields.length` keys AND
-    // every required field is present, the input can't contain an unknown
-    // key (no extras, no missing — and JS objects don't duplicate keys). A
-    // cheap count + flag check skips the full scan. Only applied when the
-    // schema has no optional fields, since we'd otherwise need an extra
-    // `in` check per optional to make the count comparison meaningful.
     if (trackUnrecognized) {
-        const allFieldsRequired = fields.every(([, fieldIR]) => !isFieldOptional(fieldIR));
         const keyIdentifier = freshIdentifier(state, 'key');
-        let isKnown: ts.Expression = binary(
+        const isKnown = knownKeyCondition(
             keyIdentifier,
-            ts.SyntaxKind.EqualsEqualsEqualsToken,
-            stringLiteral(fields[0][0]),
+            fields.map(([fieldName]) => fieldName),
         );
-        for (let index = 1; index < fields.length; index++) {
-            isKnown = binary(
-                isKnown,
-                ts.SyntaxKind.BarBarToken,
-                binary(keyIdentifier, ts.SyntaxKind.EqualsEqualsEqualsToken, stringLiteral(fields[index][0])),
-            );
-        }
         const unrecognizedBranch: ts.Statement[] = [];
         if (hasExtrasIdentifier !== undefined) {
             unrecognizedBranch.push(assign(hasExtrasIdentifier, trueLiteral));
@@ -169,30 +221,7 @@ function emitObjectFastPath(ir: ObjectIR, valueExpression: ts.Expression, sink: 
             );
         }
         const scanLoop = forIn(keyIdentifier, valueExpression, [ifStatement(not(isKnown), unrecognizedBranch)]);
-
-        if (allFieldsRequired) {
-            const countIdentifier = freshIdentifier(state, 'count');
-            const countKeyIdentifier = freshIdentifier(state, 'k');
-            bodyStatements.push(
-                letStatement(countIdentifier, undefined, numericLiteral(0)),
-                forIn(countKeyIdentifier, valueExpression, [expressionStatement(postfixIncrement(countIdentifier))]),
-            );
-            let needsScan: ts.Expression = binary(
-                countIdentifier,
-                ts.SyntaxKind.ExclamationEqualsEqualsToken,
-                numericLiteral(fields.length),
-            );
-            for (const [name] of fields) {
-                const presenceIdentifier = presenceIdentifiers.get(name);
-                if (presenceIdentifier === undefined) {
-                    continue;
-                }
-                needsScan = binary(needsScan, ts.SyntaxKind.BarBarToken, not(presenceIdentifier));
-            }
-            bodyStatements.push(ifStatement(needsScan, [scanLoop]));
-        } else {
-            bodyStatements.push(scanLoop);
-        }
+        bodyStatements.push(scanLoop);
     }
 
     bodyStatements.push(
@@ -256,4 +285,4 @@ function emitObjectFastPath(ir: ObjectIR, valueExpression: ts.Expression, sink: 
     return [ifStatement(isNotPlainObject, [typeFailure], bodyStatements)];
 }
 
-export { emitObjectFastPath };
+export { emitObjectFastPath, emitObjectFastPathReject };

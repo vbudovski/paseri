@@ -76,9 +76,23 @@ function parseSet(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isSet(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    if (value instanceof Set && _shapeSet5(value)) {
+        return true;
+    }
+    return false;
+}
+
 const _schema: StandardSchemaV1<unknown, Set<string>> & {
     safeParse: typeof safeParseSet;
     parse: typeof parseSet;
+    is: typeof _isSet;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, Set<string>>>({
         version: 1,
@@ -100,7 +114,8 @@ const _schema: StandardSchemaV1<unknown, Set<string>> & {
         }
     }),
     safeParse: safeParseSet,
-    parse: parseSet
+    parse: parseSet,
+    is: _isSet
 };
 
 export { _schema as Set };

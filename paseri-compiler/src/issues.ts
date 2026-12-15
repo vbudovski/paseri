@@ -92,11 +92,15 @@ function successBoxType(outputType: ts.TypeNode): ts.TypeNode {
  * Routes a failing issue through the active sink. On a return-sink the enclosing function returns the raw `TreeNode`
  * directly — the shared validators return `InternalParseResult` (`undefined` | `{ ok, value }` | `TreeNode`), and the
  * thin `safeParse`/`parse` wrappers turn a returned `TreeNode` into a `ParseErrorResult` / thrown `PaseriError`. On an
- * accumulate-sink it appends to the shared issue variable.
+ * accumulate-sink it appends to the shared issue variable. On a reject-sink it emits the sink's `failure` and drops
+ * the issue.
  */
 function emitFailureRouting(issueExpression: ts.Expression, sink: Sink): ts.Statement {
     if (sink.kind === 'return') {
         return returnStatement(issueExpression);
+    }
+    if (sink.kind === 'reject') {
+        return sink.failure;
     }
     const wrapped =
         sink.keyExpression !== undefined ? nestExpression(sink.keyExpression, issueExpression) : issueExpression;
@@ -107,7 +111,7 @@ function emitFailureRouting(issueExpression: ts.Expression, sink: Sink): ts.Stat
  * Routes a passthrough success (value unchanged) through the active sink. On a return-sink the function returns
  * `undefined` — the `InternalParseResult` sentinel meaning "valid, value untouched", which the wrappers resolve to the
  * original input. (Transforms that produce a NEW value return `successPayload(...)` explicitly instead.) On an
- * accumulate-sink there's nothing to do.
+ * accumulate-sink or a reject-sink there's nothing to do.
  */
 function emitSuccessRouting(sink: Sink): ts.Statement | undefined {
     if (sink.kind === 'return') {
@@ -122,8 +126,8 @@ function emitLeafCheck(condition: ts.Expression, leaf: ts.Expression, sink: Sink
 
 /**
  * Type-check guard that runs `body` only on the success branch. For
- * return-sinks the body falls through after an early return on type
- * failure; for accumulate-sinks the body lives in the else branch.
+ * return-sinks and reject-sinks the body falls through after an early exit on
+ * type failure; for accumulate-sinks the body lives in the else branch.
  */
 function emitTypeCheckedBlock(
     typeCondition: ts.Expression,
@@ -131,7 +135,7 @@ function emitTypeCheckedBlock(
     body: ts.Statement[],
     sink: Sink,
 ): ts.Statement {
-    if (sink.kind === 'return') {
+    if (sink.kind !== 'accumulate') {
         return block([ifStatement(not(typeCondition), [emitFailureRouting(typeFailure, sink)]), ...body]);
     }
     return ifStatement(not(typeCondition), [emitFailureRouting(typeFailure, sink)], body);

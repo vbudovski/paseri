@@ -66,6 +66,30 @@ class RecordSchema<ElementSchemaType extends AnySchemaType> extends Schema<Infer
 
         return undefined;
     }
+    override _is(value: unknown, _depth: number, _maxDepth: number): boolean {
+        if (!isPlainObject(value)) {
+            return false;
+        }
+
+        const schema = this._element;
+
+        for (const key in value) {
+            if (!schema._is(value[key], _depth, _maxDepth)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+    protected override _computeCanChangeInput(visiting: Set<Schema<unknown>>): boolean {
+        return this._element._canChangeInput(visiting);
+    }
+    protected override _computeContainsCallback(visiting: Set<Schema<unknown>>): boolean {
+        return this._element._containsCallback(visiting);
+    }
+    protected override _computeContainsLazy(): boolean {
+        return this._element._containsLazy();
+    }
 }
 
 /**

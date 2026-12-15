@@ -22,12 +22,25 @@ interface EntryFunctions<OutputType> {
     safeParse: (value: unknown, options?: ParseOptions) => ParseResult<OutputType>;
 }
 
-interface EntryCache<OutputType> extends Partial<EntryFunctions<OutputType>> {
+interface SchemaFlags {
+    canChangeInput?: boolean;
+    containsCallback?: boolean;
+    containsLazy?: boolean;
+}
+
+interface EntryCache<OutputType> extends Partial<EntryFunctions<OutputType>>, SchemaFlags {
     standardProps?: StandardSchemaV1.Props<unknown, OutputType>;
+    is?: (value: unknown, options?: ParseOptions) => boolean;
 }
 
 // Entry functions for schemas whose cache object can't be written to; see `_entryFunctions`.
 const nonExtensibleEntryFunctions = new WeakMap<object, EntryFunctions<unknown>>();
+
+// Same for `is`, which has its own slot so that `parse` and `safeParse` keep their cache untouched.
+const nonExtensibleIsFunctions = new WeakMap<object, (value: unknown, options?: ParseOptions) => boolean>();
+
+// Flag answers for schemas whose cache object can't be written to; see `_flagHolder`.
+const nonExtensibleFlags = new WeakMap<object, SchemaFlags>();
 
 // Returned when `parse` or `safeParse` is read from something other than a schema with its own cache: the prototype
 // (when tooling spies on or patches `Schema.prototype`) or a spy library's descriptor, so they take `this` at call
@@ -60,6 +73,14 @@ function unboundSafeParse(this: Schema<unknown>, value: unknown, options?: Parse
         return issueOrSuccess;
     }
     return new ParseErrorResult(issueOrSuccess);
+}
+
+function unboundIs(this: Schema<unknown>, value: unknown, options?: ParseOptions): boolean {
+    const maxDepth = options?.maxDepth ?? DEFAULT_MAX_DEPTH;
+    if (!Number.isInteger(maxDepth) || maxDepth < 1) {
+        throw new Error('maxDepth must be a positive integer.');
+    }
+    return this._is(value, 0, maxDepth);
 }
 
 /**
@@ -154,6 +175,84 @@ abstract class Schema<OutputType> implements StandardSchemaV1<unknown, OutputTyp
     protected abstract _clone(): Schema<OutputType>;
     /** @internal */
     public abstract _parse(value: unknown, _depth: number, _maxDepth: number): InternalParseResult<OutputType>;
+    /** @internal */
+    public _is(value: unknown, _depth: number, _maxDepth: number): boolean {
+        const result = this._parse(value, _depth, _maxDepth);
+        return result === undefined || isParseSuccess(result);
+    }
+    // Whether `_parse` can return a value other than its input. Unknown subclasses answer yes: a wrong no would make
+    // `is` check the wrong value, while a wrong yes only costs speed. Only the outermost call stores its answer,
+    // because inside a loop of lazy schemas the answer can still be missing parts.
+    /** @internal */
+    public _canChangeInput(visiting?: Set<Schema<unknown>>): boolean {
+        const stored = this._entryCache.canChangeInput ?? nonExtensibleFlags.get(this)?.canChangeInput;
+        if (stored !== undefined) {
+            return stored;
+        }
+        if (visiting !== undefined) {
+            return this._computeCanChangeInput(visiting);
+        }
+        const answer = this._computeCanChangeInput(new Set());
+        this._flagHolder().canChangeInput = answer;
+
+        return answer;
+    }
+    /** @internal */
+    protected _computeCanChangeInput(_visiting: Set<Schema<unknown>>): boolean {
+        return true;
+    }
+    // Whether a refine predicate or chain transformer can run inside. Stored like `_canChangeInput`; unknown
+    // subclasses answer yes, since a wrong no could run a callback twice.
+    /** @internal */
+    public _containsCallback(visiting?: Set<Schema<unknown>>): boolean {
+        const stored = this._entryCache.containsCallback ?? nonExtensibleFlags.get(this)?.containsCallback;
+        if (stored !== undefined) {
+            return stored;
+        }
+        if (visiting !== undefined) {
+            return this._computeContainsCallback(visiting);
+        }
+        const answer = this._computeContainsCallback(new Set());
+        this._flagHolder().containsCallback = answer;
+
+        return answer;
+    }
+    /** @internal */
+    protected _computeContainsCallback(_visiting: Set<Schema<unknown>>): boolean {
+        return true;
+    }
+    // Whether a lazy schema can run inside. Stored like `_canChangeInput`; a lazy schema answers yes without looking
+    // inside, so no loop needs tracking and every answer can be stored. Unknown subclasses answer no, since a wrong
+    // answer either way only costs speed.
+    /** @internal */
+    public _containsLazy(): boolean {
+        const stored = this._entryCache.containsLazy ?? nonExtensibleFlags.get(this)?.containsLazy;
+        if (stored !== undefined) {
+            return stored;
+        }
+        const answer = this._computeContainsLazy();
+        this._flagHolder().containsLazy = answer;
+
+        return answer;
+    }
+    /** @internal */
+    protected _computeContainsLazy(): boolean {
+        return false;
+    }
+    /** @internal */
+    private _flagHolder(): SchemaFlags {
+        const entryCache = this._entryCache;
+        if (Object.isExtensible(entryCache)) {
+            return entryCache;
+        }
+        let flags = nonExtensibleFlags.get(this);
+        if (flags === undefined) {
+            flags = {};
+            nonExtensibleFlags.set(this, flags);
+        }
+
+        return flags;
+    }
     // This is to allow optional and nullable to be used together in any order.
     /** @internal */
     public _isOptional(): boolean {
@@ -280,6 +379,62 @@ abstract class Schema<OutputType> implements StandardSchemaV1<unknown, OutputTyp
         return functions;
     }
     /**
+     * Check whether `value` is valid. Returns the same answer as `safeParse(value).ok`, and the result is a plain
+     * `boolean` that does not narrow the type. It stops at the first failure, so callbacks after it can be skipped.
+     */
+    get is(): (value: unknown, options?: ParseOptions) => boolean {
+        const entryCache = this._entryCache;
+        if (entryCache === undefined) {
+            return unboundIs;
+        }
+        const cached = entryCache.is;
+        if (cached !== undefined) {
+            return cached;
+        }
+        return this._isFunction();
+    }
+    set is(value: (value: unknown, options?: ParseOptions) => boolean) {
+        Object.defineProperty(this, 'is', { value, writable: true, enumerable: true, configurable: true });
+    }
+    // Built like `_entryFunctions`, in its own slot.
+    /** @internal */
+    private _isFunction(): (value: unknown, options?: ParseOptions) => boolean {
+        const entryCache = this._entryCache;
+        const canStore = entryCache !== undefined && Object.isExtensible(entryCache);
+        if (!canStore) {
+            const cached = nonExtensibleIsFunctions.get(this);
+            if (cached !== undefined) {
+                return cached;
+            }
+        }
+
+        // The alias is deliberate, as in `_entryFunctions`: an arrow function reading `this` measured slower per call.
+        // deno-lint-ignore no-this-alias
+        const self = this;
+
+        const functions = {
+            is(value: unknown, options?: ParseOptions): boolean {
+                const maxDepth = options?.maxDepth ?? DEFAULT_MAX_DEPTH;
+                if (!Number.isInteger(maxDepth) || maxDepth < 1) {
+                    throw new Error('maxDepth must be a positive integer.');
+                }
+                return self._is(value, 0, maxDepth);
+            },
+        };
+        const isFunction = functions.is;
+
+        if (entryCache === undefined) {
+            return isFunction;
+        }
+        if (canStore) {
+            entryCache.is = isFunction;
+        } else {
+            nonExtensibleIsFunctions.set(this, isFunction);
+        }
+
+        return isFunction;
+    }
+    /**
      * Returns a new schema that also accepts `undefined`. The returned schema also provides a `.default(value)`
      * method that substitutes `value` when the input is `undefined`.
      */
@@ -338,6 +493,22 @@ class OptionalSchema<OutputType, InnerSchemaType extends Schema<OutputType> = Sc
 
         return this._schema._parse(value, _depth, _maxDepth);
     }
+    override _is(value: unknown, _depth: number, _maxDepth: number): boolean {
+        if (value === undefined) {
+            return true;
+        }
+
+        return this._schema._is(value, _depth, _maxDepth);
+    }
+    protected override _computeCanChangeInput(visiting: Set<Schema<unknown>>): boolean {
+        return this._schema._canChangeInput(visiting);
+    }
+    protected override _computeContainsCallback(visiting: Set<Schema<unknown>>): boolean {
+        return this._schema._containsCallback(visiting);
+    }
+    protected override _computeContainsLazy(): boolean {
+        return this._schema._containsLazy();
+    }
     override _isOptional(): boolean {
         return true;
     }
@@ -372,6 +543,22 @@ class NullableSchema<
         }
 
         return this._schema._parse(value, _depth, _maxDepth);
+    }
+    override _is(value: unknown, _depth: number, _maxDepth: number): boolean {
+        if (value === null) {
+            return true;
+        }
+
+        return this._schema._is(value, _depth, _maxDepth);
+    }
+    protected override _computeCanChangeInput(visiting: Set<Schema<unknown>>): boolean {
+        return this._schema._canChangeInput(visiting);
+    }
+    protected override _computeContainsCallback(visiting: Set<Schema<unknown>>): boolean {
+        return this._schema._containsCallback(visiting);
+    }
+    protected override _computeContainsLazy(): boolean {
+        return this._schema._containsLazy();
     }
     override _isOptional(): boolean {
         return this._schema._isOptional();
@@ -437,6 +624,42 @@ class ChainSchema<FromOutputType, ToOutputType> extends Schema<ToOutputType> {
 
         return issueOrSuccessTo;
     }
+    override _is(value: unknown, _depth: number, _maxDepth: number): boolean {
+        const fromSchema = this._fromSchema;
+        const canChangeInput = fromSchema._canChangeInput();
+        // Checking and then parsing would run the callbacks inside twice, so parsing answers alone.
+        if (!(canChangeInput && fromSchema._containsCallback()) && !fromSchema._is(value, _depth, _maxDepth)) {
+            return false;
+        }
+
+        let fromValue = value;
+        if (canChangeInput) {
+            const issueOrSuccessFrom = fromSchema._parse(value, _depth, _maxDepth);
+            if (issueOrSuccessFrom !== undefined) {
+                if (!isParseSuccess(issueOrSuccessFrom)) {
+                    return false;
+                }
+                fromValue = issueOrSuccessFrom.value;
+            }
+        }
+
+        const transformer = this._transformer;
+        const transformedResult = transformer(fromValue as FromOutputType);
+        if (!transformedResult.ok) {
+            return false;
+        }
+
+        return this._toSchema._is(transformedResult.value, _depth, _maxDepth);
+    }
+    override _canChangeInput(): boolean {
+        return true;
+    }
+    override _containsCallback(): boolean {
+        return true;
+    }
+    protected override _computeContainsLazy(): boolean {
+        return this._fromSchema._containsLazy() || this._toSchema._containsLazy();
+    }
 }
 
 /** @internal */
@@ -462,6 +685,22 @@ class DefaultSchema<OutputType> extends Schema<OutputType> {
         }
 
         return this._schema._parse(value, _depth, _maxDepth);
+    }
+    override _is(value: unknown, _depth: number, _maxDepth: number): boolean {
+        if (value === undefined) {
+            return true;
+        }
+
+        return this._schema._is(value, _depth, _maxDepth);
+    }
+    override _canChangeInput(): boolean {
+        return true;
+    }
+    protected override _computeContainsCallback(visiting: Set<Schema<unknown>>): boolean {
+        return this._schema._containsCallback(visiting);
+    }
+    protected override _computeContainsLazy(): boolean {
+        return this._schema._containsLazy();
     }
     _getDefault(): OutputType {
         return this._default;
@@ -557,6 +796,41 @@ class RefineSchema<
             issue = { type: 'nest', key: this._path[i], child: issue };
         }
         return issue;
+    }
+    override _is(value: unknown, _depth: number, _maxDepth: number): boolean {
+        const base = this._base;
+        const canChangeInput = base._canChangeInput();
+        // Checking and then parsing would run the callbacks inside twice, so parsing answers alone.
+        if (!(canChangeInput && base._containsCallback()) && !base._is(value, _depth, _maxDepth)) {
+            return false;
+        }
+
+        let parsed = value;
+        if (canChangeInput) {
+            const baseResult = base._parse(value, _depth, _maxDepth);
+            if (baseResult !== undefined) {
+                if (!isParseSuccess(baseResult)) {
+                    return false;
+                }
+                parsed = baseResult.value;
+            }
+        }
+
+        const predicate = this._predicate;
+        if (predicate(parsed)) {
+            return true;
+        }
+
+        return false;
+    }
+    protected override _computeCanChangeInput(visiting: Set<Schema<unknown>>): boolean {
+        return this._base._canChangeInput(visiting);
+    }
+    override _containsCallback(): boolean {
+        return true;
+    }
+    protected override _computeContainsLazy(): boolean {
+        return this._base._containsLazy();
     }
 }
 

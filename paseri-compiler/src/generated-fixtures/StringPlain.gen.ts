@@ -40,9 +40,25 @@ function parseStringPlain(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isStringPlain(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    {
+        if (!(typeof value === "string")) {
+            return false;
+        }
+    }
+    return true;
+}
+
 const _schema: StandardSchemaV1<unknown, string> & {
     safeParse: typeof safeParseStringPlain;
     parse: typeof parseStringPlain;
+    is: typeof _isStringPlain;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, string>>({
         version: 1,
@@ -64,7 +80,8 @@ const _schema: StandardSchemaV1<unknown, string> & {
         }
     }),
     safeParse: safeParseStringPlain,
-    parse: parseStringPlain
+    parse: parseStringPlain,
+    is: _isStringPlain
 };
 
 export { _schema as StringPlain };

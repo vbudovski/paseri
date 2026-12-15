@@ -17,6 +17,19 @@ class UndefinedSchema extends Schema<undefined> {
 
         return undefined;
     }
+    override _is(value: unknown, _depth: number, _maxDepth: number): boolean {
+        if (value !== undefined) {
+            return false;
+        }
+
+        return true;
+    }
+    override _canChangeInput(): boolean {
+        return false;
+    }
+    override _containsCallback(): boolean {
+        return false;
+    }
 }
 
 const singleton = /* @__PURE__ */ new UndefinedSchema();

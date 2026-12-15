@@ -21,9 +21,18 @@ import {
     undefinedType,
     unknownType,
 } from '../../builders.ts';
+import { modifies } from '../../can-modify.ts';
 import { emitType } from '../../emit-type.ts';
 import { emitFailureRouting, leafExpression, nestExpression, successPayload } from '../../issues.ts';
-import { freshIdentifier, type Sink, type State, valueToExpression } from '../../state.ts';
+import { containsCallback } from '../../reject-support.ts';
+import {
+    type AccumulateSink,
+    freshIdentifier,
+    type RejectSink,
+    type Sink,
+    type State,
+    valueToExpression,
+} from '../../state.ts';
 import { emitValidation } from '../../toSource.ts';
 import { getOrCreateCallback } from './callback.ts';
 
@@ -43,7 +52,88 @@ function buildRefineIssue(ir: RefineIR): ts.Expression {
     return issue;
 }
 
+interface CallbackInput {
+    readonly statements: ts.Statement[];
+    readonly value: ts.Expression;
+}
+
+/**
+ * Under a reject sink, checks the schema under a refine or chain and gives the value its callback receives, as the
+ * runtime's `is` does: the input itself when the schema can't change it, else the value its validation builds.
+ */
+function emitRejectCallbackInput(
+    inner: IR,
+    valueExpression: ts.Expression,
+    sink: RejectSink,
+    state: State,
+): CallbackInput {
+    if (!modifies(inner, state)) {
+        return { statements: emitValidation(inner, valueExpression, sink, state), value: valueExpression };
+    }
+    // Checking first and then validating would run the callbacks inside twice, so the validation answers alone.
+    const statements = containsCallback(inner, state) ? [] : emitValidation(inner, valueExpression, sink, state);
+    const issueIdentifier = freshIdentifier(state, 'innerIssue');
+    const innerValueIdentifier = freshIdentifier(state, 'innerValue');
+    const modifiedIdentifier = freshIdentifier(state, 'innerModified');
+    const innerSink: AccumulateSink = {
+        kind: 'accumulate',
+        issueIdentifier,
+        keyExpression: undefined,
+        outputSlot: { target: innerValueIdentifier, isModified: modifiedIdentifier },
+    };
+    statements.push(
+        letStatement(issueIdentifier, typeUnion([typeReference('TreeNode'), undefinedType])),
+        letStatement(innerValueIdentifier, unknownType, valueExpression),
+        letStatement(modifiedIdentifier, undefined, falseLiteral),
+        ...emitValidation(inner, innerValueIdentifier, innerSink, state),
+        ifStatement(notEquals(issueIdentifier, undefinedExpression), [sink.failure]),
+    );
+    return { statements, value: innerValueIdentifier };
+}
+
+function emitRefineReject(
+    ir: RefineIR,
+    valueExpression: ts.Expression,
+    sink: RejectSink,
+    state: State,
+): ts.Statement[] {
+    const inputType = emitType(ir.inner);
+    const predicateIdentifier = getOrCreateCallback(ir.callback, state, 'refine', functionType(inputType, booleanType));
+    const input = emitRejectCallbackInput(ir.inner, valueExpression, sink, state);
+    return [
+        ...input.statements,
+        ifStatement(not(call(predicateIdentifier, [castTo(input.value, inputType)])), [sink.failure]),
+    ];
+}
+
+/**
+ * Whether a refine at the top of `ir`, under optional, nullable or default wrappers or an inlined ref, predicates a
+ * value its inner schema can change. Under an accumulate sink it reads the value binding it was handed, so a container
+ * must hand it the binding the change is written to.
+ */
+function refineReadsChangedValue(ir: IR, state: State): boolean {
+    switch (ir.kind) {
+        case 'refine':
+            return modifies(ir.inner, state);
+        case 'optional':
+        case 'nullable':
+        case 'default':
+            return refineReadsChangedValue(ir.inner, state);
+        case 'ref':
+            return (
+                !state.cyclicNames.has(ir.name) &&
+                Object.hasOwn(state.namedIRs, ir.name) &&
+                refineReadsChangedValue(state.namedIRs[ir.name], state)
+            );
+        default:
+            return false;
+    }
+}
+
 function emitRefine(ir: RefineIR, valueExpression: ts.Expression, sink: Sink, state: State): ts.Statement[] {
+    if (sink.kind === 'reject') {
+        return emitRefineReject(ir, valueExpression, sink, state);
+    }
     // The predicate receives the inner schema's output. Type the hoisted predicate const with it (so its parameter
     // isn't an implicit `any`), and cast the validated value to it at each call (statically it's `unknown` here, but
     // the inner validation has confirmed it).
@@ -103,4 +193,4 @@ function emitRefine(ir: RefineIR, valueExpression: ts.Expression, sink: Sink, st
     ];
 }
 
-export { emitRefine, getOrCreateCallback };
+export { emitRefine, emitRejectCallbackInput, getOrCreateCallback, refineReadsChangedValue };

@@ -3,7 +3,7 @@
  *
  * Given a Paseri schema, {@linkcode toSource} emits a TypeScript module containing the parser, for faster
  * validation. Import `@paseri/paseri/introspect`, then pass `schema.toIR()` to it. The generated module
- * exports a single object named after the schema, with `.safeParse` / `.parse` methods matching paseri-lib's
+ * exports a single object named after the schema, with `.safeParse` / `.parse` / `.is` methods matching paseri-lib's
  * runtime schema plus a [Standard Schema](https://standardschema.dev) `['~standard']`, so it is a drop-in
  * replacement for the runtime schema.
  *

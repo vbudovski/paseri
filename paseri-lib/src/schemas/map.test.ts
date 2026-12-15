@@ -1,5 +1,6 @@
 import { expect } from '@std/expect';
 import { describe, it } from '@std/testing/bdd';
+import { spy } from '@std/testing/mock';
 import { expectTypeOf } from 'expect-type';
 import fc from 'fast-check';
 import * as p from '../index.ts';
@@ -423,4 +424,80 @@ it('accepts nullable values', () => {
             }
         }),
     );
+});
+
+describe('refine over a key or value that changes', () => {
+    const items = fc.uniqueArray(fc.option(fc.constantFrom('x', 'y', 'z'), { nil: undefined }));
+
+    it('checks the defaulted key or value, top-level or nested', () => {
+        // One predicate rejects the default and the other needs a string, so each answer depends on seeing the default.
+        const rejectsDefault = p
+            .string()
+            .optional()
+            .default('x')
+            .refine((value) => value !== 'x', { code: 'default' });
+        const needsString = p
+            .string()
+            .optional()
+            .default('x')
+            .refine((value) => typeof value === 'string', { code: 'not_string' });
+
+        fc.assert(
+            fc.property(items, (values) => {
+                const filled = values.map((value) => value ?? 'x');
+                const keyInput = new Map(values.map((value, index) => [value, index]));
+                const valueInput = new Map(values.map((value, index) => [String(index), value]));
+                const cases: [p.Schema<unknown>, unknown, boolean][] = [
+                    [p.map(rejectsDefault, p.number()), keyInput, filled.every((value) => value !== 'x')],
+                    [p.map(needsString, p.number()), keyInput, new Set(filled).size === filled.length],
+                    [
+                        p.map(p.string().optional().default('x'), p.number()),
+                        keyInput,
+                        new Set(filled).size === filled.length,
+                    ],
+                    [p.map(p.string(), rejectsDefault), valueInput, filled.every((value) => value !== 'x')],
+                    [p.map(p.string(), needsString), valueInput, true],
+                ];
+                for (const [schema, input, expected] of cases) {
+                    const nested = p.object({ entries: schema });
+                    expect(schema.safeParse(input).ok).toBe(expected);
+                    expect(schema.is(input)).toBe(expected);
+                    expect(nested.safeParse({ entries: input }).ok).toBe(expected);
+                    expect(nested.is({ entries: input })).toBe(expected);
+                }
+            }),
+        );
+    });
+
+    it('gives the refine the stripped or transformed key or value, through a spy it carries', () => {
+        // A spy can't be compiled, so the predicate calls one the key or value carries and a compiled build's calls
+        // count.
+        type Tracked = { track: (value: unknown) => boolean };
+        const track = spy((_value: unknown): boolean => true);
+        const stripped = p
+            .object({ track: p.unknown() })
+            .strip()
+            .refine((value) => (value as Tracked).track(value), { code: 'custom' });
+        const chained = p
+            .object({ track: p.unknown() })
+            .chain(p.unknown(), (value) => p.ok({ ...value, chained: true }))
+            .refine((value) => (value as Tracked).track(value), { code: 'custom' });
+        const cases: [p.Schema<unknown>, unknown, unknown][] = [
+            [p.map(stripped, p.number()), new Map([[{ track, extra: 1 }, 1]]), { track }],
+            [p.map(chained, p.number()), new Map([[{ track }, 1]]), { track, chained: true }],
+            [p.map(p.string(), stripped), new Map([['a', { track, extra: 1 }]]), { track }],
+            [p.map(p.string(), chained), new Map([['a', { track }]]), { track, chained: true }],
+        ];
+        for (const [schema, input, expected] of cases) {
+            for (const check of [() => schema.safeParse(input).ok, () => schema.is(input)]) {
+                const before = track.calls.length;
+                expect(check()).toBe(true);
+                const calls = track.calls.slice(before);
+                expect(calls.length).toBeGreaterThan(0);
+                for (const call of calls) {
+                    expect(call.args).toEqual([expected]);
+                }
+            }
+        }
+    });
 });

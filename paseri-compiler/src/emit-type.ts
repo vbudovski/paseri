@@ -98,9 +98,22 @@ function emitType(ir: IR): ts.TypeNode {
             // Key is `string`, matching the runtime: `RecordSchema` extends `Schema<Infer<Record<string, …>>>`.
             // Records are string-keyed (`for...in` only yields strings; symbol keys are ignored, like object
             // schemas), and `string` already permits numeric-literal access.
-            return factory.createTypeReferenceNode('Record', [
-                keyword(ts.SyntaxKind.StringKeyword),
-                emitType(ir.element),
+            // An index signature, not `Record<string, …>`: TypeScript rejects a type alias that refers to itself
+            // through the `Record` alias, and accepts it through an index signature.
+            return factory.createTypeLiteralNode([
+                factory.createIndexSignature(
+                    undefined,
+                    [
+                        factory.createParameterDeclaration(
+                            undefined,
+                            undefined,
+                            'key',
+                            undefined,
+                            keyword(ts.SyntaxKind.StringKeyword),
+                        ),
+                    ],
+                    emitType(ir.element),
+                ),
             ]);
         case 'object':
             return objectType(ir);

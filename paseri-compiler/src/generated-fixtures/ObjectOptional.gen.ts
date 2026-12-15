@@ -38,25 +38,25 @@ function _slowObjectOptional(value: unknown, options?: {
     if (!(isPlainObject(value))) {
         return { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" };
     }
-    let _issue4: TreeNode | undefined;
-    let _value5: unknown;
-    _value5 = (value as Record<PropertyKey, unknown>)["foo"];
-    if (_value5 !== undefined) {
-        if (!(typeof _value5 === "string")) {
-            _issue4 = addIssue(_issue4, { type: "nest", key: "foo", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
+    let _issue3: TreeNode | undefined;
+    let _value4: unknown;
+    _value4 = (value as Record<PropertyKey, unknown>)["foo"];
+    if (_value4 !== undefined) {
+        if (!(typeof _value4 === "string")) {
+            _issue3 = addIssue(_issue3, { type: "nest", key: "foo", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
         }
         else {
         }
     }
     else {
     }
-    for (const _key6 in value) {
-        if (!(_key6 === "foo")) {
-            _issue4 = addIssue(_issue4, { type: "nest", key: _key6, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
+    for (const _key5 in value) {
+        if (!(_key5 === "foo")) {
+            _issue3 = addIssue(_issue3, { type: "nest", key: _key5, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
         }
     }
-    if (_issue4 !== undefined) {
-        return _issue4;
+    if (_issue3 !== undefined) {
+        return _issue3;
     }
     return undefined;
 }
@@ -77,12 +77,10 @@ function _validateObjectOptional(value: unknown, options?: {
     if (!(_field1 === undefined || typeof _field1 === "string")) {
         return _slowObjectOptional(value, options);
     }
-    let _count2 = 0;
-    for (const _k3 in value) {
-        _count2++;
-    }
-    if (_count2 > 0 + ((value as Record<PropertyKey, unknown>)["foo"] !== undefined ? 1 : 0)) {
-        return _slowObjectOptional(value, options);
+    for (const _k2 in value) {
+        if (!(_k2 === "foo")) {
+            return _slowObjectOptional(value, options);
+        }
     }
     return undefined;
 }
@@ -116,11 +114,34 @@ function parseObjectOptional(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isObjectOptional(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    if (!(isPlainObject(value))) {
+        return false;
+    }
+    const _field6 = (value as Record<PropertyKey, unknown>)["foo"];
+    if (!(_field6 === undefined || typeof _field6 === "string")) {
+        return false;
+    }
+    for (const _k7 in value) {
+        if (!(_k7 === "foo")) {
+            return false;
+        }
+    }
+    return true;
+}
+
 const _schema: StandardSchemaV1<unknown, {
     "foo"?: string | undefined;
 }> & {
     safeParse: typeof safeParseObjectOptional;
     parse: typeof parseObjectOptional;
+    is: typeof _isObjectOptional;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, {
         "foo"?: string | undefined;
@@ -148,7 +169,8 @@ const _schema: StandardSchemaV1<unknown, {
         }
     }),
     safeParse: safeParseObjectOptional,
-    parse: parseObjectOptional
+    parse: parseObjectOptional,
+    is: _isObjectOptional
 };
 
 export { _schema as ObjectOptional };

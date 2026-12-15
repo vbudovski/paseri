@@ -8,6 +8,15 @@ class UnknownSchema extends Schema<unknown> {
     _parse(_value: unknown): InternalParseResult<unknown> {
         return undefined;
     }
+    override _is(_value: unknown): boolean {
+        return true;
+    }
+    override _canChangeInput(): boolean {
+        return false;
+    }
+    override _containsCallback(): boolean {
+        return false;
+    }
 }
 
 const singleton = /* @__PURE__ */ new UnknownSchema();

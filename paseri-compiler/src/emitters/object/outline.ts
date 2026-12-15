@@ -1,16 +1,19 @@
-// Structural split: nested object validation is outlined into hoisted `_objectIssuesN` helpers rather than
-// inlined into the parent body. Inlined bodies grow with total schema size, and V8 never promotes a function
-// whose bytecode exceeds `max_optimized_bytecode_size` (60 KB default) past Maglev — wide schemas hit that gate
-// on the full-validation path. Structurally-identical nested objects share one helper via normalized-body dedup.
+// Nested objects are outlined into hoisted helpers (`_objectIssuesN` to report issues, `_objectIsN` for `is`) because
+// inlined bodies grow with the whole schema, and V8 never optimises a function whose bytecode exceeds
+// `max_optimized_bytecode_size` (60 KB by default) past Maglev. Identical nested objects share one helper.
 import type { IR } from '@paseri/paseri/introspect';
 import ts from '@typescript/typescript6';
 import {
+    booleanType,
     call,
     constStatement,
+    falseLiteral,
     ifStatement,
     letStatement,
+    not,
     notEquals,
     returnStatement,
+    trueLiteral,
     typeReference,
     typeUnion,
     undefinedExpression,
@@ -18,7 +21,7 @@ import {
     unknownType,
 } from '../../builders.ts';
 import { emitFailureRouting, emitSuccessRouting } from '../../issues.ts';
-import { type AccumulateSink, freshIdentifier, type Sink, type State } from '../../state.ts';
+import { type AccumulateSink, freshIdentifier, type RejectSink, type Sink, type State } from '../../state.ts';
 import type { ObjectIR } from './common.ts';
 import { emitObjectInline } from './index.ts';
 import { normalizeShapeHelper } from './shape.ts';
@@ -60,9 +63,65 @@ function subtreeHasRef(ir: IR): boolean {
     }
 }
 
+interface OutlinedBody {
+    readonly parameters: ts.ParameterDeclaration[];
+    readonly bodyStatements: ts.Statement[];
+}
+
+/**
+ * The parameters and inline object statements of an outlined helper. A subtree with a ref also takes `(depth,
+ * maxDepth)`: the helper is a transparent extraction of the use site, not a lazy boundary, so the caller's depth passes
+ * through verbatim and any `+ 1` happens at ref boundaries inside, mirroring the inline emit's accounting.
+ */
+function emitOutlinedBody(
+    ir: ObjectIR,
+    valueParameter: ts.Identifier,
+    threadsDepth: boolean,
+    sink: AccumulateSink | RejectSink,
+    state: State,
+): OutlinedBody {
+    const parameters: ts.ParameterDeclaration[] = [
+        factory.createParameterDeclaration(undefined, undefined, valueParameter, undefined, unknownType),
+    ];
+    if (!threadsDepth) {
+        return { parameters, bodyStatements: emitObjectInline(ir, valueParameter, sink, state) };
+    }
+    const depthParameter = freshIdentifier(state, 'depth');
+    const maxDepthParameter = freshIdentifier(state, 'maxDepth');
+    parameters.push(
+        factory.createParameterDeclaration(undefined, undefined, depthParameter, undefined, numberType),
+        factory.createParameterDeclaration(undefined, undefined, maxDepthParameter, undefined, numberType),
+    );
+    const savedDepth = state.currentDepth;
+    const savedMaxDepth = state.maxDepthIdentifier;
+    state.currentDepth = depthParameter;
+    state.maxDepthIdentifier = maxDepthParameter;
+    const bodyStatements = emitObjectInline(ir, valueParameter, sink, state);
+    state.currentDepth = savedDepth;
+    state.maxDepthIdentifier = savedMaxDepth;
+    return { parameters, bodyStatements };
+}
+
+/** Hoists `helperFunction` unless a structurally identical helper is already in `cache`, returning the name to call. */
+function hoistDeduplicatedHelper(
+    helperFunction: ts.FunctionDeclaration,
+    helperName: ts.Identifier,
+    cache: Map<string, ts.Identifier>,
+    state: State,
+): ts.Identifier {
+    const key = normalizeShapeHelper(helperFunction);
+    const existing = cache.get(key);
+    if (existing !== undefined) {
+        return existing;
+    }
+    state.hoistedDeclarations.push(helperFunction);
+    cache.set(key, helperName);
+    return helperName;
+}
+
 /**
  * Returns the hoisted issues-helper for `ir`, generating it on first use. The helper runs the exact statements
- * the inline emit would have placed at the use site (including the `isPlainObject` gate) against a root
+ * the inline emit would have placed at the use site (including the `isPlainObject` check) against a root
  * accumulator and returns the issue tree, or `undefined` on a clean pass. Deduplicated by normalized body.
  * Returns `undefined` only when depth threading is needed but no `maxDepth` is in scope (unreachable: refs
  * imply the entry threads depth).
@@ -74,30 +133,7 @@ function getOrCreateObjectIssuesHelper(ir: ObjectIR, threadsDepth: boolean, stat
     const valueParameter = freshIdentifier(state, 'val');
     const issueIdentifier = freshIdentifier(state, 'issue');
     const helperSink: AccumulateSink = { kind: 'accumulate', issueIdentifier, keyExpression: undefined };
-
-    const parameters: ts.ParameterDeclaration[] = [
-        factory.createParameterDeclaration(undefined, undefined, valueParameter, undefined, unknownType),
-    ];
-    let bodyStatements: ts.Statement[];
-    if (threadsDepth) {
-        const depthParameter = freshIdentifier(state, 'depth');
-        const maxDepthParameter = freshIdentifier(state, 'maxDepth');
-        parameters.push(
-            factory.createParameterDeclaration(undefined, undefined, depthParameter, undefined, numberType),
-            factory.createParameterDeclaration(undefined, undefined, maxDepthParameter, undefined, numberType),
-        );
-        // The helper is a transparent extraction of the use site, not a lazy boundary: the caller's depth passes
-        // through verbatim and any `+ 1` happens at ref boundaries inside, mirroring the inline emit's accounting.
-        const savedDepth = state.currentDepth;
-        const savedMaxDepth = state.maxDepthIdentifier;
-        state.currentDepth = depthParameter;
-        state.maxDepthIdentifier = maxDepthParameter;
-        bodyStatements = emitObjectInline(ir, valueParameter, helperSink, state);
-        state.currentDepth = savedDepth;
-        state.maxDepthIdentifier = savedMaxDepth;
-    } else {
-        bodyStatements = emitObjectInline(ir, valueParameter, helperSink, state);
-    }
+    const { parameters, bodyStatements } = emitOutlinedBody(ir, valueParameter, threadsDepth, helperSink, state);
 
     const helperName = freshIdentifier(state, 'objectIssues');
     const helperFunction = factory.createFunctionDeclaration(
@@ -116,14 +152,7 @@ function getOrCreateObjectIssuesHelper(ir: ObjectIR, threadsDepth: boolean, stat
             true,
         ),
     );
-    const key = normalizeShapeHelper(helperFunction);
-    const existing = state.objectIssuesHelperCache.get(key);
-    if (existing !== undefined) {
-        return existing;
-    }
-    state.hoistedDeclarations.push(helperFunction);
-    state.objectIssuesHelperCache.set(key, helperName);
-    return helperName;
+    return hoistDeduplicatedHelper(helperFunction, helperName, state.objectIssuesHelperCache, state);
 }
 
 /**
@@ -160,4 +189,43 @@ function tryEmitOutlinedObject(
     return statements;
 }
 
-export { tryEmitOutlinedObject };
+/**
+ * Emits the reject-sink form of a nested object: a call to a hoisted `boolean` helper holding the inline reject check,
+ * routing `failure` when it answers no. Unlike the issues-helper, it builds no output, so an object that can modify
+ * its value outlines too. Deduplicated by normalized body.
+ */
+function emitOutlinedObjectReject(
+    ir: ObjectIR,
+    valueExpression: ts.Expression,
+    sink: RejectSink,
+    state: State,
+): ts.Statement[] {
+    const maxDepthIdentifier = subtreeHasRef(ir) ? state.maxDepthIdentifier : undefined;
+    const valueParameter = freshIdentifier(state, 'val');
+    const helperSink: RejectSink = { kind: 'reject', failure: returnStatement(falseLiteral) };
+    const { parameters, bodyStatements } = emitOutlinedBody(
+        ir,
+        valueParameter,
+        maxDepthIdentifier !== undefined,
+        helperSink,
+        state,
+    );
+    const helperName = freshIdentifier(state, 'objectIs');
+    const helperFunction = factory.createFunctionDeclaration(
+        undefined,
+        undefined,
+        helperName,
+        undefined,
+        parameters,
+        booleanType,
+        factory.createBlock([...bodyStatements, returnStatement(trueLiteral)], true),
+    );
+    const calledName = hoistDeduplicatedHelper(helperFunction, helperName, state.objectRejectHelperCache, state);
+    const callArguments: ts.Expression[] = [valueExpression];
+    if (maxDepthIdentifier !== undefined) {
+        callArguments.push(state.currentDepth, maxDepthIdentifier);
+    }
+    return [ifStatement(not(call(calledName, callArguments)), [sink.failure])];
+}
+
+export { emitOutlinedObjectReject, subtreeHasRef, tryEmitOutlinedObject };

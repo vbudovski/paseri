@@ -40,9 +40,25 @@ function parseInstant(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isInstant(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    {
+        if (!(value instanceof Temporal.Instant)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 const _schema: StandardSchemaV1<unknown, Temporal.Instant> & {
     safeParse: typeof safeParseInstant;
     parse: typeof parseInstant;
+    is: typeof _isInstant;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, Temporal.Instant>>({
         version: 1,
@@ -64,7 +80,8 @@ const _schema: StandardSchemaV1<unknown, Temporal.Instant> & {
         }
     }),
     safeParse: safeParseInstant,
-    parse: parseInstant
+    parse: parseInstant,
+    is: _isInstant
 };
 
 export { _schema as Instant };

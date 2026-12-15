@@ -49,8 +49,8 @@ function collectSchemaExports(moduleNamespace: Readonly<Record<string, unknown>>
     return exports;
 }
 
-// One generated module per schema. `toSource` already exports a single `${name}` object — a drop-in for the
-// runtime schema with `safeParse`/`parse` methods and a Standard Schema `~standard` — so the plugin re-exports
+// One generated module per schema. `toSource` already exports a single `${name}` object, a drop-in for the
+// runtime schema with `safeParse`/`parse`/`is` methods and a Standard Schema `~standard`, so the plugin re-exports
 // its output verbatim (no wrapper: hand-building `export const ${name}` here would now duplicate that export).
 function compileSchema(name: string, schema: SchemaLike, options: CompileOptions = {}): string {
     const sourceOptions =

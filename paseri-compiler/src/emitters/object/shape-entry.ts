@@ -11,20 +11,17 @@ import {
     constStatement,
     elementAccess,
     equals,
-    expressionStatement,
     forIn,
     forOf,
     identifier,
     ifStatement,
     instanceOf,
-    letStatement,
     literalExpression,
     not,
     notEquals,
     nullExpression,
     numericLiteral,
     objectLiteral,
-    postfixIncrement,
     property,
     recordAccess,
     recordCast,
@@ -33,6 +30,7 @@ import {
     stringLiteral,
     switchStatement,
     ternary,
+    trueLiteral,
     typeofExpression,
     undefinedExpression,
 } from '../../builders.ts';
@@ -49,7 +47,27 @@ import {
     SHAPE_ENTRY_ELIGIBLE_KINDS,
     type StrictLevel,
 } from './common.ts';
-import { containsReachableDefault, shapeMatchesUndefined, tryShape, withShapeAttempt } from './shape.ts';
+import {
+    containsReachableDefault,
+    extrasCheckStatements,
+    fieldShapeWhenPresent,
+    markShapeInexact,
+    pushStrictLevel,
+    shapeMatchesUndefined,
+    tryShape,
+    withShapeAttempt,
+} from './shape.ts';
+
+/**
+ * What the entry returns once the shape matches: the validator's success result for `_validate${Name}`, or `true` for
+ * `_is${Name}`. The shape check is the same in both, so a match is valid in both.
+ */
+type EntrySuccess = 'parseResult' | 'boolean';
+
+/** The success return of an entry whose value comes out unchanged. */
+function unchangedSuccessReturn(success: EntrySuccess): ts.Statement {
+    return returnStatement(success === 'boolean' ? trueLiteral : undefinedExpression);
+}
 
 /** Whether a discriminant value can be used as a `switch` case label (strict-equality matchable as a literal). */
 function isSwitchSafe(value: unknown): boolean {
@@ -60,22 +78,9 @@ function isSwitchSafe(value: unknown): boolean {
 }
 
 /**
- * Builds the statements that, when the surrounding shape check has matched,
- * verify no extras at any strict/strip level and only then run `successReturn`.
- * When there are no strict/strip levels this is just `[successReturn]`. With
- * levels it emits one count loop per level followed by an inline
- * `if (count > N) <slowFallback>` early-return, then runs `successReturn`
- * once all levels pass.
- *
- * `count > N` rather than `count !== N` so that schemas with optional fields
- * can have fewer keys than `N` without being routed to the slow path. If a
- * required field is missing the shape check has already failed
- * (`typeof undefined !== T`), so we only reach the count check when all
- * required fields are present; therefore `count > N` correctly identifies
- * extras.
- *
- * Direct-return form: trims ops on the success path and short-circuits
- * subsequent count loops on the extras-present path.
+ * Builds the statements that, when the surrounding shape check has matched, verify no extras at any strict/strip level
+ * and only then run `successReturn`: each level's `extrasCheckStatements` routes an input with an unknown key to
+ * `slowFallback`. When there are no strict/strip levels this is just `[successReturn]`.
  */
 function buildSuccessWithExtrasCheck(
     strictLevels: readonly StrictLevel[],
@@ -83,33 +88,9 @@ function buildSuccessWithExtrasCheck(
     slowFallback: ts.Statement,
     state: State,
 ): ts.Statement[] {
-    if (strictLevels.length === 0) {
-        return [successReturn];
-    }
     const statements: ts.Statement[] = [];
-    for (const { valueExpression: levelValue, requiredCount, optionalFieldNames } of strictLevels) {
-        const countIdentifier = freshIdentifier(state, 'count');
-        const keyIdentifier = freshIdentifier(state, 'k');
-        statements.push(letStatement(countIdentifier, undefined, numericLiteral(0)));
-        statements.push(forIn(keyIdentifier, levelValue, [expressionStatement(postfixIncrement(countIdentifier))]));
-        // Extras threshold: the required fields (all present once the shape check passes) plus the optional fields
-        // that are actually present. Comparing against the static field count would accept an unknown key whenever an
-        // optional field is absent — its missing slot leaves room for the extra without the key count exceeding it.
-        let threshold: ts.Expression = numericLiteral(requiredCount);
-        for (const fieldName of optionalFieldNames) {
-            threshold = binary(
-                threshold,
-                ts.SyntaxKind.PlusToken,
-                ternary(
-                    notEquals(recordAccess(levelValue, stringLiteral(fieldName)), undefinedExpression),
-                    numericLiteral(1),
-                    numericLiteral(0),
-                ),
-            );
-        }
-        statements.push(
-            ifStatement(binary(countIdentifier, ts.SyntaxKind.GreaterThanToken, threshold), [slowFallback]),
-        );
+    for (const level of strictLevels) {
+        statements.push(...extrasCheckStatements(level.fieldNames, level.valueExpression, slowFallback, state));
     }
     statements.push(successReturn);
     return statements;
@@ -135,6 +116,7 @@ function tryEmitUnionShapeEntryBody(
     ir: Extract<IR, { kind: 'union' }>,
     valueExpression: ts.Expression,
     slowCall: ts.Statement,
+    success: EntrySuccess,
     state: State,
 ): ts.Statement[] | undefined {
     const discriminator = findDiscriminator(ir);
@@ -151,7 +133,7 @@ function tryEmitUnionShapeEntryBody(
                 }
                 plans.push({ shape: memberShape, strictLevels: memberStrictLevels });
             }
-            const successReturn = returnStatement(undefinedExpression);
+            const successReturn = unchangedSuccessReturn(success);
             const clauses: ts.CaseOrDefaultClause[] = plans.map((plan, index) =>
                 caseClause(literalExpression(discriminator.cases[index].value as string | number | bigint | boolean), [
                     ifStatement(
@@ -174,6 +156,7 @@ function tryEmitUnionShapeEntryBody(
             return dispatchStatements;
         }
     }
+    const marksBefore = state.shapeInexactMarks;
     const prefixPlans: MemberPlan[] = [];
     let sawCutoff = false;
     for (const member of ir.members) {
@@ -197,19 +180,89 @@ function tryEmitUnionShapeEntryBody(
         }
         prefixPlans.push(plan);
     }
-    if (prefixPlans.length === 0) {
+    if (prefixPlans.length === 0 || (!sawCutoff && prefixPlans.every((plan) => plan.strictLevels.length === 0))) {
+        state.shapeInexactMarks = marksBefore;
         return undefined;
     }
-    if (!sawCutoff && prefixPlans.every((plan) => plan.strictLevels.length === 0)) {
-        return undefined;
+    // Members past a cutoff are left to the slow call, and a member whose shape matches but whose extras check fails
+    // goes to the slow call without trying the later members the validator would still try.
+    if (sawCutoff || prefixPlans.slice(0, -1).some((plan) => plan.strictLevels.length > 0)) {
+        markShapeInexact(state);
     }
-    const successReturn = returnStatement(undefinedExpression);
+    const successReturn = unchangedSuccessReturn(success);
     const memberBlocks: ts.Statement[] = [];
     for (const plan of prefixPlans) {
         const successStatements = buildSuccessWithExtrasCheck(plan.strictLevels, successReturn, slowCall, state);
         memberBlocks.push(ifStatement(plan.shape, successStatements));
     }
     return [...memberBlocks, slowCall];
+}
+
+/**
+ * Most optional fields the strip fold branches on. Each doubles the literals emitted, and the entry function must stay
+ * small enough for the engine to inline it into `safeParse`, so later optional fields are assigned instead.
+ */
+const BRANCHED_OPTIONAL_LIMIT = 1;
+
+/**
+ * The strip fold's success: a static-key literal of the fields with absent defaults filled. An absent optional key must
+ * stay absent, so the literal is picked by which of the first optional fields are present, keeping one allocation with
+ * every key in place; optional fields past the limit are added only when present.
+ */
+function emitStripFoldSuccess(
+    fields: readonly (readonly [string, FieldIR])[],
+    defaultIdentifiers: ReadonlyMap<string, ts.Identifier>,
+    valueExpression: ts.Expression,
+    outputType: ts.TypeNode,
+    state: State,
+): ts.Statement[] {
+    const optionalNames = fields.filter(([, fieldIR]) => isFieldOptional(fieldIR)).map(([name]) => name);
+    const branchedNames = optionalNames.slice(0, BRANCHED_OPTIONAL_LIMIT);
+    const assignedNames = optionalNames.slice(BRANCHED_OPTIONAL_LIMIT);
+    const fieldValue = (fieldName: string): ts.Expression => {
+        const accessor = recordAccess(valueExpression, stringLiteral(fieldName));
+        const defaultIdentifier = defaultIdentifiers.get(fieldName);
+        if (defaultIdentifier === undefined) {
+            return accessor;
+        }
+        return ternary(equals(accessor, undefinedExpression), defaultIdentifier, accessor);
+    };
+    const presence = (fieldName: string): ts.Expression =>
+        binary(stringLiteral(fieldName), ts.SyntaxKind.InKeyword, recordCast(valueExpression));
+    const literalOf = (presentNames: ReadonlySet<string>): ts.Expression => {
+        const props: Record<string, ts.Expression> = {};
+        for (const [fieldName] of fields) {
+            if (!optionalNames.includes(fieldName) || presentNames.has(fieldName)) {
+                props[fieldName] = fieldValue(fieldName);
+            }
+        }
+        return objectLiteral(props);
+    };
+    const branch = (index: number, presentNames: ReadonlySet<string>): ts.Expression => {
+        if (index === branchedNames.length) {
+            return literalOf(presentNames);
+        }
+        const fieldName = branchedNames[index];
+        return ternary(
+            presence(fieldName),
+            branch(index + 1, new Set([...presentNames, fieldName])),
+            branch(index + 1, presentNames),
+        );
+    };
+    const branched = branch(0, new Set());
+    const output = branchedNames.length === 0 ? branched : ts.factory.createParenthesizedExpression(branched);
+    if (assignedNames.length === 0) {
+        return [returnStatement(successPayload(output, outputType))];
+    }
+    const outIdentifier = freshIdentifier(state, 'out');
+    const statements: ts.Statement[] = [constStatement(outIdentifier, recordType, output)];
+    for (const fieldName of assignedNames) {
+        statements.push(
+            ifStatement(presence(fieldName), [assignOwnProperty(outIdentifier, fieldName, fieldValue(fieldName))]),
+        );
+    }
+    statements.push(returnStatement(successPayload(outIdentifier, outputType)));
+    return statements;
 }
 
 /**
@@ -222,7 +275,7 @@ function tryEmitUnionShapeEntryBody(
  * Returns undefined (caller falls back to the generic shape / slow path) unless EVERY field is fast-path-safe: no
  * prototype-name fields; no non-default field that modifies; and each default's inner is a non-modifying shape that
  * pushes no nested extras level (so the present case needs no slow handling either). A strict parent's own extras are
- * caught by the count check below, but any nested strict/strip sibling's extras level makes the parent defer to the
+ * caught by the extras check below, but any nested strict/strip sibling's extras level makes the parent defer to the
  * generic path. Only top-level defaults are handled — nested defaults stay on the generic path (their absent case
  * correctly routes to slow, which applies them).
  */
@@ -230,6 +283,7 @@ function tryEmitDefaultObjectEntry(
     ir: Extract<IR, { kind: 'object' }>,
     valueExpression: ts.Expression,
     slowCall: ts.Statement,
+    success: EntrySuccess,
     state: State,
 ): ts.Statement[] | undefined {
     const fields = Object.entries(ir.fields);
@@ -248,14 +302,13 @@ function tryEmitDefaultObjectEntry(
     const strictLevels: StrictLevel[] = [];
     const defaults: { readonly key: string; readonly accessor: ts.Expression; readonly identifier: ts.Identifier }[] =
         [];
-    const optionalFieldNames: string[] = [];
-    let requiredCount = 0;
     // Gate with the spliced `isPlainObject` (as tryShape's object arm does), not a bespoke typeof + prototype
     // check — the latter accepts a plain-looking object whose own `constructor` is undefined, which the runtime
     // rejects. `isPlainObject` also subsumes the prototype/array guards, so no separate proto check is appended.
     let shape: ts.Expression = call(identifier('isPlainObject'), [valueExpression]);
     for (const [fieldName, fieldIR] of fields) {
-        const accessor = recordAccess(valueExpression, stringLiteral(fieldName));
+        // A plain read, as in tryShape's object arm, so the field's checks narrow it.
+        const accessor = elementAccess(valueExpression, stringLiteral(fieldName));
         if (fieldIR.kind === 'default') {
             // The present case is handled inline too, so the default's inner must be a simple non-modifying shape
             // that pushes no nested extras level.
@@ -273,7 +326,6 @@ function tryEmitDefaultObjectEntry(
                 binary(equals(accessor, undefinedExpression), ts.SyntaxKind.BarBarToken, innerShape),
             );
             defaults.push({ key: fieldName, accessor, identifier: registerDefault(state, fieldIR.value) });
-            optionalFieldNames.push(fieldName);
         } else {
             if (modifies(fieldIR, state)) {
                 return undefined;
@@ -291,12 +343,11 @@ function tryEmitDefaultObjectEntry(
                     binary(stringLiteral(fieldName), ts.SyntaxKind.InKeyword, recordCast(valueExpression)),
                 );
             }
-            shape = binary(shape, ts.SyntaxKind.AmpersandAmpersandToken, fieldShape);
-            if (isFieldOptional(fieldIR)) {
-                optionalFieldNames.push(fieldName);
-            } else {
-                requiredCount += 1;
-            }
+            shape = binary(
+                shape,
+                ts.SyntaxKind.AmpersandAmpersandToken,
+                fieldShapeWhenPresent(fieldIR, fieldName, valueExpression, fieldShape),
+            );
         }
     }
     if (defaults.length === 0) {
@@ -311,25 +362,31 @@ function tryEmitDefaultObjectEntry(
         if (strictLevels.length > 0) {
             return undefined;
         }
-        const defaultIdentifiers = new Map(defaults.map((entry) => [entry.key, entry.identifier]));
-        const props: Record<string, ts.Expression> = {};
-        for (const [fieldName] of fields) {
-            const accessor = recordAccess(valueExpression, stringLiteral(fieldName));
-            const defaultIdentifier = defaultIdentifiers.get(fieldName);
-            props[fieldName] =
-                defaultIdentifier === undefined
-                    ? accessor
-                    : ternary(equals(accessor, undefinedExpression), defaultIdentifier, accessor);
+        if (success === 'boolean') {
+            return [ifStatement(shape, [returnStatement(trueLiteral)]), slowCall];
         }
-        return [ifStatement(shape, [returnStatement(successPayload(objectLiteral(props), outputType))]), slowCall];
+        const defaultIdentifiers = new Map(defaults.map((entry) => [entry.key, entry.identifier]));
+        return [
+            ifStatement(shape, emitStripFoldSuccess(fields, defaultIdentifiers, valueExpression, outputType, state)),
+            slowCall,
+        ];
     }
     // A nested strict/strip sibling's extras level: defer the whole object to the generic path (as the strip branch
-    // above does), rather than folding its count loop into this fast path. Only the outer strict level below stays.
+    // above does), rather than folding its extras check into this fast path. Only the outer strict level below stays.
     if (strictLevels.length > 0) {
         return undefined;
     }
     if (ir.mode === 'strict') {
-        strictLevels.push({ valueExpression, requiredCount, optionalFieldNames });
+        pushStrictLevel(strictLevels, ir.mode, { valueExpression, fieldNames: fields.map(([name]) => name) }, state);
+    }
+    if (success === 'boolean') {
+        const successStatements = buildSuccessWithExtrasCheck(
+            strictLevels,
+            returnStatement(trueLiteral),
+            slowCall,
+            state,
+        );
+        return [ifStatement(shape, successStatements), slowCall];
     }
     // On success: if any default field is absent, clone the value and fill in the absent defaults; otherwise the
     // value is already complete, so return it untouched (no allocation on the all-present happy path).
@@ -370,7 +427,7 @@ type OutputField = {
 
 /**
  * The output value for one validated field. A reconstructable strip object is rebuilt as a static-key literal of its
- * fields (recursively), dropping unknown keys by construction — the count loop `tryShape` suppressed for it. Anything
+ * fields (recursively), dropping unknown keys by construction (the extras check `tryShape` suppressed for it). Anything
  * else is kept by reference. Descends exactly the objects `tryShape` suppressed, keeping the two in lockstep.
  */
 function reconstructStripValue(ir: FieldIR, access: ts.Expression): ts.Expression {
@@ -570,6 +627,7 @@ function tryEmitObjectShapeEntryBody(
     ir: Extract<IR, { kind: 'object' }>,
     valueExpression: ts.Expression,
     slowCall: ts.Statement,
+    success: EntrySuccess,
     state: State,
 ): ts.Statement[] | undefined {
     const fields = Object.entries(ir.fields);
@@ -582,11 +640,9 @@ function tryEmitObjectShapeEntryBody(
     const statements: ts.Statement[] = [
         ifStatement(not(call(identifier('isPlainObject'), [valueExpression])), [slowCall]),
     ];
-    const optionalFieldNames: string[] = [];
-    let requiredCount = 0;
     const outputFields: OutputField[] = [];
-    // Only a strip entry rebuilds its output, so only it can reconstruct a nested strip field (and suppress its count
-    // loop); strict/passthrough entries return the input by reference.
+    // Only a strip entry rebuilds its output, so only it can reconstruct a nested strip field (and suppress its extras
+    // check); strict/passthrough entries return the input by reference.
     const reconstructStrip = ir.mode === 'strip';
     for (const [fieldName, fieldIR] of fields) {
         const optional = isFieldOptional(fieldIR);
@@ -615,26 +671,31 @@ function tryEmitObjectShapeEntryBody(
             if (fieldShape === undefined) {
                 return undefined;
             }
-            statements.push(ifStatement(not(fieldShape), [slowCall]));
+            statements.push(
+                ifStatement(not(fieldShapeWhenPresent(fieldIR, fieldName, valueExpression, fieldShape)), [slowCall]),
+            );
         }
         outputFields.push({ name: fieldName, local: fieldLocal, optional, ir: fieldIR });
-        if (optional) {
-            optionalFieldNames.push(fieldName);
-        } else {
-            requiredCount += 1;
-        }
     }
     const outputType = emitType(ir);
     let successReturn: ts.Statement;
     if (ir.mode === 'strip') {
-        // Always-copy: top-level extras are excluded by construction, so no top-level count is pushed. Nested
-        // strict/strip levels keep their count checks below, so every field local copied here is already clean.
-        successReturn = emitStripSuccess(outputFields, valueExpression, outputType, state);
+        // Always-copy: top-level extras are excluded by construction, so no top-level extras level is pushed. Nested
+        // strict/strip levels keep their extras checks below, so every field local copied here is already clean.
+        successReturn =
+            success === 'boolean'
+                ? returnStatement(trueLiteral)
+                : emitStripSuccess(outputFields, valueExpression, outputType, state);
     } else {
         if (ir.mode === 'strict') {
-            strictLevels.push({ valueExpression, requiredCount, optionalFieldNames });
+            pushStrictLevel(
+                strictLevels,
+                ir.mode,
+                { valueExpression, fieldNames: fields.map(([name]) => name) },
+                state,
+            );
         }
-        successReturn = returnStatement(undefinedExpression);
+        successReturn = unchangedSuccessReturn(success);
     }
     return [...statements, ...buildSuccessWithExtrasCheck(strictLevels, successReturn, slowCall, state)];
 }
@@ -650,6 +711,7 @@ function tryEmitShapeEntryBody(
     ir: IR,
     valueExpression: ts.Expression,
     slowCall: ts.Statement,
+    success: EntrySuccess,
     state: State,
 ): ts.Statement[] | undefined {
     // Restricted to compound kinds — primitives are fast as single functions;
@@ -660,7 +722,7 @@ function tryEmitShapeEntryBody(
     // Union entries: try the per-member form first; falls through to the
     // single-OR-chain form below when no member needs extras detection.
     if (ir.kind === 'union') {
-        const unionStatements = tryEmitUnionShapeEntryBody(ir, valueExpression, slowCall, state);
+        const unionStatements = tryEmitUnionShapeEntryBody(ir, valueExpression, slowCall, success, state);
         if (unionStatements !== undefined) {
             return unionStatements;
         }
@@ -670,13 +732,13 @@ function tryEmitShapeEntryBody(
     // modifications the lean path can't handle.
     if (ir.kind === 'object') {
         const defaultStatements = withShapeAttempt(state, () =>
-            tryEmitDefaultObjectEntry(ir, valueExpression, slowCall, state),
+            tryEmitDefaultObjectEntry(ir, valueExpression, slowCall, success, state),
         );
         if (defaultStatements !== undefined) {
             return defaultStatements;
         }
         const statementForm = withShapeAttempt(state, () =>
-            tryEmitObjectShapeEntryBody(ir, valueExpression, slowCall, state),
+            tryEmitObjectShapeEntryBody(ir, valueExpression, slowCall, success, state),
         );
         if (statementForm !== undefined) {
             return statementForm;
@@ -696,7 +758,7 @@ function tryEmitShapeEntryBody(
     if (generic === undefined) {
         return undefined;
     }
-    const successReturn = returnStatement(undefinedExpression);
+    const successReturn = unchangedSuccessReturn(success);
     const successStatements = buildSuccessWithExtrasCheck(generic.strictLevels, successReturn, slowCall, state);
     return [ifStatement(generic.shape, successStatements), slowCall];
 }

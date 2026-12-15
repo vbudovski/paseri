@@ -30,8 +30,10 @@ describe('emitted Standard Schema surface', () => {
         // Entry functions are internal (non-exported) and aliased onto the object.
         expect(source).not.toContain('export function safeParseGreeting');
         expect(source).not.toContain('export function parseGreeting');
+        expect(source).not.toContain('export function _isGreeting');
         expect(source).toContain('safeParse: safeParseGreeting');
         expect(source).toContain('parse: parseGreeting');
+        expect(source).toContain('is: _isGreeting');
         // Standard Schema adapter shape mirrors paseri-lib's `Schema['~standard']`.
         expect(source).toContain('"~standard"');
         expect(source).toContain('version: 1');
@@ -98,5 +100,10 @@ describe('compiled object surface matches the runtime schema', () => {
         expect(compiled.parse(valid)).toEqual(schema.parse(valid));
         expect(() => compiled.parse(invalid)).toThrow();
         expect(() => schema.parse(invalid)).toThrow();
+    });
+
+    it('is agrees with the runtime', () => {
+        expect(compiled.is(valid)).toBe(schema.is(valid));
+        expect(compiled.is(invalid)).toBe(schema.is(invalid));
     });
 });

@@ -109,6 +109,65 @@ class StringSchema extends Schema<string> {
 
         return undefined;
     }
+    override _is(value: unknown, _depth: number, _maxDepth: number): boolean {
+        if (typeof value !== 'string') {
+            return false;
+        }
+
+        if (this._checks !== undefined) {
+            const checks = this._checks;
+            for (let i = 0; i < checks.length; i++) {
+                const check = checks[i];
+                switch (check.tag) {
+                    case TAG_MIN:
+                        if (value.length < check.param) {
+                            return false;
+                        }
+                        break;
+                    case TAG_MAX:
+                        if (value.length > check.param) {
+                            return false;
+                        }
+                        break;
+                    case TAG_REGEX:
+                        check.param.lastIndex = 0;
+                        if (!check.param.test(value)) {
+                            return false;
+                        }
+                        break;
+                    case TAG_INCLUDES:
+                        if (!value.includes(check.param)) {
+                            return false;
+                        }
+                        break;
+                    case TAG_STARTS_WITH:
+                        if (!value.startsWith(check.param)) {
+                            return false;
+                        }
+                        break;
+                    case TAG_ENDS_WITH:
+                        if (!value.endsWith(check.param)) {
+                            return false;
+                        }
+                        break;
+                    case TAG_URL:
+                        check.param.lastIndex = 0;
+                        if (!check.param.test(value) && !URL.canParse(value)) {
+                            return false;
+                        }
+                        break;
+                }
+            }
+        }
+
+        return true;
+    }
+    override _canChangeInput(): boolean {
+        return false;
+    }
+    override _containsCallback(): boolean {
+        return false;
+    }
     min(length: number): StringSchema {
         if (!Number.isInteger(length) || length < 0) {
             throw new Error('Length must be a non-negative integer.');

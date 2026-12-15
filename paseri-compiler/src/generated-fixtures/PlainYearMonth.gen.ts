@@ -40,9 +40,25 @@ function parsePlainYearMonth(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isPlainYearMonth(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    {
+        if (!(value instanceof Temporal.PlainYearMonth)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 const _schema: StandardSchemaV1<unknown, Temporal.PlainYearMonth> & {
     safeParse: typeof safeParsePlainYearMonth;
     parse: typeof parsePlainYearMonth;
+    is: typeof _isPlainYearMonth;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, Temporal.PlainYearMonth>>({
         version: 1,
@@ -64,7 +80,8 @@ const _schema: StandardSchemaV1<unknown, Temporal.PlainYearMonth> & {
         }
     }),
     safeParse: safeParsePlainYearMonth,
-    parse: parsePlainYearMonth
+    parse: parsePlainYearMonth,
+    is: _isPlainYearMonth
 };
 
 export { _schema as PlainYearMonth };

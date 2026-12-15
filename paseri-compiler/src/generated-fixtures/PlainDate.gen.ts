@@ -49,9 +49,32 @@ function parsePlainDate(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isPlainDate(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    {
+        if (!(value instanceof Temporal.PlainDate)) {
+            return false;
+        }
+        const _iso3 = value.calendarId === "iso8601";
+        if (!(_iso3 ? value.year > 2020 || value.year === 2020 && (value.month > 1 || value.month === 1 && value.day >= 1) : Temporal.PlainDate.compare(value, _bound2) >= 0)) {
+            return false;
+        }
+        if (!(_iso3 ? value.year < 2020 || value.year === 2020 && (value.month < 1 || value.month === 1 && value.day <= 1) : Temporal.PlainDate.compare(value, _bound2) <= 0)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 const _schema: StandardSchemaV1<unknown, Temporal.PlainDate> & {
     safeParse: typeof safeParsePlainDate;
     parse: typeof parsePlainDate;
+    is: typeof _isPlainDate;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, Temporal.PlainDate>>({
         version: 1,
@@ -73,7 +96,8 @@ const _schema: StandardSchemaV1<unknown, Temporal.PlainDate> & {
         }
     }),
     safeParse: safeParsePlainDate,
-    parse: parsePlainDate
+    parse: parsePlainDate,
+    is: _isPlainDate
 };
 
 export { _schema as PlainDate };

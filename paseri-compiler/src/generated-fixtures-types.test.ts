@@ -16,6 +16,8 @@ import type { Duration } from './generated-fixtures/Duration.gen.ts';
 import type { EnumNumber } from './generated-fixtures/EnumNumber.gen.ts';
 import type { EnumString } from './generated-fixtures/EnumString.gen.ts';
 import type { Instant } from './generated-fixtures/Instant.gen.ts';
+import type { LazyJsonValue } from './generated-fixtures/LazyJsonValue.gen.ts';
+import type { LazyRecordTree } from './generated-fixtures/LazyRecordTree.gen.ts';
 import type { LazyRecursive } from './generated-fixtures/LazyRecursive.gen.ts';
 import type { LiteralBigint } from './generated-fixtures/LiteralBigint.gen.ts';
 import type { LiteralNumber } from './generated-fixtures/LiteralNumber.gen.ts';
@@ -59,6 +61,12 @@ import { toSource } from './toSource.ts';
 
 type Node = { value: string; next?: Node | undefined };
 const recursive: p.Schema<Node> = p.lazy(() => p.object({ value: p.string(), next: recursive.optional() }));
+type RecordTree = number | { [key: string]: RecordTree };
+const recordTree: p.Schema<RecordTree> = p.lazy(() => p.union(p.number(), p.record(recordTree)));
+type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
+const jsonValue: p.Schema<JsonValue> = p.lazy(() =>
+    p.union(p.string(), p.number(), p.boolean(), p.null(), p.array(jsonValue), p.record(jsonValue)),
+);
 const temporalBound = Temporal.PlainDate.from('2020-01-01');
 
 const schemas = {
@@ -105,6 +113,8 @@ const schemas = {
     Refine: p.number().refine((value) => value > 0, { code: 'positive' }),
     Chain: p.string().chain(p.number(), (value) => ({ ok: true, value: Number(value) })),
     LazyRecursive: recursive,
+    LazyRecordTree: recordTree,
+    LazyJsonValue: jsonValue,
     Instant: p.instant(),
     Duration: p.duration(),
     PlainDate: p.plainDate().min(temporalBound).max(temporalBound),
@@ -162,6 +172,8 @@ type Generated = {
     Refine: SuccessValue<ReturnType<(typeof Refine)['safeParse']>>;
     Chain: SuccessValue<ReturnType<(typeof Chain)['safeParse']>>;
     LazyRecursive: SuccessValue<ReturnType<(typeof LazyRecursive)['safeParse']>>;
+    LazyRecordTree: SuccessValue<ReturnType<(typeof LazyRecordTree)['safeParse']>>;
+    LazyJsonValue: SuccessValue<ReturnType<(typeof LazyJsonValue)['safeParse']>>;
     Instant: SuccessValue<ReturnType<(typeof Instant)['safeParse']>>;
     Duration: SuccessValue<ReturnType<(typeof Duration)['safeParse']>>;
     PlainDate: SuccessValue<ReturnType<(typeof PlainDate)['safeParse']>>;
@@ -234,6 +246,8 @@ describe('generated fixtures — result.value type', () => {
         expectTypeOf<Generated['Refine']>().toEqualTypeOf<Inferred['Refine']>();
         expectTypeOf<Generated['Chain']>().toEqualTypeOf<Inferred['Chain']>();
         expectTypeOf<Generated['LazyRecursive']>().toEqualTypeOf<Inferred['LazyRecursive']>();
+        expectTypeOf<Generated['LazyRecordTree']>().toEqualTypeOf<Inferred['LazyRecordTree']>();
+        expectTypeOf<Generated['LazyJsonValue']>().toEqualTypeOf<Inferred['LazyJsonValue']>();
         expectTypeOf<Generated['Instant']>().toEqualTypeOf<Inferred['Instant']>();
         expectTypeOf<Generated['Duration']>().toEqualTypeOf<Inferred['Duration']>();
         expectTypeOf<Generated['PlainDate']>().toEqualTypeOf<Inferred['PlainDate']>();

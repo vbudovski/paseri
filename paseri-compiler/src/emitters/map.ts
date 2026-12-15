@@ -36,15 +36,108 @@ import {
     nestExpression,
     successPayload,
 } from '../issues.ts';
-import { freshIdentifier, type Sink, type State } from '../state.ts';
+import { containsCallback } from '../reject-support.ts';
+import { freshIdentifier, type RejectSink, type Sink, type State } from '../state.ts';
 import { emitValidation } from '../toSource.ts';
-import { emitDuplicateKeyCheck } from './_collection-checks.ts';
+import {
+    boundCondition,
+    emitChangedValueDeclarations,
+    emitChangedValueValidation,
+    emitDuplicateKeyCheck,
+    emitFullValidationCheck,
+    emitSeenCheck,
+} from './_collection-checks.ts';
+import { subtreeHasRef } from './object/outline.ts';
+import { refineReadsChangedValue } from './refine/index.ts';
 
 const { factory } = ts;
 
 type MapIR = Extract<IR, { kind: 'map' }>;
 
+/** `for (const [key, value] of map) { body }`, the entry loop both sink forms share. */
+function entryLoop(
+    keyIdentifier: ts.Identifier,
+    entryValueIdentifier: ts.Identifier,
+    valueExpression: ts.Expression,
+    body: ts.Statement[],
+): ts.Statement {
+    const pairPattern = factory.createArrayBindingPattern([
+        factory.createBindingElement(undefined, undefined, keyIdentifier),
+        factory.createBindingElement(undefined, undefined, entryValueIdentifier),
+    ]);
+    return factory.createForOfStatement(
+        undefined,
+        factory.createVariableDeclarationList([factory.createVariableDeclaration(pairPattern)], ts.NodeFlags.Const),
+        valueExpression,
+        block(body),
+    );
+}
+
+/**
+ * Reject-sink map check: the size bounds, then each key and value under the same sink, building no output. Keys that
+ * can change also need the full validation, as the runtime's `is` does. When the key or value reaches a refine, chain
+ * or ref each key is validated alone for the value it changes to, which must not repeat an earlier key, and each value
+ * is checked once, since checking first would run their callbacks twice, or check each level of recursion once for
+ * every level above it.
+ */
+function emitMapReject(ir: MapIR, valueExpression: ts.Expression, sink: RejectSink, state: State): ts.Statement[] {
+    const bodyStatements: ts.Statement[] = ir.checks.map((check) =>
+        ifStatement(not(boundCondition(check, property(valueExpression, 'size'))), [sink.failure]),
+    );
+    const keyModifies = modifies(ir.key, state);
+    const entryReachesCallbackOrRef =
+        containsCallback(ir.key, state) ||
+        containsCallback(ir.value, state) ||
+        subtreeHasRef(ir.key) ||
+        subtreeHasRef(ir.value);
+    if (keyModifies && entryReachesCallbackOrRef) {
+        const keyIdentifier = freshIdentifier(state, 'key');
+        const entryValueIdentifier = freshIdentifier(state, 'value');
+        const seenIdentifier = freshIdentifier(state, 'seenKeys');
+        const countIdentifier = freshIdentifier(state, 'count');
+        const issueIdentifier = freshIdentifier(state, 'issue');
+        const changedIdentifier = freshIdentifier(state, 'changedKey');
+        bodyStatements.push(
+            ...emitChangedValueDeclarations(seenIdentifier, countIdentifier, issueIdentifier),
+            entryLoop(keyIdentifier, entryValueIdentifier, valueExpression, [
+                ...emitChangedValueValidation(ir.key, keyIdentifier, changedIdentifier, issueIdentifier, sink, state),
+                ...emitValidation(ir.value, entryValueIdentifier, sink, state),
+                ...emitSeenCheck(seenIdentifier, countIdentifier, changedIdentifier, sink),
+            ]),
+        );
+    } else {
+        const keyIdentifier = freshIdentifier(state, 'key');
+        const entryValueIdentifier = freshIdentifier(state, 'value');
+        bodyStatements.push(
+            entryLoop(keyIdentifier, entryValueIdentifier, valueExpression, [
+                ...emitValidation(ir.key, keyIdentifier, sink, state),
+                ...emitValidation(ir.value, entryValueIdentifier, sink, state),
+            ]),
+        );
+        if (keyModifies) {
+            bodyStatements.push(
+                ...emitFullValidationCheck(
+                    (accumulateSink) => emitMap(ir, valueExpression, accumulateSink, state),
+                    sink,
+                    state,
+                ),
+            );
+        }
+    }
+    return [
+        emitTypeCheckedBlock(
+            instanceOf(valueExpression, identifier('Map')),
+            leafExpression('invalid_type', { expected: stringLiteral('Map') }),
+            bodyStatements,
+            sink,
+        ),
+    ];
+}
+
 function emitMap(ir: MapIR, valueExpression: ts.Expression, sink: Sink, state: State): ts.Statement[] {
+    if (sink.kind === 'reject') {
+        return emitMapReject(ir, valueExpression, sink, state);
+    }
     const keyCanModify = modifies(ir.key, state);
     const valueCanModify = modifies(ir.value, state);
     const entryCanModify = keyCanModify || valueCanModify;
@@ -64,11 +157,7 @@ function emitMap(ir: MapIR, valueExpression: ts.Expression, sink: Sink, state: S
     }
 
     for (const check of ir.checks) {
-        const sizeExpression = property(valueExpression, 'size');
-        const condition =
-            check.name === 'min'
-                ? binary(sizeExpression, ts.SyntaxKind.GreaterThanEqualsToken, numericLiteral(check.value))
-                : binary(sizeExpression, ts.SyntaxKind.LessThanEqualsToken, numericLiteral(check.value));
+        const condition = boundCondition(check, property(valueExpression, 'size'));
         const code = check.name === 'min' ? 'too_short' : 'too_long';
         bodyStatements.push(
             ifStatement(not(condition), [
@@ -122,9 +211,18 @@ function emitMap(ir: MapIR, valueExpression: ts.Expression, sink: Sink, state: S
             letStatement(valueIsModifiedIdentifier, undefined, falseLiteral),
         );
     }
+    // A refine over a changing key or value predicates the binding it gets, so it needs the one the change lands in.
+    const keyValue =
+        modifiedKeyIdentifier !== undefined && refineReadsChangedValue(ir.key, state)
+            ? modifiedKeyIdentifier
+            : childKeyIdentifier;
+    const entryValue =
+        modifiedValueIdentifier !== undefined && refineReadsChangedValue(ir.value, state)
+            ? modifiedValueIdentifier
+            : childValueIdentifier;
     loopBody.push(
-        ...emitValidation(ir.key, childKeyIdentifier, keySink, state),
-        ...emitValidation(ir.value, childValueIdentifier, valueSink, state),
+        ...emitValidation(ir.key, keyValue, keySink, state),
+        ...emitValidation(ir.value, entryValue, valueSink, state),
     );
 
     const childFailedBranch: ts.Statement[] = [];
@@ -234,22 +332,13 @@ function emitMap(ir: MapIR, valueExpression: ts.Expression, sink: Sink, state: S
     }
     loopBody.push(postValidationStatement, expressionStatement(postfixIncrement(indexIdentifier)));
 
-    const pairPattern = factory.createArrayBindingPattern([
-        factory.createBindingElement(undefined, undefined, childKeyIdentifier),
-        factory.createBindingElement(undefined, undefined, childValueIdentifier),
-    ]);
-    const entryLoop = factory.createForOfStatement(
-        undefined,
-        factory.createVariableDeclarationList([factory.createVariableDeclaration(pairPattern)], ts.NodeFlags.Const),
-        valueExpression,
-        block(loopBody),
-    );
+    const entryValidationLoop = entryLoop(childKeyIdentifier, childValueIdentifier, valueExpression, loopBody);
     // Mirror the runtime: a failed size bound short-circuits before entry validation, so the issue carries only the
     // single too_short/too_long leaf rather than that leaf plus a per-entry issue for every invalid entry.
     if (ir.checks.length > 0) {
-        bodyStatements.push(ifStatement(equals(issueIdentifier, undefinedExpression), [entryLoop]));
+        bodyStatements.push(ifStatement(equals(issueIdentifier, undefinedExpression), [entryValidationLoop]));
     } else {
-        bodyStatements.push(entryLoop);
+        bodyStatements.push(entryValidationLoop);
     }
 
     bodyStatements.push(

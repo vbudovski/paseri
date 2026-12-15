@@ -38,9 +38,23 @@ function parseLiteralNumber(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isLiteralNumber(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    if (!(value === 5)) {
+        return false;
+    }
+    return true;
+}
+
 const _schema: StandardSchemaV1<unknown, 5> & {
     safeParse: typeof safeParseLiteralNumber;
     parse: typeof parseLiteralNumber;
+    is: typeof _isLiteralNumber;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, 5>>({
         version: 1,
@@ -62,7 +76,8 @@ const _schema: StandardSchemaV1<unknown, 5> & {
         }
     }),
     safeParse: safeParseLiteralNumber,
-    parse: parseLiteralNumber
+    parse: parseLiteralNumber,
+    is: _isLiteralNumber
 };
 
 export { _schema as LiteralNumber };

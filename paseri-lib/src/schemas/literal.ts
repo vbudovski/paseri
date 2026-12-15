@@ -39,6 +39,21 @@ class LiteralSchema<OutputType extends LiteralType> extends Schema<OutputType> {
         }
         return this.issues.INVALID_VALUE;
     }
+    override _is(value: unknown, _depth: number, _maxDepth: number): boolean {
+        if (value === this._value) {
+            return true;
+        }
+        if (typeof this._value === 'number' && Number.isNaN(this._value) && Number.isNaN(value)) {
+            return true;
+        }
+        return false;
+    }
+    override _canChangeInput(): boolean {
+        return false;
+    }
+    override _containsCallback(): boolean {
+        return false;
+    }
     get value(): OutputType {
         return this._value;
     }

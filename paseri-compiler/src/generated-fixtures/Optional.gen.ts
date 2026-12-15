@@ -45,9 +45,29 @@ function parseOptional(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isOptional(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    if (value !== undefined) {
+        {
+            if (!(typeof value === "string")) {
+                return false;
+            }
+        }
+    }
+    else {
+    }
+    return true;
+}
+
 const _schema: StandardSchemaV1<unknown, string | undefined> & {
     safeParse: typeof safeParseOptional;
     parse: typeof parseOptional;
+    is: typeof _isOptional;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, string | undefined>>({
         version: 1,
@@ -69,7 +89,8 @@ const _schema: StandardSchemaV1<unknown, string | undefined> & {
         }
     }),
     safeParse: safeParseOptional,
-    parse: parseOptional
+    parse: parseOptional,
+    is: _isOptional
 };
 
 export { _schema as Optional };

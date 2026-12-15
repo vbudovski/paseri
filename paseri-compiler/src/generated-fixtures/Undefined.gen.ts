@@ -38,9 +38,23 @@ function parseUndefined(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isUndefined(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    if (!(value === undefined)) {
+        return false;
+    }
+    return true;
+}
+
 const _schema: StandardSchemaV1<unknown, undefined> & {
     safeParse: typeof safeParseUndefined;
     parse: typeof parseUndefined;
+    is: typeof _isUndefined;
 } = {
     "~standard": Object.freeze<StandardSchemaV1.Props<unknown, undefined>>({
         version: 1,
@@ -62,7 +76,8 @@ const _schema: StandardSchemaV1<unknown, undefined> & {
         }
     }),
     safeParse: safeParseUndefined,
-    parse: parseUndefined
+    parse: parseUndefined,
+    is: _isUndefined
 };
 
 export { _schema as Undefined };
