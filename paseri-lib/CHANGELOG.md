@@ -1,5 +1,17 @@
 # @paseri/paseri
 
+## 1.11.0
+
+### Minor Changes
+
+- 5b93f22: Schemas have an `is` method that returns `true` or `false` for a value. It returns the same answer as `safeParse(value).ok`. It does not narrow the type.
+
+### Patch Changes
+
+- a76b85b: `parse` and `safeParse` no longer throw a `TypeError` when called on their own, as in `const { parse } = schema` or `promise.then(schema.parse)`. Overriding either as a method in a subclass is now a type error.
+- 7e8c7b2: `.merge()` with an index-signature shape types fields it may override as a union of both types. `p.literal()` no longer accepts a union of literals, such as a whole enum.
+- a76b85b: `~standard` no longer skips a schema's checks, or throws `TypeError: self._parse is not a function`, after it has been read from a schema class prototype.
+
 ## 1.10.1
 
 ### Patch Changes

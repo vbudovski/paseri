@@ -1,5 +1,11 @@
 # @paseri/vite-plugin
 
+## 0.4.0
+
+### Minor Changes
+
+- 5b93f22: The Vite plugin supports `.is(x)` on a `.schema.ts` import.
+
 ## 0.3.0
 
 ### Minor Changes
