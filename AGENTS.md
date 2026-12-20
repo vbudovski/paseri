@@ -34,4 +34,4 @@
 - A change to a hot validation path gets a case in `paseri-perf/cases/` if none covers it.
 - The remaining `*.bench.ts` files are for public comparison with Zod and Valita (`runtime-type-benchmarks`, and
   `paseri-compiler/bench/real-world.bench.ts` behind the docs chart) and for tracking a V8 bug
-  (`paseri-lib/bench/object/frozen.bench.ts`). Run them with `deno bench`.
+  (`paseri-lib/bench/object/frozen.bench.ts`). Run them with `deno bench -P`.

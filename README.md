@@ -43,5 +43,5 @@ deno test -P --unstable-unsafe-proto --parallel
 ### Running benchmarks
 
 ```shell
-deno bench
+deno bench -P
 ```

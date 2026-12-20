@@ -30,6 +30,11 @@
       "run": true
     }
   },
+  "bench": {
+    "permissions": {
+      "env": ["TSC_*", "NODE_INSPECTOR_IPC", "VSCODE_INSPECTOR_OPTIONS", "NODE_ENV"]
+    }
+  },
   "publish": {
     "include": ["src", "LICENSE.md", "README.md"],
     "exclude": [
