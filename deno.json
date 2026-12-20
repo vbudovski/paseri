@@ -27,10 +27,12 @@
     "post-publish": "deno run --allow-read --allow-write --allow-run=git,gh bin/post-publish.ts",
     "npm:build": "deno run --allow-read --allow-write=dist --allow-env --allow-run=git bin/build-npm.ts",
     "npm:check": "deno run --allow-read --allow-write --allow-env --allow-sys --allow-run=npm,node bin/check-npm-packages.ts",
-    "npm:publish": "deno run --allow-read --allow-env --allow-run=npm,git bin/publish-npm.ts"
+    "npm:publish": "deno run --allow-read --allow-env --allow-run=npm,git bin/publish-npm.ts",
+    "bench:compare": "deno cache paseri-perf/bin/compare.ts && node paseri-perf/bin/compare.ts",
+    "bench:publish": "deno cache paseri-perf/bin/publish.ts && node paseri-perf/bin/publish.ts"
   },
   "exclude": ["dist/"],
-  "workspace": ["paseri-lib", "paseri-compiler", "paseri-docs", "paseri-vite-plugin"],
+  "workspace": ["paseri-lib", "paseri-compiler", "paseri-docs", "paseri-vite-plugin", "paseri-perf"],
   "test": {
     "permissions": {
       "read": ["bin/lib/__fixtures__"]

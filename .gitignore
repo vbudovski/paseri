@@ -12,3 +12,6 @@ package.json
 package-lock.json
 
 .claude/
+
+# Throwaway measurement folders written by paseri-perf.
+paseri-perf/.work/
