@@ -193,7 +193,7 @@ describe('choiceFromSelection', () => {
         const choice = choiceFromSelection(selection({ shared: true }));
 
         expect(choice).toEqual({ fullGroups: new Set(), representativeGroups: new Set(ALL_GROUPS) });
-        expect(choice.representativeGroups.size).toBe(15);
+        expect(choice.representativeGroups.size).toBe(16);
     });
 
     it('runs the full area groups and the other representative groups for both', () => {
@@ -203,7 +203,7 @@ describe('choiceFromSelection', () => {
             fullGroups: new Set(['array']),
             representativeGroups: new Set(ALL_GROUPS.filter((group) => group !== 'array')),
         });
-        expect(choice.representativeGroups.size).toBe(14);
+        expect(choice.representativeGroups.size).toBe(15);
     });
 });
 
@@ -229,9 +229,9 @@ describe('groups.json', () => {
         expect(selected).toEqual(new Set(ALL_GROUPS.filter((group) => group !== 'real-world')));
     });
 
-    it('selects array alone for the array schema', async () => {
+    it('selects array and strip for the array schema', async () => {
         expect(selectGroups(['paseri-lib/src/schemas/array.ts'], await realPatterns())).toEqual(
-            selection({ areaGroups: new Set(['array']) }),
+            selection({ areaGroups: new Set(['array', 'strip']) }),
         );
     });
 
@@ -291,16 +291,16 @@ describe('groups.json', () => {
     });
 
     const crossKindFiles: readonly (readonly [string, readonly GroupName[], boolean])[] = [
-        ['paseri-compiler/src/emitters/object/outline.ts', ['object', 'map', 'set', 'union'], false],
-        ['paseri-compiler/src/emitters/object/shape.ts', ['object', 'map', 'set', 'union'], false],
-        ['paseri-compiler/src/emitters/object/common.ts', ['object', 'map', 'set', 'union'], true],
-        ['paseri-compiler/src/emitters/union/discriminator.ts', ['union', 'object', 'map', 'set'], false],
-        ['paseri-compiler/src/emitters/enum.ts', ['primitives', 'union'], false],
-        ['paseri-compiler/src/emitters/string.ts', ['string', 'object', 'map', 'set', 'union'], false],
+        ['paseri-compiler/src/emitters/object/outline.ts', ['object', 'map', 'set', 'union', 'strip'], false],
+        ['paseri-compiler/src/emitters/object/shape.ts', ['object', 'map', 'set', 'union', 'strip'], false],
+        ['paseri-compiler/src/emitters/object/common.ts', ['object', 'map', 'set', 'union', 'strip'], true],
+        ['paseri-compiler/src/emitters/union/discriminator.ts', ['union', 'object', 'map', 'set', 'strip'], false],
+        ['paseri-compiler/src/emitters/enum.ts', ['primitives', 'union', 'strip'], false],
+        ['paseri-compiler/src/emitters/string.ts', ['string', 'object', 'map', 'set', 'union', 'strip'], false],
         ['paseri-compiler/src/emitters/refine/index.ts', ['refine-chain', 'object', 'map', 'set', 'union'], true],
         ['paseri-compiler/src/emitters/refine/callback.ts', ['refine-chain', 'object', 'map', 'set', 'union'], true],
-        ['paseri-lib/src/schemas/object.ts', ['object', 'union'], false],
-        ['paseri-lib/src/schemas/literal.ts', ['primitives', 'union'], false],
+        ['paseri-lib/src/schemas/object.ts', ['object', 'union', 'strip'], false],
+        ['paseri-lib/src/schemas/literal.ts', ['primitives', 'union', 'strip'], false],
         ['paseri-lib/src/introspect/_callback.ts', ['refine-chain'], false],
     ];
     for (const [file, groups, shared] of crossKindFiles) {

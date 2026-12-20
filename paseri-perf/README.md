@@ -64,7 +64,7 @@ What it measures:
 
 ### Groups
 
-There are 328 cases. A target is `runtime` (the schema's own methods) or `compiled` (the module `@paseri/compiler`
+There are 442 cases. A target is `runtime` (the schema's own methods) or `compiled` (the module `@paseri/compiler`
 generates). Entry points are `safeParse`, `parse`, `is` and `standard` (`~standard.validate`). The scenario of the
 retired `standard-schema.bench.ts` runs as the `standard` entry point on `object/strict-flat`, with that case's
 `{ id, name, active }` schema.
@@ -79,6 +79,7 @@ retired `standard-schema.bench.ts` runs as the `standard` entry point on `object
 | `map`          | 10    | a map of strings to numbers                                                          |
 | `union`        | 22    | a discriminated union, a regular union of objects and a union of ten string literals |
 | `lazy`         | 16    | a tree nested 200 deep; a category tree                                              |
+| `strip`        | 114   | strip objects inside arrays, tuples, records, sets, maps, a union and a lazy tree    |
 | `string`       | 72    | one per string validator (17)                                                        |
 | `number`       | 32    | `finite`, `gt`, `gte`, `int`, `lt`, `lte`, `safe`                                    |
 | `bigint`       | 20    | `gt`, `gte`, `lt`, `lte`                                                             |
@@ -87,7 +88,7 @@ retired `standard-schema.bench.ts` runs as the `standard` entry point on `object
 | `temporal`     | 14    | `Date` and the eight Temporal types in one object                                    |
 | `real-world`   | 14    | an order, which also holds the control case                                          |
 
-Each group marks 2 or 3 cases as its representative set, 33 in all.
+Each group marks 2 or 3 cases as its representative set, 35 in all.
 
 ### How groups are chosen
 
@@ -347,8 +348,8 @@ Cases are data in `cases/<group>.ts`. A definition has:
 
 - `group` and `name` (lowercase words joined by hyphens). The compiled module's name is built from both.
 - `schema`: a function that builds the schema.
-- `matrix`: `standard`, `extra-keys` (strip and passthrough objects) or `validator` (string, number and bigint
-  validators).
+- `matrix`: `standard`, `extra-keys` (schemas holding a strip or passthrough object) or `validator` (string, number
+  and bigint validators).
 - `inputs`: `valid`; `invalid`, failing at its last field or member; `extraKeys` for `extra-keys`; and optionally
   `invalidEarly`, failing at its start, to measure `is`'s early exit.
 - Optionally `representative`, a list of keys such as `runtime/safeParse/valid`, and `includeIsAndStandard: true`.
@@ -377,7 +378,7 @@ the lookup for derived shapes is what it measures.
 passes, `is` rejects the early input, and the schema compiles. For an object, array, set or map input, every issue from
 the invalid input lies on its last key or member at each level, and an issue from the early input on its first. Names
 are lowercase words joined by hyphens, and the matrix fits the schema: `validator` for string, number and bigint
-schemas, `extra-keys` for strip and passthrough objects (also under a refine or chain). Case files import only
+schemas, `extra-keys` for schemas holding a strip or passthrough object at any depth. Case files import only
 `@paseri/paseri` and `./_definition.ts`, and build no object key by key. It also checks that each group has 2 or 3
 representative cases and exactly one definition with `includeIsAndStandard`, that only the object, array and
 refine-chain groups have early-rejection input, and that the control case exists. Two checks keep the cases for derived

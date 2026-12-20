@@ -27,17 +27,39 @@ function caseFiles(): string[] {
         .sort();
 }
 
-function acceptsExtraKeys(node: IR): boolean {
-    if (node.kind === 'object') {
-        return node.mode === 'strip' || node.mode === 'passthrough';
+function holdsLooseObject(node: IR, named: Readonly<Record<string, IR>>, visited: Set<string>): boolean {
+    const holds = (child: IR): boolean => holdsLooseObject(child, named, visited);
+    switch (node.kind) {
+        case 'object':
+            return node.mode === 'strip' || node.mode === 'passthrough' || Object.values(node.fields).some(holds);
+        case 'array':
+        case 'set':
+        case 'record':
+            return holds(node.element);
+        case 'tuple':
+            return node.elements.some(holds);
+        case 'map':
+            return holds(node.key) || holds(node.value);
+        case 'union':
+            return node.members.some(holds);
+        case 'optional':
+        case 'nullable':
+        case 'default':
+        case 'refine':
+            return holds(node.inner);
+        case 'chain':
+            return holds(node.from);
+        case 'ref': {
+            const target = named[node.name];
+            if (visited.has(node.name) || target === undefined) {
+                return false;
+            }
+            visited.add(node.name);
+            return holds(target);
+        }
+        default:
+            return false;
     }
-    if (node.kind === 'refine') {
-        return acceptsExtraKeys(node.inner);
-    }
-    if (node.kind === 'chain') {
-        return acceptsExtraKeys(node.from);
-    }
-    return false;
 }
 
 // Objects built key by key get a different hidden class from a literal, and delete or a long loop turns them into
@@ -236,11 +258,11 @@ function issuePaths(definition: SchemaDefinition, input: unknown): (readonly Pro
 }
 
 function fittingMatrix(definition: SchemaDefinition): SchemaDefinition['matrix'] {
-    const { entry } = definition.schema().toIR();
+    const { entry, named } = definition.schema().toIR();
     if (VALIDATOR_KINDS.has(entry.kind)) {
         return 'validator';
     }
-    if (acceptsExtraKeys(entry)) {
+    if (holdsLooseObject(entry, named, new Set())) {
         return 'extra-keys';
     }
     return 'standard';
@@ -296,7 +318,7 @@ describe('definitions', () => {
     it('names each definition with lowercase words joined by hyphens', () => {
         expect(definitions.map((definition) => definition.name).filter((name) => !CASE_NAME.test(name))).toEqual([]);
     });
-    it('uses validator for string, number and bigint schemas and extra-keys for strip and passthrough objects', () => {
+    it('uses validator for string, number and bigint schemas and extra-keys for any holding a strip or passthrough object', () => {
         const misfits = definitions
             .filter((definition) => definition.matrix !== fittingMatrix(definition))
             .map(
