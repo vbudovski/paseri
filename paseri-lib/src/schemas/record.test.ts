@@ -75,6 +75,84 @@ it('returns new value when child is modified', () => {
     }
 });
 
+it('keeps every entry of a record nested in a strip container', () => {
+    const schema = p.object({ groups: p.array(p.record(p.object({ id: p.number() }).strip())) }).strip();
+
+    fc.assert(
+        fc.property(
+            fc.array(
+                fc.dictionary(fc.stringMatching(/^[a-z]{1,6}$/), fc.record({ id: fc.integer(), dirty: fc.boolean() })),
+            ),
+            (groups) => {
+                const data = {
+                    groups: groups.map((group) =>
+                        Object.fromEntries(
+                            Object.entries(group).map(([key, { id, dirty }]) => [
+                                key,
+                                dirty ? { id, extra: true } : { id },
+                            ]),
+                        ),
+                    ),
+                };
+                const expected = {
+                    groups: groups.map((group) =>
+                        Object.fromEntries(Object.entries(group).map(([key, { id }]) => [key, { id }])),
+                    ),
+                };
+
+                const result = schema.safeParse(data);
+                if (result.ok) {
+                    expect(result.value).toEqual(expected);
+                } else {
+                    expect(result.ok).toBeTruthy();
+                }
+            },
+        ),
+    );
+});
+
+it('drops extras from a strip object around a record and from its entries', () => {
+    const schema = p
+        .object({
+            meta: p.object({ revision: p.number(), members: p.record(p.object({ id: p.number() }).strip()) }).strip(),
+        })
+        .strip();
+
+    fc.assert(
+        fc.property(
+            fc.boolean(),
+            fc.dictionary(fc.stringMatching(/^[a-z]{1,6}$/), fc.record({ id: fc.integer(), dirty: fc.boolean() })),
+            (metaDirty, members) => {
+                const data = {
+                    meta: {
+                        revision: 1,
+                        members: Object.fromEntries(
+                            Object.entries(members).map(([key, { id, dirty }]) => [
+                                key,
+                                dirty ? { id, extra: true } : { id },
+                            ]),
+                        ),
+                        ...(metaDirty ? { extra: true } : {}),
+                    },
+                };
+                const expected = {
+                    meta: {
+                        revision: 1,
+                        members: Object.fromEntries(Object.entries(members).map(([key, { id }]) => [key, { id }])),
+                    },
+                };
+
+                const result = schema.safeParse(data);
+                if (result.ok) {
+                    expect(result.value).toEqual(expected);
+                } else {
+                    expect(result.ok).toBeTruthy();
+                }
+            },
+        ),
+    );
+});
+
 it('returns new value when a __proto__ entry is modified', () => {
     // Regression: the modified entry was assigned into the internal accumulator's __proto__ slot in
     // Annex B environments (Node/browsers, Deno with --unstable-unsafe-proto) and was lost.
@@ -166,6 +244,27 @@ it('rejects invalid values with Object.prototype key names', () => {
                 expect(result.messages()).toEqual([{ path: [key], message: 'invalid_type' }]);
             } else {
                 expect(result.ok).toBeFalsy();
+            }
+        }),
+    );
+});
+
+it('keeps the symbol keys of a record whose entries are stripped', () => {
+    const marker = Symbol('marker');
+    const member = p.object({ id: p.number() }).strip();
+    const flat = p.object({ rec: p.record(member) }).strip();
+    const nested = p.object({ rec: p.record(p.record(member)) }).strip();
+
+    fc.assert(
+        fc.property(fc.integer(), fc.boolean(), (id, dirty) => {
+            const entry = dirty ? { id, extra: 1 } : { id };
+            const fromFlat = flat.safeParse({ rec: { a: entry, [marker]: 5 } });
+            const fromNested = nested.safeParse({ rec: { group: { a: entry }, [marker]: 5 } });
+            if (fromFlat.ok && fromNested.ok) {
+                expect(Reflect.get(fromFlat.value.rec, marker)).toBe(5);
+                expect(Reflect.get(fromNested.value.rec, marker)).toBe(5);
+            } else {
+                expect([fromFlat.ok, fromNested.ok]).toEqual([true, true]);
             }
         }),
     );

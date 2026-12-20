@@ -196,6 +196,25 @@ function _validateObjectStripDefault(value: unknown, options?: {
     return _slowObjectStripDefault(value, options);
 }
 
+function _directParseObjectStripDefault(value: unknown, options?: {
+    maxDepth?: number;
+}): {
+    "host": string;
+    "port": number;
+} | undefined {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    if (isPlainObject(value) && typeof value["host"] === "string" && (value["port"] === undefined || typeof value["port"] === "number" && !(Number.isNaN(value["port"])))) {
+        return { host: (value as Record<PropertyKey, unknown>)["host"], port: (value as Record<PropertyKey, unknown>)["port"] === undefined ? _default0 : (value as Record<PropertyKey, unknown>)["port"] } as {
+            "host": string;
+            "port": number;
+        };
+    }
+    return undefined;
+}
+
 function safeParseObjectStripDefault(value: unknown, options?: {
     maxDepth?: number;
 }): ParseResult<{
@@ -221,11 +240,30 @@ function parseObjectStripDefault(value: unknown, options?: {
     "host": string;
     "port": number;
 } {
-    const result = safeParseObjectStripDefault(value, options);
-    if (result.ok) {
+    const direct = _directParseObjectStripDefault(value, options);
+    if (direct !== undefined) {
+        return direct;
+    }
+    return _parseSlowObjectStripDefault(value, options);
+}
+
+function _parseSlowObjectStripDefault(value: unknown, options?: {
+    maxDepth?: number;
+}): {
+    "host": string;
+    "port": number;
+} {
+    const result = _slowObjectStripDefault(value, options);
+    if (result === undefined) {
+        return value as {
+            "host": string;
+            "port": number;
+        };
+    }
+    if (isParseSuccess(result)) {
         return result.value;
     }
-    throw new PaseriError(result.issue);
+    throw new PaseriError(result);
 }
 
 function _isObjectStripDefault(value: unknown, options?: {

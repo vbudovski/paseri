@@ -190,6 +190,17 @@ interface State {
      */
     reconstructingStrip: boolean;
     /**
+     * Whether the entry being shaped builds an output value from the reconstructed fields (`safeParse` and the direct
+     * parse), not just an answer (`is`). Only then is a reconstructed tuple, Set or Map rebuilt as a plain one.
+     */
+    rebuildingStripValue: boolean;
+    /** Whether a strip field's exact check is being shaped, so its extras checks set `extrasFailedFlag` when they fail. */
+    noteExtrasFailure: boolean;
+    /** How many extras checks have been shaped to set the flag, so a field can tell whether its own check sets it. */
+    notedExtrasChecks: number;
+    /** The module-level flag an exact check's failed extras check sets, declared on first use. */
+    extrasFailedFlag: ts.Identifier | undefined;
+    /**
      * Identifiers the generated module already binds — runtime helpers, the internal import, the entry/slow functions,
      * and named (lazy) graph entries. A refine/chain callback whose resolved free identifier would clash with one of
      * these is rejected (`ResolutionError`) rather than emitted, since a clash is otherwise a duplicate-binding
@@ -224,6 +235,10 @@ function makeState(trustedBareSpecifiers: ReadonlySet<string> = new Set()): Stat
         refShapeUses: 0,
         shapeInexactMarks: 0,
         reconstructingStrip: false,
+        rebuildingStripValue: false,
+        noteExtrasFailure: false,
+        notedExtrasChecks: 0,
+        extrasFailedFlag: undefined,
         reservedIdentifiers: new Set(),
     };
 }

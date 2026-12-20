@@ -382,3 +382,25 @@ describe('findDiscriminator', () => {
         });
     });
 });
+
+it('takes the first matching member when it fills a default, inside a strip object', () => {
+    const schema = p
+        .object({
+            choice: p.union(
+                p.object({ a: p.string(), b: p.string().optional().default('x') }).strip(),
+                p.object({ a: p.string() }).strip(),
+            ),
+        })
+        .strip();
+
+    fc.assert(
+        fc.property(fc.string(), (a) => {
+            const result = schema.safeParse({ choice: { a } });
+            if (result.ok) {
+                expect(result.value).toEqual({ choice: { a, b: 'x' } });
+            } else {
+                expect(result.ok).toBeTruthy();
+            }
+        }),
+    );
+});

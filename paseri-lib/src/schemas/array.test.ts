@@ -334,3 +334,24 @@ it('reports invalid elements after a modified element', () => {
         expect(result.ok).toBeFalsy();
     }
 });
+
+it('keeps an Array subclass inside a strip object', () => {
+    class Items extends Array<unknown> {}
+    const schema = p
+        .object({ items: p.array(p.object({ id: p.number(), note: p.string().optional() }).strip()) })
+        .strip();
+
+    fc.assert(
+        fc.property(fc.array(fc.record({ id: fc.integer(), dirty: fc.boolean() })), (entries) => {
+            const items = Items.from(entries.map(({ id, dirty }) => (dirty ? { id, extra: 1 } : { id })));
+
+            const result = schema.safeParse({ items });
+            if (result.ok) {
+                expect(result.value.items).toBeInstanceOf(Items);
+                expect([...result.value.items]).toEqual(entries.map(({ id }) => ({ id })));
+            } else {
+                expect(result.ok).toBeTruthy();
+            }
+        }),
+    );
+});

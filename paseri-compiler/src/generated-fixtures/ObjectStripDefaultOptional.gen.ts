@@ -356,6 +356,43 @@ function _validateObjectStripDefaultOptional(value: unknown, options?: {
     return _slowObjectStripDefaultOptional(value, options);
 }
 
+function _directParseObjectStripDefaultOptional(value: unknown, options?: {
+    maxDepth?: number;
+}): {
+    "id": number;
+    "note"?: string | undefined;
+    "tag"?: (string | undefined) | null;
+    "rank"?: number | undefined;
+    "flag"?: boolean | undefined;
+    "count": number;
+} | undefined {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    if (isPlainObject(value) && (typeof value["id"] === "number" && !(Number.isNaN(value["id"]))) && (value["note"] === undefined || typeof value["note"] === "string") && (value["tag"] === null || (value["tag"] === undefined || typeof value["tag"] === "string")) && (!("rank" in (value as Record<PropertyKey, unknown>)) || (value["rank"] === undefined || typeof value["rank"] === "number" && !(Number.isNaN(value["rank"]))) && _refine1(value["rank"] as number | undefined)) && (value["flag"] === undefined || typeof value["flag"] === "boolean") && (value["count"] === undefined || typeof value["count"] === "number" && !(Number.isNaN(value["count"])))) {
+        const _out25: Record<PropertyKey, unknown> = ("note" in (value as Record<PropertyKey, unknown>) ? { id: (value as Record<PropertyKey, unknown>)["id"], note: (value as Record<PropertyKey, unknown>)["note"], count: (value as Record<PropertyKey, unknown>)["count"] === undefined ? _default0 : (value as Record<PropertyKey, unknown>)["count"] } : { id: (value as Record<PropertyKey, unknown>)["id"], count: (value as Record<PropertyKey, unknown>)["count"] === undefined ? _default0 : (value as Record<PropertyKey, unknown>)["count"] });
+        if ("tag" in (value as Record<PropertyKey, unknown>)) {
+            _out25["tag"] = (value as Record<PropertyKey, unknown>)["tag"];
+        }
+        if ("rank" in (value as Record<PropertyKey, unknown>)) {
+            _out25["rank"] = (value as Record<PropertyKey, unknown>)["rank"];
+        }
+        if ("flag" in (value as Record<PropertyKey, unknown>)) {
+            _out25["flag"] = (value as Record<PropertyKey, unknown>)["flag"];
+        }
+        return _out25 as {
+            "id": number;
+            "note"?: string | undefined;
+            "tag"?: (string | undefined) | null;
+            "rank"?: number | undefined;
+            "flag"?: boolean | undefined;
+            "count": number;
+        };
+    }
+    return undefined;
+}
+
 function safeParseObjectStripDefaultOptional(value: unknown, options?: {
     maxDepth?: number;
 }): ParseResult<{
@@ -393,11 +430,38 @@ function parseObjectStripDefaultOptional(value: unknown, options?: {
     "flag"?: boolean | undefined;
     "count": number;
 } {
-    const result = safeParseObjectStripDefaultOptional(value, options);
-    if (result.ok) {
+    const direct = _directParseObjectStripDefaultOptional(value, options);
+    if (direct !== undefined) {
+        return direct;
+    }
+    return _parseSlowObjectStripDefaultOptional(value, options);
+}
+
+function _parseSlowObjectStripDefaultOptional(value: unknown, options?: {
+    maxDepth?: number;
+}): {
+    "id": number;
+    "note"?: string | undefined;
+    "tag"?: (string | undefined) | null;
+    "rank"?: number | undefined;
+    "flag"?: boolean | undefined;
+    "count": number;
+} {
+    const result = _slowObjectStripDefaultOptional(value, options);
+    if (result === undefined) {
+        return value as {
+            "id": number;
+            "note"?: string | undefined;
+            "tag"?: (string | undefined) | null;
+            "rank"?: number | undefined;
+            "flag"?: boolean | undefined;
+            "count": number;
+        };
+    }
+    if (isParseSuccess(result)) {
         return result.value;
     }
-    throw new PaseriError(result.issue);
+    throw new PaseriError(result);
 }
 
 function _isObjectStripDefaultOptional(value: unknown, options?: {

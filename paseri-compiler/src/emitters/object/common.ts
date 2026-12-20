@@ -49,12 +49,12 @@ function safeIdentifier(name: string): string {
 }
 
 /**
- * Whether a strip object's output can be rebuilt as a static-key literal of its validated fields. Excludes optionals
- * (an absent one can't be a literal property), so the literal mirrors the schema's keys exactly and drops unknown
- * ones. Shared so `tryShape`'s extras-check suppression and the reconstruction walk agree on which objects are rebuilt.
+ * Whether a strip object's output can be rebuilt from its validated fields, dropping unknown keys. Objects with
+ * optional fields are rebuilt through a helper that writes only present optional keys. Shared so `tryShape`'s
+ * extras-check suppression and the reconstruction walk agree on which objects are rebuilt.
  */
 function isReconstructableStripObject(ir: FieldIR): boolean {
-    return ir.kind === 'object' && ir.mode === 'strip' && !Object.values(ir.fields).some(isFieldOptional);
+    return ir.kind === 'object' && ir.mode === 'strip';
 }
 
 /**
@@ -112,12 +112,36 @@ const SHAPE_ENTRY_ELIGIBLE_KINDS: Set<IR['kind']> = new Set<IR['kind']>([
     'ref',
 ]);
 
+/** Whether a validated value of this kind holds a reconstructable strip object, so its output is rebuilt. */
+function needsStripReconstruct(ir: FieldIR): boolean {
+    if (ir.kind === 'object') {
+        return isReconstructableStripObject(ir);
+    }
+    if (ir.kind === 'array') {
+        return needsStripReconstruct(ir.element);
+    }
+    if (ir.kind === 'tuple') {
+        return ir.elements.some(needsStripReconstruct);
+    }
+    if (ir.kind === 'record') {
+        return needsStripReconstruct(ir.element);
+    }
+    if (ir.kind === 'set') {
+        return needsStripReconstruct(ir.element);
+    }
+    if (ir.kind === 'map') {
+        return needsStripReconstruct(ir.key) || needsStripReconstruct(ir.value);
+    }
+    return false;
+}
+
 export {
     containsDefault,
     type FieldIR,
     isFieldOptional,
     isReconstructableStripObject,
     knownKeyCondition,
+    needsStripReconstruct,
     type ObjectIR,
     PROTOTYPE_NAMES,
     refinesAbsentOptional,

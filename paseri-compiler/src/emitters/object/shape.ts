@@ -18,6 +18,7 @@ import {
     incrementDepth,
     instanceOf,
     isZeroDepth,
+    letStatement,
     literalExpression,
     not,
     notEquals,
@@ -41,6 +42,7 @@ import {
     isFieldOptional,
     isReconstructableStripObject,
     knownKeyCondition,
+    needsStripReconstruct,
     PROTOTYPE_NAMES,
     refinesAbsentOptional,
     type StrictLevel,
@@ -141,6 +143,7 @@ function emitShapeHelper(
     namePrefix: string,
     parameters: readonly HelperParameter[],
     bodyStatements: readonly ts.Statement[],
+    returnType: ts.TypeNode = factory.createKeywordTypeNode(ts.SyntaxKind.BooleanKeyword),
 ): ts.Identifier {
     const helperName = freshIdentifier(state, namePrefix);
     const helperFunction = factory.createFunctionDeclaration(
@@ -151,7 +154,7 @@ function emitShapeHelper(
         parameters.map((parameter) =>
             factory.createParameterDeclaration(undefined, undefined, parameter.name, undefined, parameter.type),
         ),
-        factory.createKeywordTypeNode(ts.SyntaxKind.BooleanKeyword),
+        returnType,
         block(bodyStatements),
     );
     const key = normalizeShapeHelper(helperFunction);
@@ -203,6 +206,16 @@ function emitExtrasHelper(state: State, level: StrictLevel): ts.Identifier {
 /** Records that the shape check being built can fail a value the validator accepts (see `State.shapeInexactMarks`). */
 function markShapeInexact(state: State): void {
     state.shapeInexactMarks += 1;
+}
+
+/**
+ * `value.constructor === Name`. A container the strip entry rebuilds comes back as a plain one, so a subclass takes the
+ * slow path, which keeps it the way the runtime does. Reads `constructor` rather than calling `Object.getPrototypeOf`
+ * for the reason `isPlainObject` does: the reflective call isn't inlined here and costs a quarter of a tuple parse. Not
+ * counted as inexact: only a subclass fails it, and `is` entries, which read the count, never emit it.
+ */
+function hasPlainConstructor(valueExpression: ts.Expression, constructorName: 'Array' | 'Map' | 'Set'): ts.Expression {
+    return equals(property(valueExpression, 'constructor'), identifier(constructorName));
 }
 
 /**
@@ -344,13 +357,31 @@ function tryShapeSelfContained(ir: IR, valueExpression: ts.Expression, state: St
     }
     for (const level of strictLevels) {
         const helperName = emitExtrasHelper(state, level);
+        const extrasCheck = call(helperName, [recordCast(level.valueExpression)]);
         result = binary(
             result,
             ts.SyntaxKind.AmpersandAmpersandToken,
-            call(helperName, [recordCast(level.valueExpression)]),
+            state.noteExtrasFailure ? noteFailedExtras(extrasCheck, state) : extrasCheck,
         );
     }
     return result;
+}
+
+function extrasFailedFlag(state: State): ts.Identifier {
+    if (state.extrasFailedFlag === undefined) {
+        state.extrasFailedFlag = freshIdentifier(state, 'extrasFailed');
+        // Onto the module directly, not a ref session's buffer, so a rolled-back shape attempt can't drop it.
+        state.hoistedDeclarations.push(letStatement(state.extrasFailedFlag, undefined, falseLiteral));
+    }
+    return state.extrasFailedFlag;
+}
+
+/** `(check || (flag = true, false))`: the check's own result, recording a failure in the module-level flag. */
+function noteFailedExtras(check: ts.Expression, state: State): ts.Expression {
+    state.notedExtrasChecks += 1;
+    const setFlag = binary(extrasFailedFlag(state), ts.SyntaxKind.EqualsToken, trueLiteral);
+    const noted = ts.factory.createParenthesizedExpression(binary(setFlag, ts.SyntaxKind.CommaToken, falseLiteral));
+    return ts.factory.createParenthesizedExpression(binary(check, ts.SyntaxKind.BarBarToken, noted));
 }
 
 interface ScopedShape<T> {
@@ -864,7 +895,12 @@ function tryShape(
         }
         case 'record': {
             const elementParameter = freshIdentifier(state, 'el');
-            const scoped = withScopedDepth(state, () => tryShapeSelfContained(ir.element, elementParameter, state));
+            const scoped = withScopedDepth(state, () => {
+                state.reconstructingStrip = reconstructing;
+                const result = tryShapeSelfContained(ir.element, elementParameter, state);
+                state.reconstructingStrip = false;
+                return result;
+            });
             if (scoped === undefined) {
                 return undefined;
             }
@@ -904,7 +940,12 @@ function tryShape(
         }
         case 'set': {
             const elementParameter = freshIdentifier(state, 'el');
-            const scoped = withScopedDepth(state, () => tryShapeSelfContained(ir.element, elementParameter, state));
+            const scoped = withScopedDepth(state, () => {
+                state.reconstructingStrip = reconstructing;
+                const result = tryShapeSelfContained(ir.element, elementParameter, state);
+                state.reconstructingStrip = false;
+                return result;
+            });
             if (scoped === undefined) {
                 return undefined;
             }
@@ -926,6 +967,13 @@ function tryShape(
                 [forOfLoop, returnStatement(trueLiteral)],
             );
             let result: ts.Expression = instanceOf(valueExpression, identifier('Set'));
+            if (reconstructing && state.rebuildingStripValue && needsStripReconstruct(ir)) {
+                result = binary(
+                    result,
+                    ts.SyntaxKind.AmpersandAmpersandToken,
+                    hasPlainConstructor(valueExpression, 'Set'),
+                );
+            }
             for (const check of ir.checks) {
                 const operator =
                     check.name === 'min' ? ts.SyntaxKind.GreaterThanEqualsToken : ts.SyntaxKind.LessThanEqualsToken;
@@ -947,11 +995,15 @@ function tryShape(
             const valueElementParameter = freshIdentifier(state, 'mv');
             // Key and value shapes share one depth scope — they live in the same hoisted helper.
             const scoped = withScopedDepth(state, () => {
+                state.reconstructingStrip = reconstructing;
                 const keyShape = tryShapeSelfContained(ir.key, keyParameter, state);
                 if (keyShape === undefined) {
+                    state.reconstructingStrip = false;
                     return undefined;
                 }
+                state.reconstructingStrip = reconstructing;
                 const valueShape = tryShapeSelfContained(ir.value, valueElementParameter, state);
+                state.reconstructingStrip = false;
                 if (valueShape === undefined) {
                     return undefined;
                 }
@@ -984,6 +1036,13 @@ function tryShape(
                 [forOfLoop, returnStatement(trueLiteral)],
             );
             let result: ts.Expression = instanceOf(valueExpression, identifier('Map'));
+            if (reconstructing && state.rebuildingStripValue && needsStripReconstruct(ir)) {
+                result = binary(
+                    result,
+                    ts.SyntaxKind.AmpersandAmpersandToken,
+                    hasPlainConstructor(valueExpression, 'Map'),
+                );
+            }
             for (const check of ir.checks) {
                 const operator =
                     check.name === 'min' ? ts.SyntaxKind.GreaterThanEqualsToken : ts.SyntaxKind.LessThanEqualsToken;
@@ -1002,7 +1061,12 @@ function tryShape(
         }
         case 'array': {
             const elementParameter = freshIdentifier(state, 'el');
-            const scoped = withScopedDepth(state, () => tryShapeSelfContained(ir.element, elementParameter, state));
+            const scoped = withScopedDepth(state, () => {
+                state.reconstructingStrip = reconstructing;
+                const result = tryShapeSelfContained(ir.element, elementParameter, state);
+                state.reconstructingStrip = false;
+                return result;
+            });
             if (scoped === undefined) {
                 return undefined;
             }
@@ -1054,6 +1118,13 @@ function tryShape(
         }
         case 'tuple': {
             let result: ts.Expression = call(property(identifier('Array'), 'isArray'), [valueExpression]);
+            if (reconstructing && state.rebuildingStripValue && needsStripReconstruct(ir)) {
+                result = binary(
+                    result,
+                    ts.SyntaxKind.AmpersandAmpersandToken,
+                    hasPlainConstructor(valueExpression, 'Array'),
+                );
+            }
             result = binary(
                 result,
                 ts.SyntaxKind.AmpersandAmpersandToken,
@@ -1065,7 +1136,9 @@ function tryShape(
             );
             for (let index = 0; index < ir.elements.length; index++) {
                 const elementExpression = elementAccess(valueExpression, numericLiteral(index));
+                state.reconstructingStrip = reconstructing;
                 const elementShape = tryShape(ir.elements[index], elementExpression, strictLevels, state);
+                state.reconstructingStrip = false;
                 if (elementShape === undefined) {
                     return undefined;
                 }
@@ -1177,8 +1250,11 @@ function tryShape(
 
 export {
     containsReachableDefault,
+    emitExtrasHelper,
+    emitShapeHelper,
     extrasCheckStatements,
     fieldShapeWhenPresent,
+    hasPlainConstructor,
     markShapeInexact,
     normalizeShapeHelper,
     pushStrictLevel,

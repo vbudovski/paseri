@@ -233,3 +233,33 @@ describe('maxDepth', () => {
         expect(() => schema.parse({ children: [] }, { maxDepth: 1 })).not.toThrow();
     });
 });
+
+it('parses a lazy schema reached through a strip collection', () => {
+    type Node = { name: string; children: Node[] };
+    const node: p.Schema<Node> = p.lazy(() => p.object({ name: p.string(), children: p.array(node) }).strip());
+    const entry = p.object({ note: p.string().optional(), node }).strip();
+    const arraySchema = p.object({ items: p.array(entry) }).strip();
+    const recordSchema = p.object({ items: p.record(entry) }).strip();
+    const setSchema = p.object({ items: p.set(entry) }).strip();
+    const mapSchema = p.object({ items: p.map(p.string(), entry) }).strip();
+
+    fc.assert(
+        fc.property(fc.string(), fc.boolean(), (name, dirty) => {
+            const value = { node: { name, children: [{ name, children: [] }] } };
+            const item = dirty ? { ...value, extra: 1 } : value;
+
+            const fromArray = arraySchema.safeParse({ items: [item] });
+            const fromRecord = recordSchema.safeParse({ items: { key: item } });
+            const fromSet = setSchema.safeParse({ items: new Set([item]) });
+            const fromMap = mapSchema.safeParse({ items: new Map([['key', item]]) });
+            if (fromArray.ok && fromRecord.ok && fromSet.ok && fromMap.ok) {
+                expect(fromArray.value.items).toEqual([value]);
+                expect(fromRecord.value.items).toEqual({ key: value });
+                expect([...fromSet.value.items]).toEqual([value]);
+                expect([...fromMap.value.items]).toEqual([['key', value]]);
+            } else {
+                expect([fromArray.ok, fromRecord.ok, fromSet.ok, fromMap.ok]).toEqual([true, true, true, true]);
+            }
+        }),
+    );
+});

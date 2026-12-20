@@ -226,6 +226,31 @@ function _validateObjectStripNested(value: unknown, options?: {
         } };
 }
 
+function _directParseObjectStripNested(value: unknown, options?: {
+    maxDepth?: number;
+}): {
+    "inner": {
+        "baz": number;
+    };
+} | undefined {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    if (!(isPlainObject(value))) {
+        return undefined;
+    }
+    const _field19 = (value as Record<PropertyKey, unknown>)["inner"];
+    if (!(isPlainObject(_field19) && (typeof _field19["baz"] === "number" && !(Number.isNaN(_field19["baz"]))))) {
+        return undefined;
+    }
+    return { inner: { baz: (_field19 as Record<PropertyKey, unknown>)["baz"] } } as {
+        "inner": {
+            "baz": number;
+        };
+    };
+}
+
 function safeParseObjectStripNested(value: unknown, options?: {
     maxDepth?: number;
 }): ParseResult<{
@@ -254,11 +279,32 @@ function parseObjectStripNested(value: unknown, options?: {
         "baz": number;
     };
 } {
-    const result = safeParseObjectStripNested(value, options);
-    if (result.ok) {
+    const direct = _directParseObjectStripNested(value, options);
+    if (direct !== undefined) {
+        return direct;
+    }
+    return _parseSlowObjectStripNested(value, options);
+}
+
+function _parseSlowObjectStripNested(value: unknown, options?: {
+    maxDepth?: number;
+}): {
+    "inner": {
+        "baz": number;
+    };
+} {
+    const result = _slowObjectStripNested(value, options);
+    if (result === undefined) {
+        return value as {
+            "inner": {
+                "baz": number;
+            };
+        };
+    }
+    if (isParseSuccess(result)) {
         return result.value;
     }
-    throw new PaseriError(result.issue);
+    throw new PaseriError(result);
 }
 
 function _isObjectStripNested(value: unknown, options?: {
@@ -271,8 +317,8 @@ function _isObjectStripNested(value: unknown, options?: {
     if (!(isPlainObject(value))) {
         return false;
     }
-    const _field19 = (value as Record<PropertyKey, unknown>)["inner"];
-    if (!(isPlainObject(_field19) && (typeof _field19["baz"] === "number" && !(Number.isNaN(_field19["baz"]))))) {
+    const _field20 = (value as Record<PropertyKey, unknown>)["inner"];
+    if (!(isPlainObject(_field20) && (typeof _field20["baz"] === "number" && !(Number.isNaN(_field20["baz"]))))) {
         return false;
     }
     return true;
