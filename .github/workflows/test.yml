@@ -54,6 +54,8 @@ jobs:
           # extra permissions come from paseri-vite-plugin/deno.json via -P. No --doc (not doc-tested)
           # and no --unstable-unsafe-proto (it doesn't exercise __proto__ Annex B semantics).
           deno test -P --parallel --coverage=.cov-vite-plugin paseri-vite-plugin/
+          # Integration tests stay off: CI doesn't set PASERI_PERF_INTEGRATION.
+          deno test -P --parallel paseri-perf/
           # --exclude overrides Deno's default test-file exclusion, so restate it and add the generated-fixtures
           # dir: those modules exist only to be type-checked, never executed, so they don't belong in the metric.
           # (Executed generated code like regex.gen.ts and runtime.gen.ts is not under that dir and stays counted.)

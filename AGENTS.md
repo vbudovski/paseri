@@ -28,7 +28,10 @@
 
 ## Benchmarks
 
-- Benchmarks live in `paseri-lib/bench/` as `*.bench.ts` files using `Deno.bench`. Each group defines a `Paseri` baseline alongside `Zod` and `Valita` for cross-library comparison.
-- Run all benches with `deno bench`.
-- To check for Paseri-only regressions, use `deno bench --filter Paseri`: this skips the comparison libraries.
-- Add or update a benchmark when changing a hot validation path.
+- Regressions are checked with `paseri-perf/`: `deno task bench:compare <base-ref> [group...]` compares the
+  committed `HEAD` with its branch point on Node; `--all` runs every case before a release. See
+  `paseri-perf/README.md`.
+- A change to a hot validation path gets a case in `paseri-perf/cases/` if none covers it.
+- The remaining `*.bench.ts` files are for public comparison with Zod and Valita (`runtime-type-benchmarks`, and
+  `paseri-compiler/bench/real-world.bench.ts` behind the docs chart) and for tracking a V8 bug
+  (`paseri-lib/bench/object/frozen.bench.ts`). Run them with `deno bench`.
