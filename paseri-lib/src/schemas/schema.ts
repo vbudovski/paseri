@@ -181,19 +181,19 @@ abstract class Schema<OutputType> implements StandardSchemaV1<unknown, OutputTyp
         return result === undefined || isParseSuccess(result);
     }
     // Whether `_parse` can return a value other than its input. Unknown subclasses answer yes: a wrong no would make
-    // `is` check the wrong value, while a wrong yes only costs speed. Only the outermost call stores its answer,
-    // because inside a loop of lazy schemas the answer can still be missing parts.
+    // `is` check the wrong value, while a wrong yes only costs speed. Inside a loop of lazy schemas an answer can still
+    // be missing parts, so a nested call stores its answer only when no lazy schema sits below it. Storing nested
+    // answers keeps a child reused at every level from being walked once per path to it.
     /** @internal */
     public _canChangeInput(visiting?: Set<Schema<unknown>>): boolean {
         const stored = this._entryCache.canChangeInput ?? nonExtensibleFlags.get(this)?.canChangeInput;
         if (stored !== undefined) {
             return stored;
         }
-        if (visiting !== undefined) {
-            return this._computeCanChangeInput(visiting);
+        const answer = this._computeCanChangeInput(visiting ?? new Set());
+        if (visiting === undefined || !this._containsLazy()) {
+            this._flagHolder().canChangeInput = answer;
         }
-        const answer = this._computeCanChangeInput(new Set());
-        this._flagHolder().canChangeInput = answer;
 
         return answer;
     }
@@ -209,11 +209,10 @@ abstract class Schema<OutputType> implements StandardSchemaV1<unknown, OutputTyp
         if (stored !== undefined) {
             return stored;
         }
-        if (visiting !== undefined) {
-            return this._computeContainsCallback(visiting);
+        const answer = this._computeContainsCallback(visiting ?? new Set());
+        if (visiting === undefined || !this._containsLazy()) {
+            this._flagHolder().containsCallback = answer;
         }
-        const answer = this._computeContainsCallback(new Set());
-        this._flagHolder().containsCallback = answer;
 
         return answer;
     }
