@@ -111,6 +111,7 @@
     { "pattern": "paseri-lib/src/introspect/optional.ts", "selects": "shared" },
     { "pattern": "paseri-compiler/src/anchor.ts", "selects": "shared" },
     { "pattern": "paseri-compiler/src/builders.ts", "selects": "shared" },
+    { "pattern": "paseri-compiler/src/callback-pass.ts", "selects": "shared" },
     { "pattern": "paseri-compiler/src/can-modify.ts", "selects": "shared" },
     { "pattern": "paseri-compiler/src/emit-type.ts", "selects": "shared" },
     { "pattern": "paseri-compiler/src/index.ts", "selects": "shared" },

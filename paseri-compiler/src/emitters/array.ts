@@ -2,7 +2,6 @@ import type { IR } from '@paseri/paseri/introspect';
 import ts from '@typescript/typescript6';
 import {
     assign,
-    binary,
     call,
     constStatement,
     elementAccess,
@@ -11,11 +10,11 @@ import {
     falseLiteral,
     identifier,
     ifStatement,
+    indexLoop,
     letStatement,
     not,
     notEquals,
     numericLiteral,
-    postfixIncrement,
     property,
     returnStatement,
     stringLiteral,
@@ -41,19 +40,6 @@ import { boundCondition } from './_collection-checks.ts';
 const { factory } = ts;
 
 type ArrayIR = Extract<IR, { kind: 'array' }>;
-
-/** `for (let index = 0; index < value.length; index++) { body }`, the element loop both sink forms share. */
-function indexLoop(indexIdentifier: ts.Identifier, valueExpression: ts.Expression, body: ts.Statement[]): ts.Statement {
-    return factory.createForStatement(
-        factory.createVariableDeclarationList(
-            [factory.createVariableDeclaration(indexIdentifier, undefined, undefined, numericLiteral(0))],
-            ts.NodeFlags.Let,
-        ),
-        binary(indexIdentifier, ts.SyntaxKind.LessThanToken, property(valueExpression, 'length')),
-        postfixIncrement(indexIdentifier),
-        factory.createBlock(body, true),
-    );
-}
 
 /** Reject-sink array check: the length bounds, then each element under the same sink, building no output. */
 function emitArrayReject(ir: ArrayIR, valueExpression: ts.Expression, sink: RejectSink, state: State): ts.Statement[] {

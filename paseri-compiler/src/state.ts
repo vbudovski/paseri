@@ -196,6 +196,19 @@ interface State {
     rebuildingStripValue: boolean;
     /** Whether a strip field's exact check is being shaped, so its extras checks set `extrasFailedFlag` when they fail. */
     noteExtrasFailure: boolean;
+    /** Whether the shape being built leaves refine predicates out, for a pass after it that runs each one once. */
+    shapeDefersCallbacks: boolean;
+    /**
+     * The results of refine predicates a union member has already run, read in place of running them again while that
+     * member's issues are built.
+     */
+    storedPredicateResults: ReadonlyMap<IR, ts.Identifier> | undefined;
+    /** The locals a union member's shape check stores its refine predicates' results in, while that check is shaped. */
+    shapeStoresPredicateResults: ReadonlyMap<IR, ts.Identifier> | undefined;
+    /** A value whose `isPlainObject` result a local already holds, for union members that all check the same value. */
+    plainObjectCheck:
+        | { readonly expression: ts.Expression; readonly identifier: ts.Identifier; used: boolean }
+        | undefined;
     /** How many extras checks have been shaped to set the flag, so a field can tell whether its own check sets it. */
     notedExtrasChecks: number;
     /** The module-level flag an exact check's failed extras check sets, declared on first use. */
@@ -237,6 +250,10 @@ function makeState(trustedBareSpecifiers: ReadonlySet<string> = new Set()): Stat
         reconstructingStrip: false,
         rebuildingStripValue: false,
         noteExtrasFailure: false,
+        shapeDefersCallbacks: false,
+        storedPredicateResults: undefined,
+        shapeStoresPredicateResults: undefined,
+        plainObjectCheck: undefined,
         notedExtrasChecks: 0,
         extrasFailedFlag: undefined,
         reservedIdentifiers: new Set(),

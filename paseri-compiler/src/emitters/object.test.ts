@@ -86,4 +86,17 @@ describe('emitObject', () => {
         const helperCount = (source.match(/function _objectIssues\d+/g) ?? []).length;
         expect(helperCount).toBe(2);
     });
+
+    it('outlines the issues of top-level union members built from stored refine results', () => {
+        const refined = () => string().refine((value) => value.length > 0, { code: 'blank' });
+        const source = toSource(
+            union(object({ name: refined(), a: number() }), object({ name: refined(), b: number() })).toIR(),
+            { name: 'Test' },
+        );
+        const helperCount = (source.match(/function _storedIssues\d+/g) ?? []).length;
+        expect(helperCount).toBe(2);
+        const entryStart = source.indexOf('function _validateTest');
+        const entry = source.slice(entryStart, source.indexOf('\nfunction ', entryStart + 1));
+        expect(entry).not.toContain('MISSING_VALUE');
+    });
 });

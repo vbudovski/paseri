@@ -125,6 +125,21 @@ describe('acyclic lazy (forward reference)', () => {
         }
     });
 
+    it('counts a lazy boundary inside a refined array element against maxDepth', () => {
+        const leaf = p.lazy(() => p.object({ n: p.number() }));
+        const element = p.object({ a: p.string().refine((value) => value.length > 0, { code: 'blank' }), leaf });
+        const schema = p.object({ items: p.lazy(() => p.array(element)) });
+        const input = { items: [{ a: 'x', leaf: { n: 1 } }] };
+
+        expect(schema.safeParse(input, { maxDepth: 2 }).ok).toBe(true);
+
+        const rejected = schema.safeParse(input, { maxDepth: 1 });
+        expect(rejected.ok).toBe(false);
+        if (!rejected.ok) {
+            expect(rejected.messages()).toEqual([{ path: ['items', 0, 'leaf'], message: 'too_deep' }]);
+        }
+    });
+
     it('validates a shared forward reference at every use site', () => {
         const addressSchema = p.object({ city: p.string() });
         const shared = p.lazy(() => addressSchema);

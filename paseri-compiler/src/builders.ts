@@ -59,6 +59,14 @@ function notEquals(left: ts.Expression, right: ts.Expression): ts.BinaryExpressi
     return factory.createBinaryExpression(left, ts.SyntaxKind.ExclamationEqualsEqualsToken, right);
 }
 
+/** `!!expression`. */
+function toBoolean(expression: ts.Expression): ts.PrefixUnaryExpression {
+    return factory.createPrefixUnaryExpression(
+        ts.SyntaxKind.ExclamationToken,
+        factory.createPrefixUnaryExpression(ts.SyntaxKind.ExclamationToken, expression),
+    );
+}
+
 function not(expression: ts.Expression): ts.PrefixUnaryExpression {
     return factory.createPrefixUnaryExpression(
         ts.SyntaxKind.ExclamationToken,
@@ -215,6 +223,19 @@ function recordCast(object: ts.Expression): ts.AsExpression {
 
 function arrowFunction(body: ts.Block | ts.Expression): ts.ArrowFunction {
     return factory.createArrowFunction(undefined, undefined, [], undefined, undefined, body);
+}
+
+/** `for (let index = 0; index < value.length; index++) { body }`. */
+function indexLoop(indexIdentifier: ts.Identifier, valueExpression: ts.Expression, body: ts.Statement[]): ts.Statement {
+    return factory.createForStatement(
+        factory.createVariableDeclarationList(
+            [factory.createVariableDeclaration(indexIdentifier, undefined, undefined, numericLiteral(0))],
+            ts.NodeFlags.Let,
+        ),
+        binary(indexIdentifier, ts.SyntaxKind.LessThanToken, property(valueExpression, 'length')),
+        postfixIncrement(indexIdentifier),
+        factory.createBlock(body, true),
+    );
 }
 
 function labeled(label: ts.Identifier, statement: ts.Statement): ts.LabeledStatement {
@@ -378,6 +399,7 @@ export {
     identifier,
     ifStatement,
     incrementDepth,
+    indexLoop,
     instanceOf,
     isZeroDepth,
     labeled,
@@ -400,6 +422,7 @@ export {
     stringLiteral,
     switchStatement,
     ternary,
+    toBoolean,
     trueLiteral,
     typeofExpression,
     typeReference,

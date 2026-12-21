@@ -92,6 +92,17 @@ const MATRIX: readonly MatrixEntry[] = [
             p.object({ kind: p.literal('b'), value: p.number() }),
         ),
     },
+    {
+        // Members' issues are built from stored refine results in hoisted helpers, one threading depth for its lazy.
+        name: 'UnionRefinedMembers',
+        schema: p.union(
+            p.object({
+                name: p.string().refine((value) => value.length > 0, { code: 'blank' }),
+                leaf: p.lazy(() => p.object({ inner: p.lazy(() => p.object({ n: p.number() })) })),
+            }),
+            p.object({ name: p.string().refine((value) => value.length > 0, { code: 'blank' }), n: p.number() }),
+        ),
+    },
     { name: 'ObjectSimple', schema: p.object({ foo: p.string() }) },
     { name: 'ObjectOptional', schema: p.object({ foo: p.string().optional() }) },
     { name: 'ObjectDefault', schema: p.object({ foo: p.string(), count: p.number().optional().default(0) }) },

@@ -1,6 +1,6 @@
 import type { IR } from '@paseri/paseri/introspect';
 import ts from '@typescript/typescript6';
-import { binary, stringLiteral } from '../../builders.ts';
+import { binary, call, identifier, property, recordCast, stringLiteral } from '../../builders.ts';
 
 type ObjectIR = Extract<IR, { kind: 'object' }>;
 type FieldIR = ObjectIR['fields'][string];
@@ -135,6 +135,17 @@ function needsStripReconstruct(ir: FieldIR): boolean {
     return false;
 }
 
+/**
+ * Whether a key the dispatch loop never saw is present (hidden from for...in but still readable). Plain names use `in`,
+ * the presence rule the fast path also uses. Prototype-shadowing names need `Object.hasOwn`, because `in` would find
+ * the inherited member.
+ */
+function presenceCheck(valueExpression: ts.Expression, fieldName: string): ts.Expression {
+    return shadowsPrototype(fieldName)
+        ? call(property(identifier('Object'), 'hasOwn'), [recordCast(valueExpression), stringLiteral(fieldName)])
+        : binary(stringLiteral(fieldName), ts.SyntaxKind.InKeyword, recordCast(valueExpression));
+}
+
 export {
     containsDefault,
     type FieldIR,
@@ -144,6 +155,7 @@ export {
     needsStripReconstruct,
     type ObjectIR,
     PROTOTYPE_NAMES,
+    presenceCheck,
     refinesAbsentOptional,
     SHAPE_ENTRY_ELIGIBLE_KINDS,
     type StrictLevel,

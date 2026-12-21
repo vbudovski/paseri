@@ -27,12 +27,16 @@ import {
     recordCast,
     returnStatement,
     stringLiteral,
+    toBoolean,
     trueLiteral,
     typeofExpression,
     undefinedExpression,
     unknownType,
 } from '../../builders.ts';
+import { checksElementsInPass } from '../../callback-pass.ts';
+import { modifies } from '../../can-modify.ts';
 import { emitType } from '../../emit-type.ts';
+import { containsCallback } from '../../reject-support.ts';
 import { ResolutionError } from '../../resolver.ts';
 import { freshIdentifier, hoistEnum, hoistRegex, type RefShapeHelper, type State } from '../../state.ts';
 import { getOrCreateCallback } from '../refine/index.ts';
@@ -840,6 +844,12 @@ function tryShape(
             if (innerShape === undefined) {
                 return undefined;
             }
+            if (state.shapeDefersCallbacks) {
+                return innerShape;
+            }
+            if (state.storedPredicateResults?.has(ir) && state.shapeStoresPredicateResults === undefined) {
+                return undefined;
+            }
             // Hoist the predicate via the same path the slow accumulator uses; `getOrCreateCallback` dedups via
             // `state.callbackCache`, so both call sites share an identifier. If the predicate's free identifiers
             // can't be resolved, bail to the slow path so the user sees a single canonical error there.
@@ -858,11 +868,26 @@ function tryShape(
                 }
                 throw error;
             }
-            return binary(
-                innerShape,
-                ts.SyntaxKind.AmpersandAmpersandToken,
-                call(predicateIdentifier, [castTo(valueExpression, inputType)]),
-            );
+            const predicateCall = call(predicateIdentifier, [castTo(valueExpression, inputType)]);
+            const storedResults = state.shapeStoresPredicateResults;
+            if (storedResults !== undefined) {
+                const resultIdentifier = storedResults.get(ir);
+                if (resultIdentifier === undefined) {
+                    return undefined;
+                }
+                return binary(
+                    innerShape,
+                    ts.SyntaxKind.AmpersandAmpersandToken,
+                    factory.createParenthesizedExpression(
+                        factory.createBinaryExpression(
+                            resultIdentifier,
+                            ts.SyntaxKind.EqualsToken,
+                            toBoolean(predicateCall),
+                        ),
+                    ),
+                );
+            }
+            return binary(innerShape, ts.SyntaxKind.AmpersandAmpersandToken, predicateCall);
         }
         case 'enum': {
             const setIdentifier = hoistEnum(state, ir.values);
@@ -873,6 +898,11 @@ function tryShape(
             // match it (applying the default). In an OR-chain that lets a LATER member accept the input unmodified
             // when the runtime returns the earlier member's defaulted value — so bail the whole union.
             if (ir.members.some((member) => containsReachableDefault(member, state, new Set()))) {
+                return undefined;
+            }
+            // With predicates left out, a refined member's shape can pass a value its predicate rejects. A later
+            // member that changes the value would then match, and the pass has nowhere to put the changed value.
+            if (state.shapeDefersCallbacks && callbackPrecedesChange(ir, state)) {
                 return undefined;
             }
             // Members get fresh strictLevels, folded into each member's own expression: we don't know which member
@@ -1074,6 +1104,19 @@ function tryShape(
             if (threading === undefined) {
                 return undefined;
             }
+            let result: ts.Expression = call(property(identifier('Array'), 'isArray'), [valueExpression]);
+            for (const check of ir.checks) {
+                const operator =
+                    check.name === 'min' ? ts.SyntaxKind.GreaterThanEqualsToken : ts.SyntaxKind.LessThanEqualsToken;
+                result = binary(
+                    result,
+                    ts.SyntaxKind.AmpersandAmpersandToken,
+                    binary(property(valueExpression, 'length'), operator, numericLiteral(check.value)),
+                );
+            }
+            if (state.shapeDefersCallbacks && checksElementsInPass(ir, state)) {
+                return result;
+            }
             // Hoisted helper + indexed for-loop. V8 inlines a monomorphic call
             // to a small hot module-scope helper, giving for-loop perf without
             // bloating the wrapper. (Inline arrows via Array.prototype.every
@@ -1099,16 +1142,6 @@ function tryShape(
                 [{ name: arrayParameter, type: factory.createArrayTypeNode(unknownType) }, ...threading.parameters],
                 [forLoop, returnStatement(trueLiteral)],
             );
-            let result: ts.Expression = call(property(identifier('Array'), 'isArray'), [valueExpression]);
-            for (const check of ir.checks) {
-                const operator =
-                    check.name === 'min' ? ts.SyntaxKind.GreaterThanEqualsToken : ts.SyntaxKind.LessThanEqualsToken;
-                result = binary(
-                    result,
-                    ts.SyntaxKind.AmpersandAmpersandToken,
-                    binary(property(valueExpression, 'length'), operator, numericLiteral(check.value)),
-                );
-            }
             result = binary(
                 result,
                 ts.SyntaxKind.AmpersandAmpersandToken,
@@ -1166,7 +1199,7 @@ function tryShape(
             // `isPlainObject` (always spliced for object schemas) gates the shape, then each field's inline check.
             // Call the spliced predicate so it stays in lockstep with paseri-lib (the constructor / Array.isArray
             // cases are easy to miss when re-inlined).
-            let result: ts.Expression = call(identifier('isPlainObject'), [valueExpression]);
+            let result: ts.Expression = plainObjectCondition(valueExpression, state);
             for (const [fieldName, fieldIR] of fields) {
                 // A plain read, not a cast: `isPlainObject` above narrows the value, and the read stays a reference
                 // that the field's own checks narrow in turn. A cast would leave nested fields typed `unknown`.
@@ -1235,7 +1268,11 @@ function tryShape(
                     targetShape,
                 );
             }
-            // Cyclic target: delegate to a hoisted boolean helper mirroring the named function's depth accounting.
+            // Cyclic target: delegate to a hoisted boolean helper mirroring the named function's depth accounting. The
+            // helper is cached by name, so a shape leaving callbacks out can't share it.
+            if (state.shapeDefersCallbacks && containsCallback(ir, state)) {
+                return undefined;
+            }
             const helperName = getOrCreateRefShapeHelper(ir.name, state);
             if (helperName === undefined) {
                 return undefined;
@@ -1248,6 +1285,68 @@ function tryShape(
     }
 }
 
+/** Whether a member holding a callback comes before one that can change the value, with no discriminator to pick. */
+function callbackPrecedesChange(ir: Extract<IR, { kind: 'union' }>, state: State): boolean {
+    if (ir.discriminator !== undefined) {
+        return false;
+    }
+    let callbackSeen = false;
+    for (const member of ir.members) {
+        if (callbackSeen && modifies(member, state)) {
+            return true;
+        }
+        callbackSeen = callbackSeen || containsCallback(member, state);
+    }
+    return false;
+}
+
+/**
+ * The value's shape with every refine predicate left out, for an entry that runs each predicate once after it passes.
+ * It also leaves out the elements the pass checks itself (see `checksElementsInPass`). Once the pass finds no issue,
+ * the validator would return the value unchanged, since strip objects keep their extras checks here.
+ */
+function tryShapeWithoutCallbacks(ir: IR, valueExpression: ts.Expression, state: State): ts.Expression | undefined {
+    const defersBefore = state.shapeDefersCallbacks;
+    state.shapeDefersCallbacks = true;
+    try {
+        return withShapeAttempt(state, () => tryShapeSelfContained(ir, valueExpression, state));
+    } finally {
+        state.shapeDefersCallbacks = defersBefore;
+    }
+}
+
+/**
+ * The value's shape with each refine predicate it reaches storing its result in `results`, for a union member whose
+ * issues are built from them. A value that passes it is valid, since every predicate in it returned true.
+ */
+function tryShapeStoringResults(
+    ir: IR,
+    valueExpression: ts.Expression,
+    results: ReadonlyMap<IR, ts.Identifier>,
+    state: State,
+): ts.Expression | undefined {
+    const defersBefore = state.shapeDefersCallbacks;
+    const storesBefore = state.shapeStoresPredicateResults;
+    state.shapeDefersCallbacks = false;
+    state.shapeStoresPredicateResults = results;
+    try {
+        return withShapeAttempt(state, () => tryShapeSelfContained(ir, valueExpression, state));
+    } finally {
+        state.shapeDefersCallbacks = defersBefore;
+        state.shapeStoresPredicateResults = storesBefore;
+    }
+}
+
+/** `isPlainObject(value)`, or the local that already holds it. */
+function plainObjectCondition(valueExpression: ts.Expression, state: State): ts.Expression {
+    const check = state.plainObjectCheck;
+    if (check !== undefined && check.expression === valueExpression) {
+        check.used = true;
+        return check.identifier;
+    }
+    return call(identifier('isPlainObject'), [valueExpression]);
+}
+
 export {
     containsReachableDefault,
     emitExtrasHelper,
@@ -1257,9 +1356,12 @@ export {
     hasPlainConstructor,
     markShapeInexact,
     normalizeShapeHelper,
+    plainObjectCondition,
     pushStrictLevel,
     shapeMatchesUndefined,
     tryShape,
     tryShapeSelfContained,
+    tryShapeStoringResults,
+    tryShapeWithoutCallbacks,
     withShapeAttempt,
 };

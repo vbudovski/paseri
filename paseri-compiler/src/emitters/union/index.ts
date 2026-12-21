@@ -22,6 +22,7 @@ import {
 } from '../../builders.ts';
 import { modifies } from '../../can-modify.ts';
 import { emitFailureRouting, emitSuccessRouting, successPayload } from '../../issues.ts';
+import { containsCallback } from '../../reject-support.ts';
 import { freshIdentifier, type RejectSink, type Sink, type State } from '../../state.ts';
 import { emitValidation } from '../../toSource.ts';
 import { emitEnum } from '../enum.ts';
@@ -63,6 +64,9 @@ function tryEmitLiteralSet(
  * (its shape under-matches, so a later member must not accept the input in its place). Undefined if none are shapeable.
  */
 function tryBuildShapePreCheck(ir: UnionIR, valueExpression: ts.Expression, state: State): ts.Expression | undefined {
+    if (containsCallback(ir, state)) {
+        return undefined;
+    }
     const memberShapes: ts.Expression[] = [];
     for (const member of ir.members) {
         if (containsReachableDefault(member, state, new Set())) {

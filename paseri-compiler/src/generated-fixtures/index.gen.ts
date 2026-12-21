@@ -21,6 +21,7 @@ import './UnionMixed.gen.ts';
 import './UnionDiscriminatedExact.gen.ts';
 import './UnionNanLiteral.gen.ts';
 import './UnionDiscriminatedRefine.gen.ts';
+import './UnionRefinedMembers.gen.ts';
 import './ObjectSimple.gen.ts';
 import './ObjectOptional.gen.ts';
 import './ObjectDefault.gen.ts';

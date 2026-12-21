@@ -355,3 +355,30 @@ it('keeps an Array subclass inside a strip object', () => {
         }),
     );
 });
+
+it('reports refine and element failures at their indexes', () => {
+    const schema = p.array(
+        p.object({ name: p.string().refine((value) => value.length > 0, { code: 'custom' }), count: p.number() }),
+    );
+
+    const result = schema.safeParse([
+        { name: '', count: 1 },
+        { name: 'x', count: 'no' },
+        { name: '', count: 'no' },
+        { name: 'y', count: 2 },
+    ]);
+    if (!result.ok) {
+        const messages = result.messages();
+        expect(messages).toHaveLength(4);
+        expect(messages).toEqual(
+            expect.arrayContaining([
+                { path: [0, 'name'], message: 'custom' },
+                { path: [1, 'count'], message: 'invalid_type' },
+                { path: [2, 'name'], message: 'custom' },
+                { path: [2, 'count'], message: 'invalid_type' },
+            ]),
+        );
+    } else {
+        expect(result.ok).toBeFalsy();
+    }
+});
