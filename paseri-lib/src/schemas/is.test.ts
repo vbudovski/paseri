@@ -2253,3 +2253,55 @@ describe('is on a strip or strict object that may be absent', () => {
         );
     });
 });
+
+describe('is on a schema that reuses a child', () => {
+    // Every level holds the level below twice, so a walk that forgets the answers below the top visits the leaf
+    // 2^depth times. Timing that would flake, so the tests count how often the leaf works its answer out, through the
+    // protected method that does the work.
+    type AnswerWork = {
+        _computeCanChangeInput(visiting: Set<p.Schema<unknown>>): boolean;
+        _computeContainsCallback(visiting: Set<p.Schema<unknown>>): boolean;
+    };
+    function nest(leaf: p.Schema<unknown>): p.Schema<unknown> {
+        let node = leaf;
+        for (let level = 0; level < 3; level++) {
+            node = p.object({ left: node, right: node });
+        }
+        return node;
+    }
+
+    it('works out once whether a reused child can change its input', () => {
+        const leaf = p.object({ value: p.number() });
+        const work = spy(leaf as unknown as AnswerWork, '_computeCanChangeInput');
+        expect(p.set(nest(leaf)).is(new Set())).toBe(true);
+        assertSpyCalls(work, 1);
+    });
+
+    it('works out once whether a reused child holds a callback', () => {
+        // A strip leaf can change its input, so the set goes on to ask about callbacks.
+        const leaf = p.object({ value: p.number() }).strip();
+        const work = spy(leaf as unknown as AnswerWork, '_computeContainsCallback');
+        expect(p.set(nest(leaf)).is(new Set())).toBe(true);
+        assertSpyCalls(work, 1);
+    });
+
+    it('still finds what a lazy loop reaches from a schema inside the loop', () => {
+        interface Loop {
+            inner: { next?: Loop | undefined };
+            label: string;
+            name: string;
+        }
+        const loop: p.Schema<Loop> = p.lazy(() => outer);
+        const inner = p.object({ next: loop.optional() });
+        const outer = p.object({
+            inner,
+            label: p.string().optional().default('x'),
+            name: p.string().refine(() => true, { code: 'x' }),
+        });
+        // Walking from the loop, `inner` meets the lazy schema already being checked, so the answer it works out
+        // there misses the default and the refine. Its own check must not reuse that answer.
+        expect(p.set(loop).is(new Set())).toBe(true);
+        expect(inner._canChangeInput()).toBe(true);
+        expect(inner._containsCallback()).toBe(true);
+    });
+});
