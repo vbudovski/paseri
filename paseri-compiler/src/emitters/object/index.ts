@@ -1,3 +1,4 @@
+import type { IR } from '@paseri/paseri/introspect';
 import type ts from '@typescript/typescript6';
 import { modifies } from '../../can-modify.ts';
 import type { Sink, State } from '../../state.ts';
@@ -18,13 +19,36 @@ function emitObject(ir: ObjectIR, valueExpression: ts.Expression, sink: Sink, st
     if (sink.kind === 'reject') {
         return emitOutlinedObjectReject(ir, valueExpression, sink, state);
     }
-    if (sink.kind === 'accumulate' && sink.outputSlot === undefined && !modifies(ir, state)) {
+    // A stored predicate result is a local of the function being built, out of reach of an outlined helper.
+    if (
+        sink.kind === 'accumulate' &&
+        sink.outputSlot === undefined &&
+        !modifies(ir, state) &&
+        !holdsStoredResult(ir, state.storedPredicateResults)
+    ) {
         const outlined = tryEmitOutlinedObject(ir, valueExpression, sink, state);
         if (outlined !== undefined) {
             return outlined;
         }
     }
     return emitObjectInline(ir, valueExpression, sink, state);
+}
+
+function holdsStoredResult(ir: IR, results: ReadonlyMap<IR, ts.Identifier> | undefined): boolean {
+    if (results === undefined) {
+        return false;
+    }
+    switch (ir.kind) {
+        case 'refine':
+            return results.has(ir) || holdsStoredResult(ir.inner, results);
+        case 'object':
+            return Object.values(ir.fields).some((field) => holdsStoredResult(field, results));
+        case 'optional':
+        case 'nullable':
+            return holdsStoredResult(ir.inner, results);
+        default:
+            return false;
+    }
 }
 
 /**

@@ -57,7 +57,14 @@ import {
     type State,
 } from '../../state.ts';
 import { emitValidation } from '../../toSource.ts';
-import { containsDefault, isFieldOptional, type ObjectIR, safeIdentifier, shadowsPrototype } from './common.ts';
+import {
+    containsDefault,
+    isFieldOptional,
+    type ObjectIR,
+    presenceCheck,
+    safeIdentifier,
+    shadowsPrototype,
+} from './common.ts';
 
 /**
  * Reads a field. For a prototype-shadowing name (`__proto__`, `constructor`, …), reading an absent key returns the
@@ -73,17 +80,6 @@ function fieldRead(valueExpression: ts.Expression, fieldName: string): ts.Expres
               undefinedExpression,
           )
         : recordAccess(valueExpression, stringLiteral(fieldName));
-}
-
-/**
- * Whether a key the dispatch loop never saw is present (hidden from for...in but still readable). Plain names use `in`,
- * the presence rule the fast path also uses. Prototype-shadowing names need `Object.hasOwn`, because `in` would find
- * the inherited member.
- */
-function presenceCheck(valueExpression: ts.Expression, fieldName: string): ts.Expression {
-    return shadowsPrototype(fieldName)
-        ? call(property(identifier('Object'), 'hasOwn'), [recordCast(valueExpression), stringLiteral(fieldName)])
-        : binary(stringLiteral(fieldName), ts.SyntaxKind.InKeyword, recordCast(valueExpression));
 }
 
 /**

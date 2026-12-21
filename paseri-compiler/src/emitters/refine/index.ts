@@ -1,5 +1,5 @@
 import type { IR } from '@paseri/paseri/introspect';
-import type ts from '@typescript/typescript6';
+import ts from '@typescript/typescript6';
 import {
     booleanType,
     call,
@@ -35,6 +35,8 @@ import {
 } from '../../state.ts';
 import { emitValidation } from '../../toSource.ts';
 import { getOrCreateCallback } from './callback.ts';
+
+const { factory } = ts;
 
 type RefineIR = Extract<IR, { kind: 'refine' }>;
 
@@ -140,6 +142,13 @@ function emitRefine(ir: RefineIR, valueExpression: ts.Expression, sink: Sink, st
     const inputType = emitType(ir.inner);
     const predicateIdentifier = getOrCreateCallback(ir.callback, state, 'refine', functionType(inputType, booleanType));
     const issueExpression = buildRefineIssue(ir);
+    const storedResult = state.storedPredicateResults?.get(ir);
+    const predicatePasses = (value: ts.Expression): ts.Expression => {
+        const predicateCall = call(predicateIdentifier, [castTo(value, inputType)]);
+        return storedResult === undefined
+            ? predicateCall
+            : factory.createBinaryExpression(storedResult, ts.SyntaxKind.QuestionQuestionToken, predicateCall);
+    };
 
     // Return sink: validate the inner through a local accumulator that captures the (possibly transformed) value, then
     // run the predicate against it. A naive "emit inner, append the guard" only holds for primitive inners — a
@@ -168,7 +177,7 @@ function emitRefine(ir: RefineIR, valueExpression: ts.Expression, sink: Sink, st
                 [emitFailureRouting(innerIssueIdentifier, sink)],
                 [
                     ifStatement(
-                        not(call(predicateIdentifier, [castTo(valueIdentifier, inputType)])),
+                        not(predicatePasses(valueIdentifier)),
                         [emitFailureRouting(issueExpression, sink)],
                         [returnStatement(successPayload(valueIdentifier, sink.outputType))],
                     ),
@@ -178,9 +187,7 @@ function emitRefine(ir: RefineIR, valueExpression: ts.Expression, sink: Sink, st
     }
 
     const innerStatements = emitValidation(ir.inner, valueExpression, sink, state);
-    const guard = ifStatement(not(call(predicateIdentifier, [castTo(valueExpression, inputType)])), [
-        emitFailureRouting(issueExpression, sink),
-    ]);
+    const guard = ifStatement(not(predicatePasses(valueExpression)), [emitFailureRouting(issueExpression, sink)]);
     // Accumulate sink: the inner check may push an issue and keep going, but
     // we must skip the predicate if it did — the runtime bails on base failure.
     // The snapshot const needs an explicit annotation: inside a container element loop its inferred type is
@@ -193,4 +200,4 @@ function emitRefine(ir: RefineIR, valueExpression: ts.Expression, sink: Sink, st
     ];
 }
 
-export { emitRefine, emitRejectCallbackInput, getOrCreateCallback, refineReadsChangedValue };
+export { buildRefineIssue, emitRefine, emitRejectCallbackInput, getOrCreateCallback, refineReadsChangedValue };

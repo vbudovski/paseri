@@ -26,64 +26,115 @@ function isPlainObject(value: unknown): value is Record<PropertyKey, unknown> {
     return Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null;
 }
 
-function _extrasOk3(_obj1: Record<string, unknown>): boolean {
-    for (const _k2 in _obj1) {
-        if (!(_k2 === "kind" || _k2 === "value")) {
+function _objectIssues9(_val1: unknown): TreeNode | undefined {
+    let _issue2: TreeNode | undefined;
+    if (!(isPlainObject(_val1))) {
+        _issue2 = addIssue(_issue2, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" });
+    }
+    else {
+        let _issue3: TreeNode | undefined;
+        let _value4: unknown;
+        const _has5 = "kind" in _val1;
+        if (_has5) {
+            _value4 = (_val1 as Record<PropertyKey, unknown>)["kind"];
+            if (!(_value4 === "b")) {
+                _issue3 = addIssue(_issue3, { type: "nest", key: "kind", child: { type: "leaf", code: issueCodes.INVALID_VALUE, expected: "'b'" } });
+            }
+        }
+        let _value6: unknown;
+        const _has7 = "value" in _val1;
+        if (_has7) {
+            _value6 = (_val1 as Record<PropertyKey, unknown>)["value"];
+            if (!(typeof _value6 === "number" && !(Number.isNaN(_value6)))) {
+                _issue3 = addIssue(_issue3, { type: "nest", key: "value", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" } });
+            }
+            else {
+            }
+        }
+        if (!(_has5)) {
+            _issue3 = addIssue(_issue3, { type: "nest", key: "kind", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
+        }
+        if (!(_has7)) {
+            _issue3 = addIssue(_issue3, { type: "nest", key: "value", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
+        }
+        for (const _key8 in _val1) {
+            if (!(_key8 === "kind" || _key8 === "value")) {
+                _issue3 = addIssue(_issue3, { type: "nest", key: _key8, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
+            }
+        }
+        if (_issue3 !== undefined) {
+            _issue2 = addIssue(_issue2, _issue3);
+        }
+    }
+    return _issue2;
+}
+
+function _objectIs25(_val21: unknown): boolean {
+    {
+        if (!(isPlainObject(_val21))) {
             return false;
+        }
+        if (!("kind" in _val21)) {
+            return false;
+        }
+        const _value22 = (_val21 as Record<PropertyKey, unknown>)["kind"];
+        if (!(_value22 === "b")) {
+            return false;
+        }
+        if (!("value" in _val21)) {
+            return false;
+        }
+        const _value23 = (_val21 as Record<PropertyKey, unknown>)["value"];
+        {
+            if (!(typeof _value23 === "number" && !(Number.isNaN(_value23)))) {
+                return false;
+            }
+        }
+        for (const _key24 in _val21) {
+            if (!(_key24 === "kind" || _key24 === "value")) {
+                return false;
+            }
         }
     }
     return true;
 }
 
-function _objectIssues14(_val6: unknown): TreeNode | undefined {
-    let _issue7: TreeNode | undefined;
-    if (!(isPlainObject(_val6))) {
-        _issue7 = addIssue(_issue7, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" });
-    }
-    else {
-        let _issue8: TreeNode | undefined;
-        let _value9: unknown;
-        const _has10 = "kind" in _val6;
-        if (_has10) {
-            _value9 = (_val6 as Record<PropertyKey, unknown>)["kind"];
-            if (!(_value9 === "b")) {
-                _issue8 = addIssue(_issue8, { type: "nest", key: "kind", child: { type: "leaf", code: issueCodes.INVALID_VALUE, expected: "'b'" } });
+function _objectIs30(_val26: unknown): boolean {
+    {
+        if (!(isPlainObject(_val26))) {
+            return false;
+        }
+        if (!("kind" in _val26)) {
+            return false;
+        }
+        const _value27 = (_val26 as Record<PropertyKey, unknown>)["kind"];
+        if (!(_value27 === "a")) {
+            return false;
+        }
+        if (!("value" in _val26)) {
+            return false;
+        }
+        const _value28 = (_val26 as Record<PropertyKey, unknown>)["value"];
+        {
+            if (!(typeof _value28 === "string")) {
+                return false;
             }
         }
-        let _value11: unknown;
-        const _has12 = "value" in _val6;
-        if (_has12) {
-            _value11 = (_val6 as Record<PropertyKey, unknown>)["value"];
-            if (!(typeof _value11 === "number" && !(Number.isNaN(_value11)))) {
-                _issue8 = addIssue(_issue8, { type: "nest", key: "value", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" } });
+        for (const _key29 in _val26) {
+            if (!(_key29 === "kind" || _key29 === "value")) {
+                return false;
             }
-            else {
-            }
-        }
-        if (!(_has10)) {
-            _issue8 = addIssue(_issue8, { type: "nest", key: "kind", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
-        }
-        if (!(_has12)) {
-            _issue8 = addIssue(_issue8, { type: "nest", key: "value", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
-        }
-        for (const _key13 in _val6) {
-            if (!(_key13 === "kind" || _key13 === "value")) {
-                _issue8 = addIssue(_issue8, { type: "nest", key: _key13, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
-            }
-        }
-        if (_issue8 !== undefined) {
-            _issue7 = addIssue(_issue7, _issue8);
         }
     }
-    return _issue7;
+    return true;
 }
 
-const _refine4: (value: {
+const _refine11: (value: {
     "kind": "a";
     "value": string;
 }) => boolean = (data) => data.value.length > 0;
 
-function _slowUnionDiscriminatedRefine(value: unknown, options?: {
+function _validateUnionDiscriminatedRefine(value: unknown, options?: {
     maxDepth?: number;
 }): InternalParseResult<{
     "kind": "a";
@@ -101,59 +152,59 @@ function _slowUnionDiscriminatedRefine(value: unknown, options?: {
             return { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" };
         }
         if (value["kind"] === "a") {
-            let _refineIssue16: TreeNode | undefined;
-            let _refineValue17: unknown = value;
-            let _refineModified18 = false;
-            if (!(isPlainObject(_refineValue17))) {
-                _refineIssue16 = addIssue(_refineIssue16, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" });
+            let _refineIssue12: TreeNode | undefined;
+            let _refineValue13: unknown = value;
+            let _refineModified14 = false;
+            if (!(isPlainObject(_refineValue13))) {
+                _refineIssue12 = addIssue(_refineIssue12, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" });
             }
             else {
-                let _issue19: TreeNode | undefined;
-                let _value20: unknown;
-                const _has21 = "kind" in _refineValue17;
-                if (_has21) {
-                    _value20 = (_refineValue17 as Record<PropertyKey, unknown>)["kind"];
-                    if (!(_value20 === "a")) {
-                        _issue19 = addIssue(_issue19, { type: "nest", key: "kind", child: { type: "leaf", code: issueCodes.INVALID_VALUE, expected: "'a'" } });
+                let _issue15: TreeNode | undefined;
+                let _value16: unknown;
+                const _has17 = "kind" in _refineValue13;
+                if (_has17) {
+                    _value16 = (_refineValue13 as Record<PropertyKey, unknown>)["kind"];
+                    if (!(_value16 === "a")) {
+                        _issue15 = addIssue(_issue15, { type: "nest", key: "kind", child: { type: "leaf", code: issueCodes.INVALID_VALUE, expected: "'a'" } });
                     }
                 }
-                let _value22: unknown;
-                const _has23 = "value" in _refineValue17;
-                if (_has23) {
-                    _value22 = (_refineValue17 as Record<PropertyKey, unknown>)["value"];
-                    if (!(typeof _value22 === "string")) {
-                        _issue19 = addIssue(_issue19, { type: "nest", key: "value", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
+                let _value18: unknown;
+                const _has19 = "value" in _refineValue13;
+                if (_has19) {
+                    _value18 = (_refineValue13 as Record<PropertyKey, unknown>)["value"];
+                    if (!(typeof _value18 === "string")) {
+                        _issue15 = addIssue(_issue15, { type: "nest", key: "value", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
                     }
                     else {
                     }
                 }
-                if (!(_has21)) {
-                    _issue19 = addIssue(_issue19, { type: "nest", key: "kind", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
+                if (!(_has17)) {
+                    _issue15 = addIssue(_issue15, { type: "nest", key: "kind", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
                 }
-                if (!(_has23)) {
-                    _issue19 = addIssue(_issue19, { type: "nest", key: "value", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
+                if (!(_has19)) {
+                    _issue15 = addIssue(_issue15, { type: "nest", key: "value", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
                 }
-                for (const _key24 in _refineValue17) {
-                    if (!(_key24 === "kind" || _key24 === "value")) {
-                        _issue19 = addIssue(_issue19, { type: "nest", key: _key24, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
+                for (const _key20 in _refineValue13) {
+                    if (!(_key20 === "kind" || _key20 === "value")) {
+                        _issue15 = addIssue(_issue15, { type: "nest", key: _key20, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
                     }
                 }
-                if (_issue19 !== undefined) {
-                    _refineIssue16 = addIssue(_refineIssue16, _issue19);
+                if (_issue15 !== undefined) {
+                    _refineIssue12 = addIssue(_refineIssue12, _issue15);
                 }
             }
-            if (_refineIssue16 !== undefined) {
-                return _refineIssue16;
+            if (_refineIssue12 !== undefined) {
+                return _refineIssue12;
             }
             else {
-                if (!(_refine4(_refineValue17 as {
+                if (!(_refine11(_refineValue13 as {
                     "kind": "a";
                     "value": string;
                 }))) {
                     return { type: "leaf", code: "non_empty" as CustomIssueCode };
                 }
                 else {
-                    return { ok: true as const, value: _refineValue17 as {
+                    return { ok: true as const, value: _refineValue13 as {
                             "kind": "a";
                             "value": string;
                         } | {
@@ -165,9 +216,9 @@ function _slowUnionDiscriminatedRefine(value: unknown, options?: {
         }
         else {
             if (value["kind"] === "b") {
-                const _childIssue15 = _objectIssues14(value);
-                if (_childIssue15 !== undefined) {
-                    return _childIssue15;
+                const _childIssue10 = _objectIssues9(value);
+                if (_childIssue10 !== undefined) {
+                    return _childIssue10;
                 }
                 return undefined;
             }
@@ -177,44 +228,6 @@ function _slowUnionDiscriminatedRefine(value: unknown, options?: {
         }
     }
     return undefined;
-}
-
-function _validateUnionDiscriminatedRefine(value: unknown, options?: {
-    maxDepth?: number;
-}): InternalParseResult<{
-    "kind": "a";
-    "value": string;
-} | {
-    "kind": "b";
-    "value": number;
-}> {
-    const maxDepth: number = options?.maxDepth ?? 1000;
-    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
-        throw new Error("maxDepth must be a positive integer.");
-    }
-    if (typeof value === "object" && value !== null) {
-        switch ((value as Record<PropertyKey, unknown>)["kind"]) {
-            case "a":
-                if (isPlainObject(value) && value["kind"] === "a" && typeof value["value"] === "string" && _extrasOk3(value as Record<PropertyKey, unknown>) && _refine4(value as {
-                    "kind": "a";
-                    "value": string;
-                })) {
-                    return undefined;
-                }
-                break;
-            case "b":
-                if (isPlainObject(value) && value["kind"] === "b" && (typeof value["value"] === "number" && !(Number.isNaN(value["value"])))) {
-                    for (const _k5 in value) {
-                        if (!(_k5 === "kind" || _k5 === "value")) {
-                            return _slowUnionDiscriminatedRefine(value, options);
-                        }
-                    }
-                    return undefined;
-                }
-                break;
-        }
-    }
-    return _slowUnionDiscriminatedRefine(value, options);
 }
 
 function safeParseUnionDiscriminatedRefine(value: unknown, options?: {
@@ -265,29 +278,33 @@ function _isUnionDiscriminatedRefine(value: unknown, options?: {
     if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
         throw new Error("maxDepth must be a positive integer.");
     }
-    if (typeof value === "object" && value !== null) {
-        switch ((value as Record<PropertyKey, unknown>)["kind"]) {
-            case "a":
-                if (isPlainObject(value) && value["kind"] === "a" && typeof value["value"] === "string" && _extrasOk3(value as Record<PropertyKey, unknown>) && _refine4(value as {
-                    "kind": "a";
-                    "value": string;
-                })) {
-                    return true;
+    {
+        if (!(isPlainObject(value))) {
+            return false;
+        }
+        if (value["kind"] === "a") {
+            if (!(_objectIs30(value))) {
+                return false;
+            }
+            if (!(_refine11(value as {
+                "kind": "a";
+                "value": string;
+            }))) {
+                return false;
+            }
+        }
+        else {
+            if (value["kind"] === "b") {
+                if (!(_objectIs25(value))) {
+                    return false;
                 }
-                break;
-            case "b":
-                if (isPlainObject(value) && value["kind"] === "b" && (typeof value["value"] === "number" && !(Number.isNaN(value["value"])))) {
-                    for (const _k28 in value) {
-                        if (!(_k28 === "kind" || _k28 === "value")) {
-                            return false;
-                        }
-                    }
-                    return true;
-                }
-                break;
+            }
+            else {
+                return false;
+            }
         }
     }
-    return false;
+    return true;
 }
 
 const _schema: StandardSchemaV1<unknown, {

@@ -26,64 +26,69 @@ function isPlainObject(value: unknown): value is Record<PropertyKey, unknown> {
     return Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null;
 }
 
-function _objectIssues20(_val12: unknown): TreeNode | undefined {
-    let _issue13: TreeNode | undefined;
-    if (!(isPlainObject(_val12))) {
-        _issue13 = addIssue(_issue13, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" });
-    }
-    else {
-        let _issue14: TreeNode | undefined;
-        let _value15: unknown;
-        if ("note" in _val12) {
-            _value15 = (_val12 as Record<PropertyKey, unknown>)["note"];
-            const _refineBefore16: TreeNode | undefined = _issue14;
-            if (_value15 !== undefined) {
-                if (!(typeof _value15 === "string")) {
-                    _issue14 = addIssue(_issue14, { type: "nest", key: "note", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
-                }
-                else {
-                }
-            }
-            else {
-            }
-            if (_refineBefore16 === _issue14) {
-                if (!(_refine4(_value15 as string | undefined))) {
-                    _issue14 = addIssue(_issue14, { type: "nest", key: "note", child: { type: "leaf", code: "present" as CustomIssueCode } });
-                }
-            }
-        }
-        let _value17: unknown;
-        const _has18 = "count" in _val12;
-        if (_has18) {
-            _value17 = (_val12 as Record<PropertyKey, unknown>)["count"];
-            if (!(typeof _value17 === "number" && !(Number.isNaN(_value17)))) {
-                _issue14 = addIssue(_issue14, { type: "nest", key: "count", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" } });
-            }
-            else {
-            }
-        }
-        if (!(_has18)) {
-            _issue14 = addIssue(_issue14, { type: "nest", key: "count", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
-        }
-        for (const _key19 in _val12) {
-            if (!(_key19 === "note" || _key19 === "count")) {
-                _issue14 = addIssue(_issue14, { type: "nest", key: _key19, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
-            }
-        }
-        if (_issue14 !== undefined) {
-            _issue13 = addIssue(_issue13, _issue14);
+function _extrasOk7(_obj5: Record<string, unknown>): boolean {
+    for (const _k6 in _obj5) {
+        if (!(_k6 === "note" || _k6 === "count")) {
+            return false;
         }
     }
-    return _issue13;
+    return true;
 }
 
-const _refine2: (value: string | undefined) => boolean = (value) => value !== undefined;
+function _extrasOk10(_obj8: Record<string, unknown>): boolean {
+    for (const _k9 in _obj8) {
+        if (!(_k9 === "note" || _k9 === "inner")) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function _objectIs41(_val37: unknown): boolean {
+    {
+        if (!(isPlainObject(_val37))) {
+            return false;
+        }
+        if ("note" in _val37) {
+            const _value38 = (_val37 as Record<PropertyKey, unknown>)["note"];
+            if (_value38 !== undefined) {
+                {
+                    if (!(typeof _value38 === "string")) {
+                        return false;
+                    }
+                }
+            }
+            else {
+            }
+            if (!(_refine4(_value38 as string | undefined))) {
+                return false;
+            }
+        }
+        if (!("count" in _val37)) {
+            return false;
+        }
+        const _value39 = (_val37 as Record<PropertyKey, unknown>)["count"];
+        {
+            if (!(typeof _value39 === "number" && !(Number.isNaN(_value39)))) {
+                return false;
+            }
+        }
+        for (const _key40 in _val37) {
+            if (!(_key40 === "note" || _key40 === "count")) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+const _refine3: (value: string | undefined) => boolean = (value) => value !== undefined;
 
 const _refine4: (value: string | undefined) => boolean = (value) => value !== undefined;
 
 function _slowObjectOptionalRefine(value: unknown, options?: {
     maxDepth?: number;
-}): InternalParseResult<{
+}, _refined11?: boolean, _refined12?: boolean): InternalParseResult<{
     "note"?: string | undefined;
     "inner": {
         "note"?: string | undefined;
@@ -97,45 +102,87 @@ function _slowObjectOptionalRefine(value: unknown, options?: {
     if (!(isPlainObject(value))) {
         return { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" };
     }
-    let _issue7: TreeNode | undefined;
-    let _value8: unknown;
+    let _issue13: TreeNode | undefined;
+    let _value14: unknown;
     if ("note" in value) {
-        _value8 = (value as Record<PropertyKey, unknown>)["note"];
-        const _refineBefore9: TreeNode | undefined = _issue7;
-        if (_value8 !== undefined) {
-            if (!(typeof _value8 === "string")) {
-                _issue7 = addIssue(_issue7, { type: "nest", key: "note", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
+        _value14 = (value as Record<PropertyKey, unknown>)["note"];
+        const _refineBefore15: TreeNode | undefined = _issue13;
+        if (_value14 !== undefined) {
+            if (!(typeof _value14 === "string")) {
+                _issue13 = addIssue(_issue13, { type: "nest", key: "note", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
             }
             else {
             }
         }
         else {
         }
-        if (_refineBefore9 === _issue7) {
-            if (!(_refine2(_value8 as string | undefined))) {
-                _issue7 = addIssue(_issue7, { type: "nest", key: "note", child: { type: "leaf", code: "present" as CustomIssueCode } });
+        if (_refineBefore15 === _issue13) {
+            if (!(_refined11 ?? _refine3(_value14 as string | undefined))) {
+                _issue13 = addIssue(_issue13, { type: "nest", key: "note", child: { type: "leaf", code: "present" as CustomIssueCode } });
             }
         }
     }
-    let _value10: unknown;
-    const _has11 = "inner" in value;
-    if (_has11) {
-        _value10 = (value as Record<PropertyKey, unknown>)["inner"];
-        const _childIssue21 = _objectIssues20(_value10);
-        if (_childIssue21 !== undefined) {
-            _issue7 = addIssue(_issue7, { type: "nest", key: "inner", child: _childIssue21 });
+    let _value16: unknown;
+    const _has17 = "inner" in value;
+    if (_has17) {
+        _value16 = (value as Record<PropertyKey, unknown>)["inner"];
+        if (!(isPlainObject(_value16))) {
+            _issue13 = addIssue(_issue13, { type: "nest", key: "inner", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" } });
+        }
+        else {
+            let _issue18: TreeNode | undefined;
+            let _value19: unknown;
+            if ("note" in _value16) {
+                _value19 = (_value16 as Record<PropertyKey, unknown>)["note"];
+                const _refineBefore20: TreeNode | undefined = _issue18;
+                if (_value19 !== undefined) {
+                    if (!(typeof _value19 === "string")) {
+                        _issue18 = addIssue(_issue18, { type: "nest", key: "note", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
+                    }
+                    else {
+                    }
+                }
+                else {
+                }
+                if (_refineBefore20 === _issue18) {
+                    if (!(_refined12 ?? _refine4(_value19 as string | undefined))) {
+                        _issue18 = addIssue(_issue18, { type: "nest", key: "note", child: { type: "leaf", code: "present" as CustomIssueCode } });
+                    }
+                }
+            }
+            let _value21: unknown;
+            const _has22 = "count" in _value16;
+            if (_has22) {
+                _value21 = (_value16 as Record<PropertyKey, unknown>)["count"];
+                if (!(typeof _value21 === "number" && !(Number.isNaN(_value21)))) {
+                    _issue18 = addIssue(_issue18, { type: "nest", key: "count", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" } });
+                }
+                else {
+                }
+            }
+            if (!(_has22)) {
+                _issue18 = addIssue(_issue18, { type: "nest", key: "count", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
+            }
+            for (const _key23 in _value16) {
+                if (!(_key23 === "note" || _key23 === "count")) {
+                    _issue18 = addIssue(_issue18, { type: "nest", key: _key23, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
+                }
+            }
+            if (_issue18 !== undefined) {
+                _issue13 = addIssue(_issue13, { type: "nest", key: "inner", child: _issue18 });
+            }
         }
     }
-    if (!(_has11)) {
-        _issue7 = addIssue(_issue7, { type: "nest", key: "inner", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
+    if (!(_has17)) {
+        _issue13 = addIssue(_issue13, { type: "nest", key: "inner", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
     }
-    for (const _key22 in value) {
-        if (!(_key22 === "note" || _key22 === "inner")) {
-            _issue7 = addIssue(_issue7, { type: "nest", key: _key22, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
+    for (const _key24 in value) {
+        if (!(_key24 === "note" || _key24 === "inner")) {
+            _issue13 = addIssue(_issue13, { type: "nest", key: _key24, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
         }
     }
-    if (_issue7 !== undefined) {
-        return _issue7;
+    if (_issue13 !== undefined) {
+        return _issue13;
     }
     return undefined;
 }
@@ -153,28 +200,12 @@ function _validateObjectOptionalRefine(value: unknown, options?: {
     if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
         throw new Error("maxDepth must be a positive integer.");
     }
-    if (!(isPlainObject(value))) {
-        return _slowObjectOptionalRefine(value, options);
+    let _refined1: boolean | undefined;
+    let _refined2: boolean | undefined;
+    if (isPlainObject(value) && (!("note" in (value as Record<PropertyKey, unknown>)) || (value["note"] === undefined || typeof value["note"] === "string") && (_refined1 = !!_refine3(value["note"] as string | undefined))) && (isPlainObject(value["inner"]) && (!("note" in (value["inner"] as Record<PropertyKey, unknown>)) || (value["inner"]["note"] === undefined || typeof value["inner"]["note"] === "string") && (_refined2 = !!_refine4(value["inner"]["note"] as string | undefined))) && (typeof value["inner"]["count"] === "number" && !(Number.isNaN(value["inner"]["count"])))) && _extrasOk7(value["inner"] as Record<PropertyKey, unknown>) && _extrasOk10(value as Record<PropertyKey, unknown>)) {
+        return undefined;
     }
-    const _field1 = (value as Record<PropertyKey, unknown>)["note"];
-    if (!(!("note" in (value as Record<PropertyKey, unknown>)) || (_field1 === undefined || typeof _field1 === "string") && _refine2(_field1 as string | undefined))) {
-        return _slowObjectOptionalRefine(value, options);
-    }
-    const _field3 = (value as Record<PropertyKey, unknown>)["inner"];
-    if (!(isPlainObject(_field3) && (!("note" in (_field3 as Record<PropertyKey, unknown>)) || (_field3["note"] === undefined || typeof _field3["note"] === "string") && _refine4(_field3["note"] as string | undefined)) && (typeof _field3["count"] === "number" && !(Number.isNaN(_field3["count"]))))) {
-        return _slowObjectOptionalRefine(value, options);
-    }
-    for (const _k5 in _field3) {
-        if (!(_k5 === "note" || _k5 === "count")) {
-            return _slowObjectOptionalRefine(value, options);
-        }
-    }
-    for (const _k6 in value) {
-        if (!(_k6 === "note" || _k6 === "inner")) {
-            return _slowObjectOptionalRefine(value, options);
-        }
-    }
-    return undefined;
+    return _slowObjectOptionalRefine(value, options, _refined1, _refined2);
 }
 
 function safeParseObjectOptionalRefine(value: unknown, options?: {
@@ -218,6 +249,48 @@ function parseObjectOptionalRefine(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
+function _isSlowObjectOptionalRefine(value: unknown, options?: {
+    maxDepth?: number;
+}): boolean {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    {
+        if (!(isPlainObject(value))) {
+            return false;
+        }
+        if ("note" in value) {
+            const _value35 = (value as Record<PropertyKey, unknown>)["note"];
+            if (_value35 !== undefined) {
+                {
+                    if (!(typeof _value35 === "string")) {
+                        return false;
+                    }
+                }
+            }
+            else {
+            }
+            if (!(_refine3(_value35 as string | undefined))) {
+                return false;
+            }
+        }
+        if (!("inner" in value)) {
+            return false;
+        }
+        const _value36 = (value as Record<PropertyKey, unknown>)["inner"];
+        if (!(_objectIs41(_value36))) {
+            return false;
+        }
+        for (const _key42 in value) {
+            if (!(_key42 === "note" || _key42 === "inner")) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 function _isObjectOptionalRefine(value: unknown, options?: {
     maxDepth?: number;
 }): boolean {
@@ -225,28 +298,23 @@ function _isObjectOptionalRefine(value: unknown, options?: {
     if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
         throw new Error("maxDepth must be a positive integer.");
     }
-    if (!(isPlainObject(value))) {
-        return false;
-    }
-    const _field23 = (value as Record<PropertyKey, unknown>)["note"];
-    if (!(!("note" in (value as Record<PropertyKey, unknown>)) || (_field23 === undefined || typeof _field23 === "string") && _refine2(_field23 as string | undefined))) {
-        return false;
-    }
-    const _field24 = (value as Record<PropertyKey, unknown>)["inner"];
-    if (!(isPlainObject(_field24) && (!("note" in (_field24 as Record<PropertyKey, unknown>)) || (_field24["note"] === undefined || typeof _field24["note"] === "string") && _refine4(_field24["note"] as string | undefined)) && (typeof _field24["count"] === "number" && !(Number.isNaN(_field24["count"]))))) {
-        return false;
-    }
-    for (const _k25 in _field24) {
-        if (!(_k25 === "note" || _k25 === "count")) {
-            return false;
+    if (isPlainObject(value) && (!("note" in (value as Record<PropertyKey, unknown>)) || (value["note"] === undefined || typeof value["note"] === "string")) && (isPlainObject(value["inner"]) && (!("note" in (value["inner"] as Record<PropertyKey, unknown>)) || (value["inner"]["note"] === undefined || typeof value["inner"]["note"] === "string")) && (typeof value["inner"]["count"] === "number" && !(Number.isNaN(value["inner"]["count"])))) && _extrasOk7(value["inner"] as Record<PropertyKey, unknown>) && _extrasOk10(value as Record<PropertyKey, unknown>)) {
+        if ("note" in (value as Record<PropertyKey, unknown>)) {
+            const _value31 = (value as Record<PropertyKey, unknown>)["note"];
+            if (!(_refine3(_value31 as string | undefined))) {
+                return false;
+            }
         }
-    }
-    for (const _k26 in value) {
-        if (!(_k26 === "note" || _k26 === "inner")) {
-            return false;
+        const _value32 = (value as Record<PropertyKey, unknown>)["inner"];
+        if ("note" in (_value32 as Record<PropertyKey, unknown>)) {
+            const _value33 = (_value32 as Record<PropertyKey, unknown>)["note"];
+            if (!(_refine4(_value33 as string | undefined))) {
+                return false;
+            }
         }
+        return true;
     }
-    return true;
+    return _isSlowObjectOptionalRefine(value, options);
 }
 
 const _schema: StandardSchemaV1<unknown, {

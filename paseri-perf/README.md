@@ -64,7 +64,7 @@ What it measures:
 
 ### Groups
 
-There are 442 cases. A target is `runtime` (the schema's own methods) or `compiled` (the module `@paseri/compiler`
+There are 460 cases. A target is `runtime` (the schema's own methods) or `compiled` (the module `@paseri/compiler`
 generates). Entry points are `safeParse`, `parse`, `is` and `standard` (`~standard.validate`). The scenario of the
 retired `standard-schema.bench.ts` runs as the `standard` entry point on `object/strict-flat`, with that case's
 `{ id, name, active }` schema.
@@ -83,7 +83,7 @@ retired `standard-schema.bench.ts` runs as the `standard` entry point on `object
 | `string`       | 72    | one per string validator (17)                                                        |
 | `number`       | 32    | `finite`, `gt`, `gte`, `int`, `lt`, `lte`, `safe`                                    |
 | `bigint`       | 20    | `gt`, `gte`, `lt`, `lte`                                                             |
-| `refine-chain` | 28    | `chain`, `refine`, and `refine` over a strip object                                  |
+| `refine-chain` | 46    | `chain`, `refine`, `refine` over a strip object; refines in an object, array, union  |
 | `primitives`   | 14    | literal, enum, boolean, null, undefined, unknown, symbol and never in one object     |
 | `temporal`     | 14    | `Date` and the eight Temporal types in one object                                    |
 | `real-world`   | 14    | an order, which also holds the control case                                          |

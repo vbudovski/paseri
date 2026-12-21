@@ -404,3 +404,146 @@ it('takes the first matching member when it fills a default, inside a strip obje
         }),
     );
 });
+
+describe('a union whose members hold refines', () => {
+    const named = () => p.string().refine((value) => value.length > 0, { code: 'custom' });
+    const schema = p.union(
+        p.object({ name: named(), value: p.string() }),
+        p.object({ name: named(), value: p.number() }),
+    );
+
+    it('accepts a value a later member matches', () => {
+        const result = schema.safeParse({ name: 'x', value: 1 });
+        if (result.ok) {
+            expect(result.value).toEqual({ name: 'x', value: 1 });
+        } else {
+            expect(result.ok).toBeTruthy();
+        }
+    });
+
+    it("reports a failed refine in a member whose other field doesn't match", () => {
+        const result = schema.safeParse({ name: '', value: 1 });
+        if (!result.ok) {
+            const messages = result.messages();
+            expect(messages).toHaveLength(3);
+            expect(messages).toEqual(
+                expect.arrayContaining([
+                    { path: ['name'], message: 'custom' },
+                    { path: ['value'], message: 'invalid_type' },
+                    { path: ['name'], message: 'custom' },
+                ]),
+            );
+        } else {
+            expect(result.ok).toBeFalsy();
+        }
+    });
+
+    it('reports only the unmatched fields when every refine passes', () => {
+        const result = schema.safeParse({ name: 'x', value: true });
+        if (!result.ok) {
+            expect(result.messages()).toEqual([
+                { path: ['value'], message: 'invalid_type' },
+                { path: ['value'], message: 'invalid_type' },
+            ]);
+        } else {
+            expect(result.ok).toBeFalsy();
+        }
+    });
+
+    it('skips the refine of an absent optional field', () => {
+        const withOptional = p.union(
+            p.object({ name: named().optional(), value: p.string() }),
+            p.object({ name: named(), value: p.number() }),
+        );
+        const result = withOptional.safeParse({ value: true });
+        if (!result.ok) {
+            const messages = result.messages();
+            expect(messages).toHaveLength(3);
+            expect(messages).toEqual(
+                expect.arrayContaining([
+                    { path: ['value'], message: 'invalid_type' },
+                    { path: ['name'], message: 'missing_value' },
+                    { path: ['value'], message: 'invalid_type' },
+                ]),
+            );
+        } else {
+            expect(result.ok).toBeFalsy();
+        }
+    });
+
+    it('counts the lazy fields of a failed member against maxDepth', () => {
+        const leaf = p.lazy(() => p.object({ inner: p.lazy(() => p.object({ n: p.number() })) }));
+        const withLeaf = p.union(
+            p.object({ name: named(), leaf, value: p.string() }),
+            p.object({ name: named(), value: p.number() }),
+        );
+        const result = withLeaf.safeParse({ name: 'x', leaf: { inner: { n: 1 } }, value: true }, { maxDepth: 1 });
+        if (!result.ok) {
+            const messages = result.messages();
+            expect(messages).toHaveLength(4);
+            expect(messages).toEqual(
+                expect.arrayContaining([
+                    { path: ['leaf', 'inner'], message: 'too_deep' },
+                    { path: ['value'], message: 'invalid_type' },
+                    { path: ['leaf'], message: 'unrecognized_key' },
+                    { path: ['value'], message: 'invalid_type' },
+                ]),
+            );
+        } else {
+            expect(result.ok).toBeFalsy();
+        }
+    });
+});
+
+describe('a union whose refined member comes before a strip member', () => {
+    const union = () =>
+        p.union(
+            p.object({ x: p.string().refine((value) => value.length > 3, { code: 'custom' }), y: p.number() }),
+            p.object({ x: p.string() }).strip(),
+        );
+
+    it('keeps the refined member when its refine passes', () => {
+        const result = union().safeParse({ x: 'abcd', y: 1 });
+        if (result.ok) {
+            expect(result.value).toEqual({ x: 'abcd', y: 1 });
+        } else {
+            expect(result.ok).toBeTruthy();
+        }
+    });
+
+    it('strips the value the strip member matches', () => {
+        const result = union().safeParse({ x: 'a', y: 1 });
+        if (result.ok) {
+            expect(result.value).toEqual({ x: 'a' });
+        } else {
+            expect(result.ok).toBeTruthy();
+        }
+    });
+
+    it('strips it inside an object', () => {
+        const result = p.object({ u: union() }).safeParse({ u: { x: 'a', y: 1 } });
+        if (result.ok) {
+            expect(result.value).toEqual({ u: { x: 'a' } });
+        } else {
+            expect(result.ok).toBeTruthy();
+        }
+    });
+
+    it('strips it inside an array', () => {
+        const result = p.array(union()).safeParse([{ x: 'a', y: 1 }]);
+        if (result.ok) {
+            expect(result.value).toEqual([{ x: 'a' }]);
+        } else {
+            expect(result.ok).toBeTruthy();
+        }
+    });
+
+    it('strips it inside a member of an outer union', () => {
+        const result = p.union(p.object({ u: union() }), p.number()).safeParse({ u: { x: 'a', y: 1 } });
+        if (result.ok) {
+            expect(result.value).toEqual({ u: { x: 'a' } });
+        } else {
+            expect(result.ok).toBeTruthy();
+        }
+    });
+});

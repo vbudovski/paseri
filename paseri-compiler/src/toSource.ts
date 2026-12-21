@@ -11,6 +11,7 @@ import {
     falseLiteral,
     identifier,
     ifStatement,
+    letStatement,
     newExpression,
     not,
     notEquals,
@@ -26,6 +27,7 @@ import {
     undefinedType,
     unknownType,
 } from './builders.ts';
+import { declareStoredResults, emitCallbackPass, tryCollectStoredResults } from './callback-pass.ts';
 import { computeNamedCanModify } from './can-modify.ts';
 import { emitNamedTypeAliases, emitType } from './emit-type.ts';
 import { emitArray } from './emitters/array.ts';
@@ -43,7 +45,10 @@ import { emitNever } from './emitters/never.ts';
 import { emitNull } from './emitters/null.ts';
 import { emitNullable } from './emitters/nullable.ts';
 import { emitNumber } from './emitters/number.ts';
+import { SHAPE_ENTRY_ELIGIBLE_KINDS } from './emitters/object/common.ts';
 import { emitObject, emitObjectInline, tryEmitShapeEntryBody } from './emitters/object/index.ts';
+import { subtreeHasRef } from './emitters/object/outline.ts';
+import { tryShapeStoringResults, tryShapeWithoutCallbacks } from './emitters/object/shape.ts';
 import { emitOptional } from './emitters/optional.ts';
 import { emitPlainDate } from './emitters/plainDate.ts';
 import { emitPlainDateTime } from './emitters/plainDateTime.ts';
@@ -58,7 +63,9 @@ import { emitString } from './emitters/string.ts';
 import { emitSymbol } from './emitters/symbol.ts';
 import { emitTuple } from './emitters/tuple.ts';
 import { emitUndefined } from './emitters/undefined.ts';
+import { findDiscriminator } from './emitters/union/discriminator.ts';
 import { emitUnion } from './emitters/union/index.ts';
+import { tryEmitUnionMembersPass, tryEmitUnionMembersRejectPass } from './emitters/union/members-pass.ts';
 import { emitUnknown } from './emitters/unknown.ts';
 import { emitZonedDateTime } from './emitters/zonedDateTime.ts';
 import {
@@ -69,9 +76,10 @@ import {
     successPayload,
     successProbe,
 } from './issues.ts';
+import { containsCallback } from './reject-support.ts';
 import { ResolutionError } from './resolver.ts';
 import { RUNTIME_SOURCE } from './runtime.gen.ts';
-import { defaultNeedsFreeze, makeState, type RejectSink, type Sink, type State } from './state.ts';
+import { defaultNeedsFreeze, freshIdentifier, makeState, type RejectSink, type Sink, type State } from './state.ts';
 
 // `toSource` is public, so a direct reference to paseri-lib's IRGraph would leak as a private-type-ref in deno doc.
 // Keep this local @internal alias rather than inlining it.
@@ -575,6 +583,11 @@ function buildIsFunctions(
     }
     const isSlowCall = (entry: EntryParameters): ts.Statement =>
         returnStatement(call(identifier(isSlowName), [entry.valueParameter, entry.optionsParameter]));
+    if (containsCallback(graph.entry, state)) {
+        const callbackPass = tryEmitCallbackPassIs(isName, isSlowName, graph.entry, state);
+        functions.push(...(callbackPass ?? [buildRejectIsEntry(isName, graph.entry, state)]));
+        return functions;
+    }
     const splitEntry =
         validatorSplit === undefined ? undefined : tryEmitIsEntry(isName, graph.entry, isSlowCall, state);
     if (splitEntry === undefined) {
@@ -839,16 +852,47 @@ function endsWithReturn(statements: readonly ts.Statement[]): boolean {
 }
 
 /** Assembles a top-level `(value [, options]) => InternalParseResult<Infer>` validator from an IR. */
-function buildValidatorFunction(name: string, ir: IR, state: State): ts.FunctionDeclaration {
+/**
+ * The full validator. With `storedResults`, it also takes the results its caller's shape check stored, one optional
+ * parameter each, and reads them in place of running those predicates again.
+ */
+function buildValidatorFunction(
+    name: string,
+    ir: IR,
+    state: State,
+    storedResults?: ReadonlyMap<IR, ts.Identifier>,
+): ts.FunctionDeclaration {
     const entry = buildEntryParameters(state);
+    const parameters = [...entry.parameters];
+    const parameterResults = new Map<IR, ts.Identifier>();
+    for (const refine of storedResults?.keys() ?? []) {
+        const resultParameter = freshIdentifier(state, 'refined');
+        parameterResults.set(refine, resultParameter);
+        parameters.push(
+            factory.createParameterDeclaration(
+                undefined,
+                undefined,
+                resultParameter,
+                factory.createToken(ts.SyntaxKind.QuestionToken),
+                booleanType,
+            ),
+        );
+    }
     const sink: Sink = { kind: 'return', valueExpression: entry.valueParameter, outputType: emitType(ir) };
-    const body = emitValidation(ir, entry.valueParameter, sink, state);
+    const savedResults = state.storedPredicateResults;
+    state.storedPredicateResults = storedResults === undefined ? savedResults : parameterResults;
+    let body: ts.Statement[];
+    try {
+        body = emitValidation(ir, entry.valueParameter, sink, state);
+    } finally {
+        state.storedPredicateResults = savedResults;
+    }
     const trailingSuccess = emitSuccessRouting(sink);
     const statements: ts.Statement[] = [...entry.setupStatements, ...body];
     if (trailingSuccess !== undefined && !endsWithReturn(body)) {
         statements.push(trailingSuccess);
     }
-    return buildEntryFunction(name, entry.parameters, statements, emitType(ir));
+    return buildEntryFunction(name, parameters, statements, emitType(ir));
 }
 
 /** The validator's split pair, and whether its shape check is exact (see `State.shapeInexactMarks`). */
@@ -888,6 +932,167 @@ function tryEmitDirectStripParseFunction(name: string, ir: IR, state: State): ts
         typeUnion([emitType(ir), undefinedType]),
         block([...entry.setupStatements, ...shapeEntryBody]),
     );
+}
+
+/**
+ * The split for a schema holding a refine: a shape check that leaves the predicates out, then, inline, the predicates
+ * alone, each run once. A value the check fails goes to the slow validator, which runs each one once itself. A union
+ * without a discriminator gets a shape check per member instead. Undefined when the root can't be shaped.
+ */
+function tryEmitCallbackPassFunctions(
+    validateName: string,
+    slowName: string,
+    ir: IR,
+    state: State,
+): SplitFunctions | undefined {
+    if (ir.kind === 'union' && findDiscriminator(ir) === undefined) {
+        const entry = buildEntryParameters(state);
+        const body = tryEmitUnionMembersPass(ir, entry.valueParameter, emitType(ir), state);
+        if (body === undefined) {
+            return undefined;
+        }
+        const unionEntry = buildEntryFunction(
+            validateName,
+            entry.parameters,
+            [...entry.setupStatements, ...body],
+            emitType(ir),
+        );
+        return { functions: [unionEntry], shapeExact: false };
+    }
+    const storing = tryEmitStoringCallbackPassFunctions(validateName, slowName, ir, state);
+    if (storing !== undefined) {
+        return storing;
+    }
+    const pass = tryBuildCallbackPass(ir, state);
+    if (pass === undefined) {
+        return undefined;
+    }
+    const issueIdentifier = freshIdentifier(state, 'issue');
+    const passStatements = [
+        letStatement(issueIdentifier, typeUnion([typeReference('TreeNode'), undefinedType])),
+        ...emitCallbackPass(
+            ir,
+            pass.entry.valueParameter,
+            { kind: 'accumulate', issueIdentifier, keyExpression: undefined },
+            state,
+        ),
+        returnStatement(issueIdentifier),
+    ];
+    const entryFunction = buildEntryFunction(
+        validateName,
+        pass.entry.parameters,
+        [
+            ...pass.entry.setupStatements,
+            ifStatement(pass.shape, passStatements),
+            returnStatement(call(identifier(slowName), pass.callArguments)),
+        ],
+        emitType(ir),
+    );
+    return { functions: [buildValidatorFunction(slowName, ir, state), entryFunction], shapeExact: false };
+}
+
+/**
+ * The split for a schema whose predicates all sit at fixed places: a shape check that runs the predicates it reaches
+ * and stores their results, which a value it fails hands to the slow validator.
+ */
+function tryEmitStoringCallbackPassFunctions(
+    validateName: string,
+    slowName: string,
+    ir: IR,
+    state: State,
+): SplitFunctions | undefined {
+    if (!SHAPE_ENTRY_ELIGIBLE_KINDS.has(ir.kind) || ir.kind === 'union') {
+        return undefined;
+    }
+    const results = tryCollectStoredResults(ir, state);
+    if (results === undefined || results.size === 0) {
+        return undefined;
+    }
+    const entry = buildEntryParameters(state);
+    const shape = tryShapeStoringResults(ir, entry.valueParameter, results, state);
+    if (shape === undefined) {
+        return undefined;
+    }
+    const entryFunction = buildEntryFunction(
+        validateName,
+        entry.parameters,
+        [
+            ...entry.setupStatements,
+            ...declareStoredResults(results),
+            ifStatement(shape, [returnStatement(undefinedExpression)]),
+            returnStatement(
+                call(identifier(slowName), [entry.valueParameter, entry.optionsParameter, ...results.values()]),
+            ),
+        ],
+        emitType(ir),
+    );
+    return { functions: [buildValidatorFunction(slowName, ir, state, results), entryFunction], shapeExact: false };
+}
+
+/** `tryEmitCallbackPassFunctions` for `is`, with reject functions on both sides of the shape check. */
+function tryEmitCallbackPassIs(
+    isName: string,
+    isSlowName: string,
+    ir: IR,
+    state: State,
+): ts.FunctionDeclaration[] | undefined {
+    if (ir.kind === 'union' && findDiscriminator(ir) === undefined) {
+        const entry = buildEntryParameters(state);
+        const body = tryEmitUnionMembersRejectPass(ir, entry.valueParameter, state);
+        if (body === undefined) {
+            return undefined;
+        }
+        return [
+            factory.createFunctionDeclaration(
+                undefined,
+                undefined,
+                isName,
+                undefined,
+                entry.parameters,
+                booleanType,
+                block([...entry.setupStatements, ...body]),
+            ),
+        ];
+    }
+    const pass = tryBuildCallbackPass(ir, state);
+    if (pass === undefined) {
+        return undefined;
+    }
+    const sink: RejectSink = { kind: 'reject', failure: returnStatement(falseLiteral) };
+    const passStatements = withTrailingAccept(emitCallbackPass(ir, pass.entry.valueParameter, sink, state));
+    const entryFunction = factory.createFunctionDeclaration(
+        undefined,
+        undefined,
+        isName,
+        undefined,
+        pass.entry.parameters,
+        booleanType,
+        block([
+            ...pass.entry.setupStatements,
+            ifStatement(pass.shape, passStatements),
+            returnStatement(call(identifier(isSlowName), pass.callArguments)),
+        ]),
+    );
+    return [buildRejectIsEntry(isSlowName, ir, state), entryFunction];
+}
+
+interface CallbackPass {
+    readonly entry: EntryParameters;
+    readonly shape: ts.Expression;
+    readonly callArguments: ts.Expression[];
+}
+
+function tryBuildCallbackPass(ir: IR, state: State): CallbackPass | undefined {
+    // The pass validates a union whole, so a shape check in front of one would only add work.
+    if (!SHAPE_ENTRY_ELIGIBLE_KINDS.has(ir.kind) || ir.kind === 'union') {
+        return undefined;
+    }
+    const entry = buildEntryParameters(state);
+    const shape = tryShapeWithoutCallbacks(ir, entry.valueParameter, state);
+    if (shape === undefined) {
+        return undefined;
+    }
+    return { entry, shape, callArguments: [entry.valueParameter, entry.optionsParameter] };
 }
 
 function tryEmitSplitFunctions(
@@ -1088,13 +1293,20 @@ function toSource(graph: IRGraph, options: ToSourceOptions): string {
         }
         namedFunctions.push(emitNamedFunction(name, ir, state));
     }
-    const splitFunctions = tryEmitSplitFunctions(validateName, slowName, graph.entry, state);
+    // A shape check calls the refine callbacks it reaches, and a failed one falls back to a full check that calls them
+    // again, so a schema holding a callback runs them in a pass after a shape check that leaves them out.
+    const holdsCallback = containsCallback(graph.entry, state);
+    const splitFunctions = holdsCallback
+        ? tryEmitCallbackPassFunctions(validateName, slowName, graph.entry, state)
+        : tryEmitSplitFunctions(validateName, slowName, graph.entry, state);
     const entryFunctions: ts.Statement[] = splitFunctions?.functions ?? [
         buildValidatorFunction(validateName, graph.entry, state),
     ];
     // Thin wrappers over the shared validator (see above); the `${name}` object aliases them, and `~standard`
     // implements the spec over the validator directly.
-    const directParseFunction = tryEmitDirectStripParseFunction(directParseName, graph.entry, state);
+    const directParseFunction = holdsCallback
+        ? undefined
+        : tryEmitDirectStripParseFunction(directParseName, graph.entry, state);
     if (directParseFunction !== undefined) {
         entryFunctions.push(directParseFunction);
     }
@@ -1109,7 +1321,9 @@ function toSource(graph: IRGraph, options: ToSourceOptions): string {
             splitFunctions === undefined ? undefined : slowName,
         ),
     );
-    entryFunctions.push(...buildIsFunctions(isName, isSlowName, graph, splitFunctions, state));
+    entryFunctions.push(
+        ...buildIsFunctions(isName, isSlowName, graph, holdsCallback ? undefined : splitFunctions, state),
+    );
     entryFunctions.push(
         ...buildStandardSchemaObject(
             options.name,
@@ -1149,4 +1363,11 @@ function toSource(graph: IRGraph, options: ToSourceOptions): string {
     return `${parts.join('\n\n')}\n`;
 }
 
-export { emitValidation, type ToSourceOptions, toSource };
+export {
+    emitValidation,
+    subtreeHasRef,
+    type ToSourceOptions,
+    toSource,
+    tryShapeStoringResults,
+    tryShapeWithoutCallbacks,
+};

@@ -56,18 +56,18 @@ function _objectIs70(_val67: unknown): boolean {
     return true;
 }
 
-const _refine5: (value: {
+const _refine20: (value: {
     "count": number;
 }) => boolean = (value) => value.count >= 0;
 
-const _refine7: (value: number) => boolean = (value) => value >= 0;
-
-const _refine11: (value: {
+const _refine34: (value: {
     "count": number;
     "label": string;
 }) => boolean = (value) => value.label.length > 0;
 
-const _chain58: (value: string) => ParseResult<number> = (value) => ({
+const _refine43: (value: number) => boolean = (value) => value >= 0;
+
+const _chain52: (value: string) => ParseResult<number> = (value) => ({
     ok: true,
     value: Number(value)
 });
@@ -91,636 +91,636 @@ function _validateRefineChangingInner(value: unknown, options?: {
     if (!(isPlainObject(value))) {
         return { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" };
     }
-    let _issue19: TreeNode | undefined;
-    let _modified20: Record<string, unknown> | undefined;
-    let _hasModification21 = false;
-    let _unrecognized22: Set<string> | undefined;
-    let _seen_filled23 = false;
-    let _seen_nested24 = false;
-    let _seen_parsed25 = false;
-    for (const _key26 in value) {
-        switch (_key26) {
+    let _issue10: TreeNode | undefined;
+    let _modified11: Record<string, unknown> | undefined;
+    let _hasModification12 = false;
+    let _unrecognized13: Set<string> | undefined;
+    let _seen_filled14 = false;
+    let _seen_nested15 = false;
+    let _seen_parsed16 = false;
+    for (const _key17 in value) {
+        switch (_key17) {
             case "filled":
-                _seen_filled23 = true;
-                let _value27: unknown = (value as Record<PropertyKey, unknown>)["filled"];
-                let _fieldModified28 = false;
-                const _refineBefore39: TreeNode | undefined = _issue19;
-                if (!(isPlainObject(_value27))) {
-                    _issue19 = addIssue(_issue19, { type: "nest", key: "filled", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" } });
+                _seen_filled14 = true;
+                let _value18: unknown = (value as Record<PropertyKey, unknown>)["filled"];
+                let _fieldModified19 = false;
+                const _refineBefore31: TreeNode | undefined = _issue10;
+                if (!(isPlainObject(_value18))) {
+                    _issue10 = addIssue(_issue10, { type: "nest", key: "filled", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" } });
                 }
                 else {
-                    let _issue29: TreeNode | undefined;
-                    let _modified30: Record<string, unknown> | undefined;
-                    let _hasModification31 = false;
-                    let _unrecognized32: Set<string> | undefined;
-                    let _seen_count33 = false;
-                    for (const _key34 in _value27) {
-                        switch (_key34) {
+                    let _issue21: TreeNode | undefined;
+                    let _modified22: Record<string, unknown> | undefined;
+                    let _hasModification23 = false;
+                    let _unrecognized24: Set<string> | undefined;
+                    let _seen_count25 = false;
+                    for (const _key26 in _value18) {
+                        switch (_key26) {
                             case "count":
-                                _seen_count33 = true;
-                                let _value35: unknown = (_value27 as Record<PropertyKey, unknown>)["count"];
-                                let _fieldModified36 = false;
-                                if (_value35 === undefined) {
-                                    _value35 = _default0;
-                                    _fieldModified36 = true;
+                                _seen_count25 = true;
+                                let _value27: unknown = (_value18 as Record<PropertyKey, unknown>)["count"];
+                                let _fieldModified28 = false;
+                                if (_value27 === undefined) {
+                                    _value27 = _default0;
+                                    _fieldModified28 = true;
                                 }
                                 else {
-                                    if (!(typeof _value35 === "number" && !(Number.isNaN(_value35)))) {
-                                        _issue29 = addIssue(_issue29, { type: "nest", key: "count", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" } });
+                                    if (!(typeof _value27 === "number" && !(Number.isNaN(_value27)))) {
+                                        _issue21 = addIssue(_issue21, { type: "nest", key: "count", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" } });
                                     }
                                     else {
                                     }
                                 }
-                                if (_fieldModified36) {
-                                    if (_modified30 === undefined) {
-                                        _modified30 = { ..._value27 as Record<PropertyKey, unknown> };
+                                if (_fieldModified28) {
+                                    if (_modified22 === undefined) {
+                                        _modified22 = { ..._value18 as Record<PropertyKey, unknown> };
                                     }
-                                    _modified30["count"] = _value35;
-                                    _hasModification31 = true;
+                                    _modified22["count"] = _value27;
+                                    _hasModification23 = true;
                                 }
                                 break;
                             default:
-                                if (_unrecognized32 === undefined) {
-                                    _unrecognized32 = new Set();
+                                if (_unrecognized24 === undefined) {
+                                    _unrecognized24 = new Set();
                                 }
-                                _unrecognized32.add(_key34);
+                                _unrecognized24.add(_key26);
                         }
                     }
-                    if (!(_seen_count33)) {
-                        if ("count" in (_value27 as Record<PropertyKey, unknown>)) {
-                            let _value35: unknown = (_value27 as Record<PropertyKey, unknown>)["count"];
-                            let _fieldModified36 = false;
-                            if (_value35 === undefined) {
-                                _value35 = _default0;
-                                _fieldModified36 = true;
+                    if (!(_seen_count25)) {
+                        if ("count" in (_value18 as Record<PropertyKey, unknown>)) {
+                            let _value27: unknown = (_value18 as Record<PropertyKey, unknown>)["count"];
+                            let _fieldModified28 = false;
+                            if (_value27 === undefined) {
+                                _value27 = _default0;
+                                _fieldModified28 = true;
                             }
                             else {
-                                if (!(typeof _value35 === "number" && !(Number.isNaN(_value35)))) {
-                                    _issue29 = addIssue(_issue29, { type: "nest", key: "count", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" } });
+                                if (!(typeof _value27 === "number" && !(Number.isNaN(_value27)))) {
+                                    _issue21 = addIssue(_issue21, { type: "nest", key: "count", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" } });
                                 }
                                 else {
                                 }
                             }
-                            if (_fieldModified36) {
-                                if (_modified30 === undefined) {
-                                    _modified30 = { ..._value27 as Record<PropertyKey, unknown> };
+                            if (_fieldModified28) {
+                                if (_modified22 === undefined) {
+                                    _modified22 = { ..._value18 as Record<PropertyKey, unknown> };
                                 }
-                                _modified30["count"] = _value35;
-                                _hasModification31 = true;
+                                _modified22["count"] = _value27;
+                                _hasModification23 = true;
                             }
                         }
                         else {
-                            if (_modified30 === undefined) {
-                                _modified30 = { ..._value27 as Record<PropertyKey, unknown> };
+                            if (_modified22 === undefined) {
+                                _modified22 = { ..._value18 as Record<PropertyKey, unknown> };
                             }
-                            _modified30["count"] = _default0;
-                            _hasModification31 = true;
+                            _modified22["count"] = _default0;
+                            _hasModification23 = true;
                         }
                     }
-                    if (_unrecognized32 !== undefined) {
-                        for (const _unrecognizedKey37 of _unrecognized32) {
-                            _issue29 = addIssue(_issue29, { type: "nest", key: _unrecognizedKey37, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
+                    if (_unrecognized24 !== undefined) {
+                        for (const _unrecognizedKey29 of _unrecognized24) {
+                            _issue21 = addIssue(_issue21, { type: "nest", key: _unrecognizedKey29, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
                         }
                     }
-                    if (_issue29 !== undefined) {
-                        _issue19 = addIssue(_issue19, { type: "nest", key: "filled", child: _issue29 });
+                    if (_issue21 !== undefined) {
+                        _issue10 = addIssue(_issue10, { type: "nest", key: "filled", child: _issue21 });
                     }
-                    if (_hasModification31) {
-                        _value27 = _modified30;
-                        _fieldModified28 = true;
+                    if (_hasModification23) {
+                        _value18 = _modified22;
+                        _fieldModified19 = true;
                     }
                 }
-                if (_refineBefore39 === _issue19) {
-                    if (!(_refine5(_value27 as {
+                if (_refineBefore31 === _issue10) {
+                    if (!(_refine20(_value18 as {
                         "count": number;
                     }))) {
-                        _issue19 = addIssue(_issue19, { type: "nest", key: "filled", child: { type: "leaf", code: "negative" as CustomIssueCode } });
+                        _issue10 = addIssue(_issue10, { type: "nest", key: "filled", child: { type: "leaf", code: "negative" as CustomIssueCode } });
                     }
                 }
-                if (_fieldModified28) {
-                    if (_modified20 === undefined) {
-                        _modified20 = { ...value as Record<PropertyKey, unknown> };
+                if (_fieldModified19) {
+                    if (_modified11 === undefined) {
+                        _modified11 = { ...value as Record<PropertyKey, unknown> };
                     }
-                    _modified20["filled"] = _value27;
-                    _hasModification21 = true;
+                    _modified11["filled"] = _value18;
+                    _hasModification12 = true;
                 }
                 break;
             case "nested":
-                _seen_nested24 = true;
-                let _value40: unknown = (value as Record<PropertyKey, unknown>)["nested"];
-                let _fieldModified41 = false;
-                const _refineBefore55: TreeNode | undefined = _issue19;
-                if (!(isPlainObject(_value40))) {
-                    _issue19 = addIssue(_issue19, { type: "nest", key: "nested", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" } });
+                _seen_nested15 = true;
+                let _value32: unknown = (value as Record<PropertyKey, unknown>)["nested"];
+                let _fieldModified33 = false;
+                const _refineBefore49: TreeNode | undefined = _issue10;
+                if (!(isPlainObject(_value32))) {
+                    _issue10 = addIssue(_issue10, { type: "nest", key: "nested", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" } });
                 }
                 else {
-                    let _issue42: TreeNode | undefined;
-                    let _modified43: Record<string, unknown> | undefined;
-                    let _hasModification44 = false;
-                    let _unrecognized45: Set<string> | undefined;
-                    let _seen_count46 = false;
-                    let _seen_label47 = false;
-                    for (const _key48 in _value40) {
-                        switch (_key48) {
+                    let _issue35: TreeNode | undefined;
+                    let _modified36: Record<string, unknown> | undefined;
+                    let _hasModification37 = false;
+                    let _unrecognized38: Set<string> | undefined;
+                    let _seen_count39 = false;
+                    let _seen_label40 = false;
+                    for (const _key41 in _value32) {
+                        switch (_key41) {
                             case "count":
-                                _seen_count46 = true;
-                                let _value49: unknown = (_value40 as Record<PropertyKey, unknown>)["count"];
-                                const _refineBefore50: TreeNode | undefined = _issue42;
-                                if (!(typeof _value49 === "number" && !(Number.isNaN(_value49)))) {
-                                    _issue42 = addIssue(_issue42, { type: "nest", key: "count", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" } });
+                                _seen_count39 = true;
+                                let _value42: unknown = (_value32 as Record<PropertyKey, unknown>)["count"];
+                                const _refineBefore44: TreeNode | undefined = _issue35;
+                                if (!(typeof _value42 === "number" && !(Number.isNaN(_value42)))) {
+                                    _issue35 = addIssue(_issue35, { type: "nest", key: "count", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" } });
                                 }
                                 else {
                                 }
-                                if (_refineBefore50 === _issue42) {
-                                    if (!(_refine7(_value49 as number))) {
-                                        _issue42 = addIssue(_issue42, { type: "nest", key: "count", child: { type: "leaf", code: "negative" as CustomIssueCode } });
+                                if (_refineBefore44 === _issue35) {
+                                    if (!(_refine43(_value42 as number))) {
+                                        _issue35 = addIssue(_issue35, { type: "nest", key: "count", child: { type: "leaf", code: "negative" as CustomIssueCode } });
                                     }
                                 }
                                 break;
                             case "label":
-                                _seen_label47 = true;
-                                let _value51: unknown = (_value40 as Record<PropertyKey, unknown>)["label"];
-                                let _fieldModified52 = false;
-                                if (_value51 === undefined) {
-                                    _value51 = _default1;
-                                    _fieldModified52 = true;
+                                _seen_label40 = true;
+                                let _value45: unknown = (_value32 as Record<PropertyKey, unknown>)["label"];
+                                let _fieldModified46 = false;
+                                if (_value45 === undefined) {
+                                    _value45 = _default1;
+                                    _fieldModified46 = true;
                                 }
                                 else {
-                                    if (!(typeof _value51 === "string")) {
-                                        _issue42 = addIssue(_issue42, { type: "nest", key: "label", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
+                                    if (!(typeof _value45 === "string")) {
+                                        _issue35 = addIssue(_issue35, { type: "nest", key: "label", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
                                     }
                                     else {
                                     }
                                 }
-                                if (_fieldModified52) {
-                                    if (_modified43 === undefined) {
-                                        _modified43 = { ..._value40 as Record<PropertyKey, unknown> };
+                                if (_fieldModified46) {
+                                    if (_modified36 === undefined) {
+                                        _modified36 = { ..._value32 as Record<PropertyKey, unknown> };
                                     }
-                                    _modified43["label"] = _value51;
-                                    _hasModification44 = true;
+                                    _modified36["label"] = _value45;
+                                    _hasModification37 = true;
                                 }
                                 break;
                             default:
-                                if (_unrecognized45 === undefined) {
-                                    _unrecognized45 = new Set();
+                                if (_unrecognized38 === undefined) {
+                                    _unrecognized38 = new Set();
                                 }
-                                _unrecognized45.add(_key48);
+                                _unrecognized38.add(_key41);
                         }
                     }
-                    if (!(_seen_count46)) {
-                        if ("count" in (_value40 as Record<PropertyKey, unknown>)) {
-                            let _value49: unknown = (_value40 as Record<PropertyKey, unknown>)["count"];
-                            const _refineBefore50: TreeNode | undefined = _issue42;
-                            if (!(typeof _value49 === "number" && !(Number.isNaN(_value49)))) {
-                                _issue42 = addIssue(_issue42, { type: "nest", key: "count", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" } });
+                    if (!(_seen_count39)) {
+                        if ("count" in (_value32 as Record<PropertyKey, unknown>)) {
+                            let _value42: unknown = (_value32 as Record<PropertyKey, unknown>)["count"];
+                            const _refineBefore44: TreeNode | undefined = _issue35;
+                            if (!(typeof _value42 === "number" && !(Number.isNaN(_value42)))) {
+                                _issue35 = addIssue(_issue35, { type: "nest", key: "count", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" } });
                             }
                             else {
                             }
-                            if (_refineBefore50 === _issue42) {
-                                if (!(_refine7(_value49 as number))) {
-                                    _issue42 = addIssue(_issue42, { type: "nest", key: "count", child: { type: "leaf", code: "negative" as CustomIssueCode } });
+                            if (_refineBefore44 === _issue35) {
+                                if (!(_refine43(_value42 as number))) {
+                                    _issue35 = addIssue(_issue35, { type: "nest", key: "count", child: { type: "leaf", code: "negative" as CustomIssueCode } });
                                 }
                             }
                         }
                         else {
-                            _issue42 = addIssue(_issue42, { type: "nest", key: "count", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
+                            _issue35 = addIssue(_issue35, { type: "nest", key: "count", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
                         }
                     }
-                    if (!(_seen_label47)) {
-                        if ("label" in (_value40 as Record<PropertyKey, unknown>)) {
-                            let _value51: unknown = (_value40 as Record<PropertyKey, unknown>)["label"];
-                            let _fieldModified52 = false;
-                            if (_value51 === undefined) {
-                                _value51 = _default1;
-                                _fieldModified52 = true;
+                    if (!(_seen_label40)) {
+                        if ("label" in (_value32 as Record<PropertyKey, unknown>)) {
+                            let _value45: unknown = (_value32 as Record<PropertyKey, unknown>)["label"];
+                            let _fieldModified46 = false;
+                            if (_value45 === undefined) {
+                                _value45 = _default1;
+                                _fieldModified46 = true;
                             }
                             else {
-                                if (!(typeof _value51 === "string")) {
-                                    _issue42 = addIssue(_issue42, { type: "nest", key: "label", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
+                                if (!(typeof _value45 === "string")) {
+                                    _issue35 = addIssue(_issue35, { type: "nest", key: "label", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
                                 }
                                 else {
                                 }
                             }
-                            if (_fieldModified52) {
-                                if (_modified43 === undefined) {
-                                    _modified43 = { ..._value40 as Record<PropertyKey, unknown> };
+                            if (_fieldModified46) {
+                                if (_modified36 === undefined) {
+                                    _modified36 = { ..._value32 as Record<PropertyKey, unknown> };
                                 }
-                                _modified43["label"] = _value51;
-                                _hasModification44 = true;
+                                _modified36["label"] = _value45;
+                                _hasModification37 = true;
                             }
                         }
                         else {
-                            if (_modified43 === undefined) {
-                                _modified43 = { ..._value40 as Record<PropertyKey, unknown> };
+                            if (_modified36 === undefined) {
+                                _modified36 = { ..._value32 as Record<PropertyKey, unknown> };
                             }
-                            _modified43["label"] = _default1;
-                            _hasModification44 = true;
+                            _modified36["label"] = _default1;
+                            _hasModification37 = true;
                         }
                     }
-                    if (_unrecognized45 !== undefined) {
-                        for (const _unrecognizedKey53 of _unrecognized45) {
-                            _issue42 = addIssue(_issue42, { type: "nest", key: _unrecognizedKey53, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
+                    if (_unrecognized38 !== undefined) {
+                        for (const _unrecognizedKey47 of _unrecognized38) {
+                            _issue35 = addIssue(_issue35, { type: "nest", key: _unrecognizedKey47, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
                         }
                     }
-                    if (_issue42 !== undefined) {
-                        _issue19 = addIssue(_issue19, { type: "nest", key: "nested", child: _issue42 });
+                    if (_issue35 !== undefined) {
+                        _issue10 = addIssue(_issue10, { type: "nest", key: "nested", child: _issue35 });
                     }
-                    if (_hasModification44) {
-                        _value40 = _modified43;
-                        _fieldModified41 = true;
+                    if (_hasModification37) {
+                        _value32 = _modified36;
+                        _fieldModified33 = true;
                     }
                 }
-                if (_refineBefore55 === _issue19) {
-                    if (!(_refine11(_value40 as {
+                if (_refineBefore49 === _issue10) {
+                    if (!(_refine34(_value32 as {
                         "count": number;
                         "label": string;
                     }))) {
-                        _issue19 = addIssue(_issue19, { type: "nest", key: "nested", child: { type: "leaf", code: "empty" as CustomIssueCode } });
+                        _issue10 = addIssue(_issue10, { type: "nest", key: "nested", child: { type: "leaf", code: "empty" as CustomIssueCode } });
                     }
                 }
-                if (_fieldModified41) {
-                    if (_modified20 === undefined) {
-                        _modified20 = { ...value as Record<PropertyKey, unknown> };
+                if (_fieldModified33) {
+                    if (_modified11 === undefined) {
+                        _modified11 = { ...value as Record<PropertyKey, unknown> };
                     }
-                    _modified20["nested"] = _value40;
-                    _hasModification21 = true;
+                    _modified11["nested"] = _value32;
+                    _hasModification12 = true;
                 }
                 break;
             case "parsed":
-                _seen_parsed25 = true;
-                let _value56: unknown = (value as Record<PropertyKey, unknown>)["parsed"];
-                let _fieldModified57 = false;
-                let _chainIssue59: TreeNode | undefined;
-                let _chainFromValue61: unknown = _value56;
-                let _chainFromModified62 = false;
-                if (_chainFromValue61 === undefined) {
-                    _chainFromValue61 = _default2;
-                    _chainFromModified62 = true;
+                _seen_parsed16 = true;
+                let _value50: unknown = (value as Record<PropertyKey, unknown>)["parsed"];
+                let _fieldModified51 = false;
+                let _chainIssue53: TreeNode | undefined;
+                let _chainFromValue55: unknown = _value50;
+                let _chainFromModified56 = false;
+                if (_chainFromValue55 === undefined) {
+                    _chainFromValue55 = _default2;
+                    _chainFromModified56 = true;
                 }
                 else {
-                    if (!(typeof _chainFromValue61 === "string")) {
-                        _chainIssue59 = addIssue(_chainIssue59, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" });
+                    if (!(typeof _chainFromValue55 === "string")) {
+                        _chainIssue53 = addIssue(_chainIssue53, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" });
                     }
                     else {
                     }
                 }
-                if (_chainIssue59 !== undefined) {
-                    _issue19 = addIssue(_issue19, { type: "nest", key: "parsed", child: _chainIssue59 });
+                if (_chainIssue53 !== undefined) {
+                    _issue10 = addIssue(_issue10, { type: "nest", key: "parsed", child: _chainIssue53 });
                 }
                 else {
-                    let _chainResult60 = _chain58(_chainFromValue61 as string);
-                    if (!(_chainResult60.ok)) {
-                        _issue19 = addIssue(_issue19, { type: "nest", key: "parsed", child: _chainResult60.issue });
+                    let _chainResult54 = _chain52(_chainFromValue55 as string);
+                    if (!(_chainResult54.ok)) {
+                        _issue10 = addIssue(_issue10, { type: "nest", key: "parsed", child: _chainResult54.issue });
                     }
                     else {
-                        let _chainToValue63 = _chainResult60.value;
-                        if (!(typeof _chainToValue63 === "number" && !(Number.isNaN(_chainToValue63)))) {
-                            _chainIssue59 = addIssue(_chainIssue59, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" });
+                        let _chainToValue57 = _chainResult54.value;
+                        if (!(typeof _chainToValue57 === "number" && !(Number.isNaN(_chainToValue57)))) {
+                            _chainIssue53 = addIssue(_chainIssue53, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" });
                         }
                         else {
                         }
-                        if (_chainIssue59 !== undefined) {
-                            _issue19 = addIssue(_issue19, { type: "nest", key: "parsed", child: _chainIssue59 });
+                        if (_chainIssue53 !== undefined) {
+                            _issue10 = addIssue(_issue10, { type: "nest", key: "parsed", child: _chainIssue53 });
                         }
                         else {
-                            _value56 = _chainToValue63;
-                            _fieldModified57 = true;
+                            _value50 = _chainToValue57;
+                            _fieldModified51 = true;
                         }
                     }
                 }
-                if (_fieldModified57) {
-                    if (_modified20 === undefined) {
-                        _modified20 = { ...value as Record<PropertyKey, unknown> };
+                if (_fieldModified51) {
+                    if (_modified11 === undefined) {
+                        _modified11 = { ...value as Record<PropertyKey, unknown> };
                     }
-                    _modified20["parsed"] = _value56;
-                    _hasModification21 = true;
+                    _modified11["parsed"] = _value50;
+                    _hasModification12 = true;
                 }
                 break;
             default:
-                if (_unrecognized22 === undefined) {
-                    _unrecognized22 = new Set();
+                if (_unrecognized13 === undefined) {
+                    _unrecognized13 = new Set();
                 }
-                _unrecognized22.add(_key26);
+                _unrecognized13.add(_key17);
         }
     }
-    if (!(_seen_filled23)) {
+    if (!(_seen_filled14)) {
         if ("filled" in (value as Record<PropertyKey, unknown>)) {
-            let _value27: unknown = (value as Record<PropertyKey, unknown>)["filled"];
-            let _fieldModified28 = false;
-            const _refineBefore39: TreeNode | undefined = _issue19;
-            if (!(isPlainObject(_value27))) {
-                _issue19 = addIssue(_issue19, { type: "nest", key: "filled", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" } });
+            let _value18: unknown = (value as Record<PropertyKey, unknown>)["filled"];
+            let _fieldModified19 = false;
+            const _refineBefore31: TreeNode | undefined = _issue10;
+            if (!(isPlainObject(_value18))) {
+                _issue10 = addIssue(_issue10, { type: "nest", key: "filled", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" } });
             }
             else {
-                let _issue29: TreeNode | undefined;
-                let _modified30: Record<string, unknown> | undefined;
-                let _hasModification31 = false;
-                let _unrecognized32: Set<string> | undefined;
-                let _seen_count33 = false;
-                for (const _key34 in _value27) {
-                    switch (_key34) {
+                let _issue21: TreeNode | undefined;
+                let _modified22: Record<string, unknown> | undefined;
+                let _hasModification23 = false;
+                let _unrecognized24: Set<string> | undefined;
+                let _seen_count25 = false;
+                for (const _key26 in _value18) {
+                    switch (_key26) {
                         case "count":
-                            _seen_count33 = true;
-                            let _value35: unknown = (_value27 as Record<PropertyKey, unknown>)["count"];
-                            let _fieldModified36 = false;
-                            if (_value35 === undefined) {
-                                _value35 = _default0;
-                                _fieldModified36 = true;
+                            _seen_count25 = true;
+                            let _value27: unknown = (_value18 as Record<PropertyKey, unknown>)["count"];
+                            let _fieldModified28 = false;
+                            if (_value27 === undefined) {
+                                _value27 = _default0;
+                                _fieldModified28 = true;
                             }
                             else {
-                                if (!(typeof _value35 === "number" && !(Number.isNaN(_value35)))) {
-                                    _issue29 = addIssue(_issue29, { type: "nest", key: "count", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" } });
+                                if (!(typeof _value27 === "number" && !(Number.isNaN(_value27)))) {
+                                    _issue21 = addIssue(_issue21, { type: "nest", key: "count", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" } });
                                 }
                                 else {
                                 }
                             }
-                            if (_fieldModified36) {
-                                if (_modified30 === undefined) {
-                                    _modified30 = { ..._value27 as Record<PropertyKey, unknown> };
+                            if (_fieldModified28) {
+                                if (_modified22 === undefined) {
+                                    _modified22 = { ..._value18 as Record<PropertyKey, unknown> };
                                 }
-                                _modified30["count"] = _value35;
-                                _hasModification31 = true;
+                                _modified22["count"] = _value27;
+                                _hasModification23 = true;
                             }
                             break;
                         default:
-                            if (_unrecognized32 === undefined) {
-                                _unrecognized32 = new Set();
+                            if (_unrecognized24 === undefined) {
+                                _unrecognized24 = new Set();
                             }
-                            _unrecognized32.add(_key34);
+                            _unrecognized24.add(_key26);
                     }
                 }
-                if (!(_seen_count33)) {
-                    if ("count" in (_value27 as Record<PropertyKey, unknown>)) {
-                        let _value35: unknown = (_value27 as Record<PropertyKey, unknown>)["count"];
-                        let _fieldModified36 = false;
-                        if (_value35 === undefined) {
-                            _value35 = _default0;
-                            _fieldModified36 = true;
+                if (!(_seen_count25)) {
+                    if ("count" in (_value18 as Record<PropertyKey, unknown>)) {
+                        let _value27: unknown = (_value18 as Record<PropertyKey, unknown>)["count"];
+                        let _fieldModified28 = false;
+                        if (_value27 === undefined) {
+                            _value27 = _default0;
+                            _fieldModified28 = true;
                         }
                         else {
-                            if (!(typeof _value35 === "number" && !(Number.isNaN(_value35)))) {
-                                _issue29 = addIssue(_issue29, { type: "nest", key: "count", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" } });
+                            if (!(typeof _value27 === "number" && !(Number.isNaN(_value27)))) {
+                                _issue21 = addIssue(_issue21, { type: "nest", key: "count", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" } });
                             }
                             else {
                             }
                         }
-                        if (_fieldModified36) {
-                            if (_modified30 === undefined) {
-                                _modified30 = { ..._value27 as Record<PropertyKey, unknown> };
+                        if (_fieldModified28) {
+                            if (_modified22 === undefined) {
+                                _modified22 = { ..._value18 as Record<PropertyKey, unknown> };
                             }
-                            _modified30["count"] = _value35;
-                            _hasModification31 = true;
+                            _modified22["count"] = _value27;
+                            _hasModification23 = true;
                         }
                     }
                     else {
-                        if (_modified30 === undefined) {
-                            _modified30 = { ..._value27 as Record<PropertyKey, unknown> };
+                        if (_modified22 === undefined) {
+                            _modified22 = { ..._value18 as Record<PropertyKey, unknown> };
                         }
-                        _modified30["count"] = _default0;
-                        _hasModification31 = true;
+                        _modified22["count"] = _default0;
+                        _hasModification23 = true;
                     }
                 }
-                if (_unrecognized32 !== undefined) {
-                    for (const _unrecognizedKey37 of _unrecognized32) {
-                        _issue29 = addIssue(_issue29, { type: "nest", key: _unrecognizedKey37, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
+                if (_unrecognized24 !== undefined) {
+                    for (const _unrecognizedKey29 of _unrecognized24) {
+                        _issue21 = addIssue(_issue21, { type: "nest", key: _unrecognizedKey29, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
                     }
                 }
-                if (_issue29 !== undefined) {
-                    _issue19 = addIssue(_issue19, { type: "nest", key: "filled", child: _issue29 });
+                if (_issue21 !== undefined) {
+                    _issue10 = addIssue(_issue10, { type: "nest", key: "filled", child: _issue21 });
                 }
-                if (_hasModification31) {
-                    _value27 = _modified30;
-                    _fieldModified28 = true;
+                if (_hasModification23) {
+                    _value18 = _modified22;
+                    _fieldModified19 = true;
                 }
             }
-            if (_refineBefore39 === _issue19) {
-                if (!(_refine5(_value27 as {
+            if (_refineBefore31 === _issue10) {
+                if (!(_refine20(_value18 as {
                     "count": number;
                 }))) {
-                    _issue19 = addIssue(_issue19, { type: "nest", key: "filled", child: { type: "leaf", code: "negative" as CustomIssueCode } });
+                    _issue10 = addIssue(_issue10, { type: "nest", key: "filled", child: { type: "leaf", code: "negative" as CustomIssueCode } });
                 }
             }
-            if (_fieldModified28) {
-                if (_modified20 === undefined) {
-                    _modified20 = { ...value as Record<PropertyKey, unknown> };
+            if (_fieldModified19) {
+                if (_modified11 === undefined) {
+                    _modified11 = { ...value as Record<PropertyKey, unknown> };
                 }
-                _modified20["filled"] = _value27;
-                _hasModification21 = true;
+                _modified11["filled"] = _value18;
+                _hasModification12 = true;
             }
         }
         else {
-            _issue19 = addIssue(_issue19, { type: "nest", key: "filled", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
+            _issue10 = addIssue(_issue10, { type: "nest", key: "filled", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
         }
     }
-    if (!(_seen_nested24)) {
+    if (!(_seen_nested15)) {
         if ("nested" in (value as Record<PropertyKey, unknown>)) {
-            let _value40: unknown = (value as Record<PropertyKey, unknown>)["nested"];
-            let _fieldModified41 = false;
-            const _refineBefore55: TreeNode | undefined = _issue19;
-            if (!(isPlainObject(_value40))) {
-                _issue19 = addIssue(_issue19, { type: "nest", key: "nested", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" } });
+            let _value32: unknown = (value as Record<PropertyKey, unknown>)["nested"];
+            let _fieldModified33 = false;
+            const _refineBefore49: TreeNode | undefined = _issue10;
+            if (!(isPlainObject(_value32))) {
+                _issue10 = addIssue(_issue10, { type: "nest", key: "nested", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" } });
             }
             else {
-                let _issue42: TreeNode | undefined;
-                let _modified43: Record<string, unknown> | undefined;
-                let _hasModification44 = false;
-                let _unrecognized45: Set<string> | undefined;
-                let _seen_count46 = false;
-                let _seen_label47 = false;
-                for (const _key48 in _value40) {
-                    switch (_key48) {
+                let _issue35: TreeNode | undefined;
+                let _modified36: Record<string, unknown> | undefined;
+                let _hasModification37 = false;
+                let _unrecognized38: Set<string> | undefined;
+                let _seen_count39 = false;
+                let _seen_label40 = false;
+                for (const _key41 in _value32) {
+                    switch (_key41) {
                         case "count":
-                            _seen_count46 = true;
-                            let _value49: unknown = (_value40 as Record<PropertyKey, unknown>)["count"];
-                            const _refineBefore50: TreeNode | undefined = _issue42;
-                            if (!(typeof _value49 === "number" && !(Number.isNaN(_value49)))) {
-                                _issue42 = addIssue(_issue42, { type: "nest", key: "count", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" } });
+                            _seen_count39 = true;
+                            let _value42: unknown = (_value32 as Record<PropertyKey, unknown>)["count"];
+                            const _refineBefore44: TreeNode | undefined = _issue35;
+                            if (!(typeof _value42 === "number" && !(Number.isNaN(_value42)))) {
+                                _issue35 = addIssue(_issue35, { type: "nest", key: "count", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" } });
                             }
                             else {
                             }
-                            if (_refineBefore50 === _issue42) {
-                                if (!(_refine7(_value49 as number))) {
-                                    _issue42 = addIssue(_issue42, { type: "nest", key: "count", child: { type: "leaf", code: "negative" as CustomIssueCode } });
+                            if (_refineBefore44 === _issue35) {
+                                if (!(_refine43(_value42 as number))) {
+                                    _issue35 = addIssue(_issue35, { type: "nest", key: "count", child: { type: "leaf", code: "negative" as CustomIssueCode } });
                                 }
                             }
                             break;
                         case "label":
-                            _seen_label47 = true;
-                            let _value51: unknown = (_value40 as Record<PropertyKey, unknown>)["label"];
-                            let _fieldModified52 = false;
-                            if (_value51 === undefined) {
-                                _value51 = _default1;
-                                _fieldModified52 = true;
+                            _seen_label40 = true;
+                            let _value45: unknown = (_value32 as Record<PropertyKey, unknown>)["label"];
+                            let _fieldModified46 = false;
+                            if (_value45 === undefined) {
+                                _value45 = _default1;
+                                _fieldModified46 = true;
                             }
                             else {
-                                if (!(typeof _value51 === "string")) {
-                                    _issue42 = addIssue(_issue42, { type: "nest", key: "label", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
+                                if (!(typeof _value45 === "string")) {
+                                    _issue35 = addIssue(_issue35, { type: "nest", key: "label", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
                                 }
                                 else {
                                 }
                             }
-                            if (_fieldModified52) {
-                                if (_modified43 === undefined) {
-                                    _modified43 = { ..._value40 as Record<PropertyKey, unknown> };
+                            if (_fieldModified46) {
+                                if (_modified36 === undefined) {
+                                    _modified36 = { ..._value32 as Record<PropertyKey, unknown> };
                                 }
-                                _modified43["label"] = _value51;
-                                _hasModification44 = true;
+                                _modified36["label"] = _value45;
+                                _hasModification37 = true;
                             }
                             break;
                         default:
-                            if (_unrecognized45 === undefined) {
-                                _unrecognized45 = new Set();
+                            if (_unrecognized38 === undefined) {
+                                _unrecognized38 = new Set();
                             }
-                            _unrecognized45.add(_key48);
+                            _unrecognized38.add(_key41);
                     }
                 }
-                if (!(_seen_count46)) {
-                    if ("count" in (_value40 as Record<PropertyKey, unknown>)) {
-                        let _value49: unknown = (_value40 as Record<PropertyKey, unknown>)["count"];
-                        const _refineBefore50: TreeNode | undefined = _issue42;
-                        if (!(typeof _value49 === "number" && !(Number.isNaN(_value49)))) {
-                            _issue42 = addIssue(_issue42, { type: "nest", key: "count", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" } });
+                if (!(_seen_count39)) {
+                    if ("count" in (_value32 as Record<PropertyKey, unknown>)) {
+                        let _value42: unknown = (_value32 as Record<PropertyKey, unknown>)["count"];
+                        const _refineBefore44: TreeNode | undefined = _issue35;
+                        if (!(typeof _value42 === "number" && !(Number.isNaN(_value42)))) {
+                            _issue35 = addIssue(_issue35, { type: "nest", key: "count", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" } });
                         }
                         else {
                         }
-                        if (_refineBefore50 === _issue42) {
-                            if (!(_refine7(_value49 as number))) {
-                                _issue42 = addIssue(_issue42, { type: "nest", key: "count", child: { type: "leaf", code: "negative" as CustomIssueCode } });
+                        if (_refineBefore44 === _issue35) {
+                            if (!(_refine43(_value42 as number))) {
+                                _issue35 = addIssue(_issue35, { type: "nest", key: "count", child: { type: "leaf", code: "negative" as CustomIssueCode } });
                             }
                         }
                     }
                     else {
-                        _issue42 = addIssue(_issue42, { type: "nest", key: "count", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
+                        _issue35 = addIssue(_issue35, { type: "nest", key: "count", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
                     }
                 }
-                if (!(_seen_label47)) {
-                    if ("label" in (_value40 as Record<PropertyKey, unknown>)) {
-                        let _value51: unknown = (_value40 as Record<PropertyKey, unknown>)["label"];
-                        let _fieldModified52 = false;
-                        if (_value51 === undefined) {
-                            _value51 = _default1;
-                            _fieldModified52 = true;
+                if (!(_seen_label40)) {
+                    if ("label" in (_value32 as Record<PropertyKey, unknown>)) {
+                        let _value45: unknown = (_value32 as Record<PropertyKey, unknown>)["label"];
+                        let _fieldModified46 = false;
+                        if (_value45 === undefined) {
+                            _value45 = _default1;
+                            _fieldModified46 = true;
                         }
                         else {
-                            if (!(typeof _value51 === "string")) {
-                                _issue42 = addIssue(_issue42, { type: "nest", key: "label", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
+                            if (!(typeof _value45 === "string")) {
+                                _issue35 = addIssue(_issue35, { type: "nest", key: "label", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
                             }
                             else {
                             }
                         }
-                        if (_fieldModified52) {
-                            if (_modified43 === undefined) {
-                                _modified43 = { ..._value40 as Record<PropertyKey, unknown> };
+                        if (_fieldModified46) {
+                            if (_modified36 === undefined) {
+                                _modified36 = { ..._value32 as Record<PropertyKey, unknown> };
                             }
-                            _modified43["label"] = _value51;
-                            _hasModification44 = true;
+                            _modified36["label"] = _value45;
+                            _hasModification37 = true;
                         }
                     }
                     else {
-                        if (_modified43 === undefined) {
-                            _modified43 = { ..._value40 as Record<PropertyKey, unknown> };
+                        if (_modified36 === undefined) {
+                            _modified36 = { ..._value32 as Record<PropertyKey, unknown> };
                         }
-                        _modified43["label"] = _default1;
-                        _hasModification44 = true;
+                        _modified36["label"] = _default1;
+                        _hasModification37 = true;
                     }
                 }
-                if (_unrecognized45 !== undefined) {
-                    for (const _unrecognizedKey53 of _unrecognized45) {
-                        _issue42 = addIssue(_issue42, { type: "nest", key: _unrecognizedKey53, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
+                if (_unrecognized38 !== undefined) {
+                    for (const _unrecognizedKey47 of _unrecognized38) {
+                        _issue35 = addIssue(_issue35, { type: "nest", key: _unrecognizedKey47, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
                     }
                 }
-                if (_issue42 !== undefined) {
-                    _issue19 = addIssue(_issue19, { type: "nest", key: "nested", child: _issue42 });
+                if (_issue35 !== undefined) {
+                    _issue10 = addIssue(_issue10, { type: "nest", key: "nested", child: _issue35 });
                 }
-                if (_hasModification44) {
-                    _value40 = _modified43;
-                    _fieldModified41 = true;
+                if (_hasModification37) {
+                    _value32 = _modified36;
+                    _fieldModified33 = true;
                 }
             }
-            if (_refineBefore55 === _issue19) {
-                if (!(_refine11(_value40 as {
+            if (_refineBefore49 === _issue10) {
+                if (!(_refine34(_value32 as {
                     "count": number;
                     "label": string;
                 }))) {
-                    _issue19 = addIssue(_issue19, { type: "nest", key: "nested", child: { type: "leaf", code: "empty" as CustomIssueCode } });
+                    _issue10 = addIssue(_issue10, { type: "nest", key: "nested", child: { type: "leaf", code: "empty" as CustomIssueCode } });
                 }
             }
-            if (_fieldModified41) {
-                if (_modified20 === undefined) {
-                    _modified20 = { ...value as Record<PropertyKey, unknown> };
+            if (_fieldModified33) {
+                if (_modified11 === undefined) {
+                    _modified11 = { ...value as Record<PropertyKey, unknown> };
                 }
-                _modified20["nested"] = _value40;
-                _hasModification21 = true;
+                _modified11["nested"] = _value32;
+                _hasModification12 = true;
             }
         }
         else {
-            _issue19 = addIssue(_issue19, { type: "nest", key: "nested", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
+            _issue10 = addIssue(_issue10, { type: "nest", key: "nested", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
         }
     }
-    if (!(_seen_parsed25)) {
+    if (!(_seen_parsed16)) {
         if ("parsed" in (value as Record<PropertyKey, unknown>)) {
-            let _value56: unknown = (value as Record<PropertyKey, unknown>)["parsed"];
-            let _fieldModified57 = false;
-            let _chainIssue59: TreeNode | undefined;
-            let _chainFromValue61: unknown = _value56;
-            let _chainFromModified62 = false;
-            if (_chainFromValue61 === undefined) {
-                _chainFromValue61 = _default2;
-                _chainFromModified62 = true;
+            let _value50: unknown = (value as Record<PropertyKey, unknown>)["parsed"];
+            let _fieldModified51 = false;
+            let _chainIssue53: TreeNode | undefined;
+            let _chainFromValue55: unknown = _value50;
+            let _chainFromModified56 = false;
+            if (_chainFromValue55 === undefined) {
+                _chainFromValue55 = _default2;
+                _chainFromModified56 = true;
             }
             else {
-                if (!(typeof _chainFromValue61 === "string")) {
-                    _chainIssue59 = addIssue(_chainIssue59, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" });
+                if (!(typeof _chainFromValue55 === "string")) {
+                    _chainIssue53 = addIssue(_chainIssue53, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" });
                 }
                 else {
                 }
             }
-            if (_chainIssue59 !== undefined) {
-                _issue19 = addIssue(_issue19, { type: "nest", key: "parsed", child: _chainIssue59 });
+            if (_chainIssue53 !== undefined) {
+                _issue10 = addIssue(_issue10, { type: "nest", key: "parsed", child: _chainIssue53 });
             }
             else {
-                let _chainResult60 = _chain58(_chainFromValue61 as string);
-                if (!(_chainResult60.ok)) {
-                    _issue19 = addIssue(_issue19, { type: "nest", key: "parsed", child: _chainResult60.issue });
+                let _chainResult54 = _chain52(_chainFromValue55 as string);
+                if (!(_chainResult54.ok)) {
+                    _issue10 = addIssue(_issue10, { type: "nest", key: "parsed", child: _chainResult54.issue });
                 }
                 else {
-                    let _chainToValue63 = _chainResult60.value;
-                    if (!(typeof _chainToValue63 === "number" && !(Number.isNaN(_chainToValue63)))) {
-                        _chainIssue59 = addIssue(_chainIssue59, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" });
+                    let _chainToValue57 = _chainResult54.value;
+                    if (!(typeof _chainToValue57 === "number" && !(Number.isNaN(_chainToValue57)))) {
+                        _chainIssue53 = addIssue(_chainIssue53, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" });
                     }
                     else {
                     }
-                    if (_chainIssue59 !== undefined) {
-                        _issue19 = addIssue(_issue19, { type: "nest", key: "parsed", child: _chainIssue59 });
+                    if (_chainIssue53 !== undefined) {
+                        _issue10 = addIssue(_issue10, { type: "nest", key: "parsed", child: _chainIssue53 });
                     }
                     else {
-                        _value56 = _chainToValue63;
-                        _fieldModified57 = true;
+                        _value50 = _chainToValue57;
+                        _fieldModified51 = true;
                     }
                 }
             }
-            if (_fieldModified57) {
-                if (_modified20 === undefined) {
-                    _modified20 = { ...value as Record<PropertyKey, unknown> };
+            if (_fieldModified51) {
+                if (_modified11 === undefined) {
+                    _modified11 = { ...value as Record<PropertyKey, unknown> };
                 }
-                _modified20["parsed"] = _value56;
-                _hasModification21 = true;
+                _modified11["parsed"] = _value50;
+                _hasModification12 = true;
             }
         }
         else {
-            _issue19 = addIssue(_issue19, { type: "nest", key: "parsed", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
+            _issue10 = addIssue(_issue10, { type: "nest", key: "parsed", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
         }
     }
-    if (_unrecognized22 !== undefined) {
-        for (const _unrecognizedKey64 of _unrecognized22) {
-            _issue19 = addIssue(_issue19, { type: "nest", key: _unrecognizedKey64, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
+    if (_unrecognized13 !== undefined) {
+        for (const _unrecognizedKey58 of _unrecognized13) {
+            _issue10 = addIssue(_issue10, { type: "nest", key: _unrecognizedKey58, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
         }
     }
-    if (_issue19 !== undefined) {
-        return _issue19;
+    if (_issue10 !== undefined) {
+        return _issue10;
     }
-    if (_hasModification21) {
-        return { ok: true as const, value: _modified20 as {
+    if (_hasModification12) {
+        return { ok: true as const, value: _modified11 as {
                 "filled": {
                     "count": number;
                 };
@@ -896,7 +896,7 @@ function _isRefineChangingInner(value: unknown, options?: {
         if (_innerIssue71 !== undefined) {
             return false;
         }
-        if (!(_refine5(_innerValue72 as {
+        if (!(_refine20(_innerValue72 as {
             "count": number;
         }))) {
             return false;
@@ -930,7 +930,7 @@ function _isRefineChangingInner(value: unknown, options?: {
                         else {
                         }
                         if (_refineBefore96 === _issue88) {
-                            if (!(_refine7(_value95 as number))) {
+                            if (!(_refine43(_value95 as number))) {
                                 _issue88 = addIssue(_issue88, { type: "nest", key: "count", child: { type: "leaf", code: "negative" as CustomIssueCode } });
                             }
                         }
@@ -975,7 +975,7 @@ function _isRefineChangingInner(value: unknown, options?: {
                     else {
                     }
                     if (_refineBefore96 === _issue88) {
-                        if (!(_refine7(_value95 as number))) {
+                        if (!(_refine43(_value95 as number))) {
                             _issue88 = addIssue(_issue88, { type: "nest", key: "count", child: { type: "leaf", code: "negative" as CustomIssueCode } });
                         }
                     }
@@ -1031,7 +1031,7 @@ function _isRefineChangingInner(value: unknown, options?: {
         if (_innerIssue85 !== undefined) {
             return false;
         }
-        if (!(_refine11(_innerValue86 as {
+        if (!(_refine34(_innerValue86 as {
             "count": number;
             "label": string;
         }))) {
@@ -1065,7 +1065,7 @@ function _isRefineChangingInner(value: unknown, options?: {
         if (_innerIssue102 !== undefined) {
             return false;
         }
-        const _chainResult105 = _chain58(_innerValue103 as string);
+        const _chainResult105 = _chain52(_innerValue103 as string);
         if (!(_chainResult105.ok)) {
             return false;
         }
