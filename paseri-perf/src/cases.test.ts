@@ -214,7 +214,7 @@ describe('findDefinition', () => {
 });
 
 describe('ALL_GROUPS', () => {
-    it('lists the fifteen groups in order', () => {
+    it('lists the sixteen groups in order', () => {
         expect(ALL_GROUPS).toEqual([
             'object',
             'array',
@@ -224,6 +224,7 @@ describe('ALL_GROUPS', () => {
             'map',
             'union',
             'lazy',
+            'strip',
             'string',
             'number',
             'bigint',

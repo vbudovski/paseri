@@ -13,6 +13,7 @@ import {
     ifStatement,
     newExpression,
     not,
+    notEquals,
     numericLiteral,
     objectLiteral,
     property,
@@ -418,7 +419,10 @@ function buildThrowingWrapper(
     parseName: string,
     safeParseName: string,
     outputType: ts.TypeNode,
-): ts.FunctionDeclaration {
+    fastParseName: string | undefined,
+    slowParseName: string,
+    slowValidatorName: string | undefined,
+): ts.FunctionDeclaration[] {
     const valueParameter = identifier('value');
     const optionsParameter = identifier('options');
     const parameters: ts.ParameterDeclaration[] = [
@@ -426,23 +430,82 @@ function buildThrowingWrapper(
         buildOptionsParameter(optionsParameter),
     ];
     const safeParseArguments: ts.Expression[] = [valueParameter, optionsParameter];
-    const resultIdentifier = identifier('result');
-    const statements: ts.Statement[] = [
-        constStatement(resultIdentifier, undefined, call(identifier(safeParseName), safeParseArguments)),
-        ifStatement(property(resultIdentifier, 'ok'), [returnStatement(property(resultIdentifier, 'value'))]),
-        factory.createThrowStatement(
-            newExpression(identifier('PaseriError'), undefined, [property(resultIdentifier, 'issue')]),
-        ),
+    const slowBody = (value: ts.Identifier, options: ts.Identifier): ts.Statement[] => {
+        const resultIdentifier = identifier('result');
+        return [
+            constStatement(resultIdentifier, undefined, call(identifier(safeParseName), [value, options])),
+            ifStatement(property(resultIdentifier, 'ok'), [returnStatement(property(resultIdentifier, 'value'))]),
+            factory.createThrowStatement(
+                newExpression(identifier('PaseriError'), undefined, [property(resultIdentifier, 'issue')]),
+            ),
+        ];
+    };
+    if (fastParseName === undefined) {
+        return [
+            factory.createFunctionDeclaration(
+                undefined,
+                undefined,
+                parseName,
+                undefined,
+                parameters,
+                outputType,
+                block(slowBody(valueParameter, optionsParameter)),
+            ),
+        ];
+    }
+    const slowValueParameter = identifier('value');
+    const slowOptionsParameter = identifier('options');
+    const slowParameters: ts.ParameterDeclaration[] = [
+        factory.createParameterDeclaration(undefined, undefined, slowValueParameter, undefined, unknownType),
+        buildOptionsParameter(slowOptionsParameter),
     ];
-    return factory.createFunctionDeclaration(
+    // After the direct parse gives up, the split's slow validator finishes the job, as the runtime's `parse` does.
+    // Going through `safeParse` would run the fast path, and any callback in it, a second time.
+    const slowResultIdentifier = identifier('result');
+    const slowValidatorBody: ts.Statement[] =
+        slowValidatorName === undefined
+            ? slowBody(slowValueParameter, slowOptionsParameter)
+            : [
+                  constStatement(
+                      slowResultIdentifier,
+                      undefined,
+                      call(identifier(slowValidatorName), [slowValueParameter, slowOptionsParameter]),
+                  ),
+                  ifStatement(equals(slowResultIdentifier, undefinedExpression), [
+                      returnStatement(castTo(slowValueParameter, outputType)),
+                  ]),
+                  ifStatement(call(identifier('isParseSuccess'), [slowResultIdentifier]), [
+                      returnStatement(property(slowResultIdentifier, 'value')),
+                  ]),
+                  factory.createThrowStatement(
+                      newExpression(identifier('PaseriError'), undefined, [slowResultIdentifier]),
+                  ),
+              ];
+    const slowFunction = factory.createFunctionDeclaration(
+        undefined,
+        undefined,
+        slowParseName,
+        undefined,
+        slowParameters,
+        outputType,
+        block(slowValidatorBody),
+    );
+    const directIdentifier = identifier('direct');
+    const directStatements: ts.Statement[] = [
+        constStatement(directIdentifier, undefined, call(identifier(fastParseName), safeParseArguments)),
+        ifStatement(notEquals(directIdentifier, undefinedExpression), [returnStatement(directIdentifier)]),
+        returnStatement(call(identifier(slowParseName), safeParseArguments)),
+    ];
+    const parseFunction = factory.createFunctionDeclaration(
         undefined,
         undefined,
         parseName,
         undefined,
         parameters,
         outputType,
-        block(statements),
+        block(directStatements),
     );
+    return [parseFunction, slowFunction];
 }
 
 /**
@@ -800,6 +863,33 @@ interface SplitFunctions {
  * `InternalParseResult`. Returns undefined when the IR isn't shape-checkable; the caller falls back to a single
  * emitted validator.
  */
+/**
+ * Emits the direct strip parse entry: returns the rebuilt clone on shape success or `undefined` on any mismatch, so
+ * `parse` skips the `safeParse` result box on success and hands a mismatch to the slow validator.
+ */
+function tryEmitDirectStripParseFunction(name: string, ir: IR, state: State): ts.FunctionDeclaration | undefined {
+    const entry = buildEntryParameters(state);
+    const shapeEntryBody = tryEmitShapeEntryBody(
+        ir,
+        entry.valueParameter,
+        returnStatement(undefinedExpression),
+        'value',
+        state,
+    );
+    if (shapeEntryBody === undefined) {
+        return undefined;
+    }
+    return factory.createFunctionDeclaration(
+        undefined,
+        undefined,
+        name,
+        undefined,
+        entry.parameters,
+        typeUnion([emitType(ir), undefinedType]),
+        block([...entry.setupStatements, ...shapeEntryBody]),
+    );
+}
+
 function tryEmitSplitFunctions(
     validateName: string,
     slowName: string,
@@ -959,6 +1049,8 @@ function toSource(graph: IRGraph, options: ToSourceOptions): string {
     const slowName = `_slow${options.name}`;
     const safeParseName = `safeParse${options.name}`;
     const throwingName = `parse${options.name}`;
+    const directParseName = `_directParse${options.name}`;
+    const slowParseName = `_parseSlow${options.name}`;
     const isName = `_is${options.name}`;
     const isSlowName = `_isSlow${options.name}`;
     // Names the generated module binds; the resolver rejects a refine/chain callback that captures a colliding free
@@ -979,6 +1071,8 @@ function toSource(graph: IRGraph, options: ToSourceOptions): string {
         validateName,
         safeParseName,
         throwingName,
+        directParseName,
+        slowParseName,
         isName,
         slowName,
         isSlowName,
@@ -1000,8 +1094,21 @@ function toSource(graph: IRGraph, options: ToSourceOptions): string {
     ];
     // Thin wrappers over the shared validator (see above); the `${name}` object aliases them, and `~standard`
     // implements the spec over the validator directly.
+    const directParseFunction = tryEmitDirectStripParseFunction(directParseName, graph.entry, state);
+    if (directParseFunction !== undefined) {
+        entryFunctions.push(directParseFunction);
+    }
     entryFunctions.push(buildSafeParseWrapper(safeParseName, validateName, emitType(graph.entry)));
-    entryFunctions.push(buildThrowingWrapper(throwingName, safeParseName, emitType(graph.entry)));
+    entryFunctions.push(
+        ...buildThrowingWrapper(
+            throwingName,
+            safeParseName,
+            emitType(graph.entry),
+            directParseFunction === undefined ? undefined : directParseName,
+            slowParseName,
+            splitFunctions === undefined ? undefined : slowName,
+        ),
+    );
     entryFunctions.push(...buildIsFunctions(isName, isSlowName, graph, splitFunctions, state));
     entryFunctions.push(
         ...buildStandardSchemaObject(

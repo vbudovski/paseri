@@ -289,6 +289,34 @@ function _validateStripRefineObjectDefaultSibling(value: unknown, options?: {
     return _slowStripRefineObjectDefaultSibling(value, options);
 }
 
+function _directParseStripRefineObjectDefaultSibling(value: unknown, options?: {
+    maxDepth?: number;
+}): {
+    "refined": {
+        "id": number;
+        "name": string;
+    };
+    "note": string;
+} | undefined {
+    const maxDepth: number = options?.maxDepth ?? 1000;
+    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
+        throw new Error("maxDepth must be a positive integer.");
+    }
+    if (isPlainObject(value) && (isPlainObject(value["refined"]) && (typeof value["refined"]["id"] === "number" && !(Number.isNaN(value["refined"]["id"]))) && typeof value["refined"]["name"] === "string" && _extrasOk3(value["refined"] as Record<PropertyKey, unknown>) && _refine4(value["refined"] as {
+        "id": number;
+        "name": string;
+    })) && (value["note"] === undefined || typeof value["note"] === "string")) {
+        return { refined: (value as Record<PropertyKey, unknown>)["refined"], note: (value as Record<PropertyKey, unknown>)["note"] === undefined ? _default0 : (value as Record<PropertyKey, unknown>)["note"] } as {
+            "refined": {
+                "id": number;
+                "name": string;
+            };
+            "note": string;
+        };
+    }
+    return undefined;
+}
+
 function safeParseStripRefineObjectDefaultSibling(value: unknown, options?: {
     maxDepth?: number;
 }): ParseResult<{
@@ -323,11 +351,36 @@ function parseStripRefineObjectDefaultSibling(value: unknown, options?: {
     };
     "note": string;
 } {
-    const result = safeParseStripRefineObjectDefaultSibling(value, options);
-    if (result.ok) {
+    const direct = _directParseStripRefineObjectDefaultSibling(value, options);
+    if (direct !== undefined) {
+        return direct;
+    }
+    return _parseSlowStripRefineObjectDefaultSibling(value, options);
+}
+
+function _parseSlowStripRefineObjectDefaultSibling(value: unknown, options?: {
+    maxDepth?: number;
+}): {
+    "refined": {
+        "id": number;
+        "name": string;
+    };
+    "note": string;
+} {
+    const result = _slowStripRefineObjectDefaultSibling(value, options);
+    if (result === undefined) {
+        return value as {
+            "refined": {
+                "id": number;
+                "name": string;
+            };
+            "note": string;
+        };
+    }
+    if (isParseSuccess(result)) {
         return result.value;
     }
-    throw new PaseriError(result.issue);
+    throw new PaseriError(result);
 }
 
 function _isStripRefineObjectDefaultSibling(value: unknown, options?: {

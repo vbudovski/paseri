@@ -103,6 +103,92 @@ const MATRIX: readonly MatrixEntry[] = [
         schema: p.object({ inner: p.object({ baz: p.number() }).strip() }).strip(),
     },
     {
+        name: 'ObjectStripArray',
+        schema: p.object({ items: p.array(p.object({ id: p.number(), label: p.string() }).strip()) }).strip(),
+    },
+    {
+        name: 'ObjectStripTuple',
+        schema: p
+            .object({
+                pair: p.tuple(
+                    p.object({ id: p.number(), label: p.string() }).strip(),
+                    p.object({ code: p.string() }).strip(),
+                ),
+            })
+            .strip(),
+    },
+    {
+        name: 'RootStripTuple',
+        schema: p.tuple(
+            p.object({ id: p.number(), label: p.string() }).strip(),
+            p.object({ code: p.string() }).strip(),
+        ),
+    },
+    {
+        name: 'ObjectStripRecord',
+        schema: p
+            .object({
+                map: p.record(p.object({ id: p.number(), label: p.string() }).strip()),
+                total: p.number(),
+            })
+            .strip(),
+    },
+    {
+        name: 'ObjectStripArrayRecord',
+        schema: p
+            .object({ groups: p.array(p.record(p.object({ id: p.number(), label: p.string() }).strip())) })
+            .strip(),
+    },
+    {
+        name: 'ObjectStripNestedRecord',
+        schema: p
+            .object({
+                meta: p
+                    .object({ revision: p.number(), members: p.record(p.object({ id: p.number() }).strip()) })
+                    .strip(),
+            })
+            .strip(),
+    },
+    {
+        name: 'ObjectStripSet',
+        schema: p
+            .object({
+                values: p.set(p.object({ id: p.number(), label: p.string() }).strip()),
+                total: p.number(),
+            })
+            .strip(),
+    },
+    {
+        name: 'ObjectStripMap',
+        schema: p
+            .object({
+                table: p.map(p.string(), p.object({ id: p.number(), label: p.string() }).strip()),
+                total: p.number(),
+            })
+            .strip(),
+    },
+    {
+        name: 'ObjectStripUnion',
+        schema: p
+            .object({
+                choice: p.union(
+                    p.object({ id: p.number(), label: p.string() }).strip(),
+                    p.object({ code: p.string(), active: p.boolean() }).strip(),
+                ),
+                total: p.number(),
+            })
+            .strip(),
+    },
+    {
+        name: 'ObjectStripOptionalArray',
+        schema: p
+            .object({
+                items: p.array(p.object({ id: p.number(), note: p.string().optional() }).strip()),
+                total: p.number(),
+            })
+            .strip(),
+    },
+    {
         // Strict and strip objects an optional or nullable may leave absent: directly, deeper inside one, and as a
         // container element.
         name: 'ObjectAbsentNestedStrip',

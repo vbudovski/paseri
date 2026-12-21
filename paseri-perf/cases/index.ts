@@ -11,6 +11,7 @@ import { definitions as record } from './record.ts';
 import { definitions as refineChain } from './refine-chain.ts';
 import { definitions as set } from './set.ts';
 import { definitions as string } from './string.ts';
+import { definitions as strip } from './strip.ts';
 import { definitions as temporal } from './temporal.ts';
 import { definitions as tuple } from './tuple.ts';
 import { definitions as union } from './union.ts';
@@ -24,6 +25,7 @@ const definitions: readonly SchemaDefinition[] = [
     ...map,
     ...union,
     ...lazy,
+    ...strip,
     ...string,
     ...number,
     ...bigint,

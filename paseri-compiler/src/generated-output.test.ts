@@ -1,6 +1,8 @@
 import * as p from '@paseri/paseri';
 import { expect } from '@std/expect';
 import { it } from '@std/testing/bdd';
+import { assertSpyCalls, spy } from '@std/testing/mock';
+import fc from 'fast-check';
 import '@paseri/paseri/introspect';
 import { compileIsSync, compileSync, compileThrowingSync } from './aot-shadow.ts';
 import { toSource } from './toSource.ts';
@@ -269,6 +271,476 @@ it('emits a throwing `parse` entry mirroring the runtime: bare value on success,
     }
     expect(generatedError).toBeInstanceOf(p.PaseriError);
     expect((generatedError as p.PaseriError).messages()).toEqual((runtimeError as p.PaseriError).messages());
+});
+
+it('emits a direct strip parse entry and preserves parse errors through the slow fallback', () => {
+    const schema = p
+        .object({
+            hello: p.string(),
+            tags: p.array(p.string()),
+            note: p.string().optional(),
+            nested: p.object({ count: p.number(), label: p.string() }).strip(),
+        })
+        .strip();
+    const source = toSource(schema.toIR(), { name: 'StripDirect' });
+    expect(source).toContain('function _directParseStripDirect(');
+    expect(source).toContain('const direct = _directParseStripDirect(value, options);');
+
+    const parse = compileThrowingSync(schema as p.Schema<unknown>);
+    expect(parse).not.toBe(null);
+    if (parse === null) {
+        return;
+    }
+    const input = { hello: 'world', tags: ['a'], note: 'n', nested: { count: 1, label: 'l', extra: 2 }, extra: 3 };
+    const parsed = parse(input);
+    expect(parsed).toEqual({ hello: 'world', tags: ['a'], note: 'n', nested: { count: 1, label: 'l' } });
+    expect(parsed).not.toBe(input);
+    expect(parse({ hello: 'world', tags: ['a'], nested: { count: 1, label: 'l' } })).toEqual({
+        hello: 'world',
+        tags: ['a'],
+        nested: { count: 1, label: 'l' },
+    });
+
+    for (const bad of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+        expect(() => parse(input, { maxDepth: bad })).toThrow('maxDepth must be a positive integer.');
+    }
+
+    let generatedError: unknown;
+    try {
+        parse({ hello: 123, tags: ['a'], nested: { count: 1, label: 'l' } });
+    } catch (error) {
+        generatedError = error;
+    }
+    let runtimeError: unknown;
+    try {
+        schema.parse({ hello: 123, tags: ['a'], nested: { count: 1, label: 'l' } });
+    } catch (error) {
+        runtimeError = error;
+    }
+    expect(generatedError).toBeInstanceOf(p.PaseriError);
+    expect((generatedError as p.PaseriError).messages()).toEqual((runtimeError as p.PaseriError).messages());
+});
+
+it('applies strip defaults on the direct parse path', () => {
+    const schema = p.object({ id: p.number(), label: p.string().optional().default('x') }).strip();
+    const source = toSource(schema.toIR(), { name: 'StripDefault' });
+    expect(source).toContain('function _directParseStripDefault(');
+    const parse = compileThrowingSync(schema as p.Schema<unknown>);
+    expect(parse).not.toBe(null);
+    if (parse === null) {
+        return;
+    }
+    expect(parse({ id: 1, extra: true })).toEqual({ id: 1, label: 'x' });
+    expect(parse({ id: 1, label: 'y' })).toEqual({ id: 1, label: 'y' });
+    expect(() => parse({ id: 'x' })).toThrow(p.PaseriError);
+});
+
+it('emits direct parse through strip arrays and drops nested extras', () => {
+    const schema = p.object({ items: p.array(p.object({ id: p.number(), label: p.string() }).strip()) }).strip();
+    const source = toSource(schema.toIR(), { name: 'StripArray' });
+    expect(source).toContain('function _directParseStripArray(');
+
+    const parse = compileThrowingSync(schema as p.Schema<unknown>);
+    expect(parse).not.toBe(null);
+    if (parse === null) {
+        return;
+    }
+    const input = { items: [{ id: 1, label: 'a', extra: 2 }], extra: 3 };
+    expect(parse(input)).toEqual({ items: [{ id: 1, label: 'a' }] });
+    expect(parse(input)).not.toBe(input);
+    expect(() => parse({ items: [{ id: 'x', label: 'a' }] })).toThrow(p.PaseriError);
+});
+
+it('emits direct parse through strip tuples and drops nested extras', () => {
+    const schema = p
+        .object({
+            pair: p.tuple(
+                p.object({ id: p.number(), label: p.string() }).strip(),
+                p.object({ code: p.string() }).strip(),
+            ),
+        })
+        .strip();
+    const source = toSource(schema.toIR(), { name: 'StripTuple' });
+    expect(source).toContain('function _directParseStripTuple(');
+
+    const parse = compileThrowingSync(schema as p.Schema<unknown>);
+    expect(parse).not.toBe(null);
+    if (parse === null) {
+        return;
+    }
+    const input = {
+        pair: [
+            { id: 1, label: 'a', extra: 2 },
+            { code: 'c', extra: 3 },
+        ],
+        extra: 4,
+    };
+    expect(parse(input)).toEqual({ pair: [{ id: 1, label: 'a' }, { code: 'c' }] });
+    expect(parse(input)).not.toBe(input);
+    expect(() => parse({ pair: [{ id: 'x', label: 'a' }, { code: 'c' }] })).toThrow(p.PaseriError);
+});
+
+it('emits direct parse through strip records, drops nested extras, and preserves input', () => {
+    const schema = p.object({ map: p.record(p.object({ id: p.number(), label: p.string() }).strip()) }).strip();
+    const source = toSource(schema.toIR(), { name: 'StripRecord' });
+    expect(source).toContain('function _directParseStripRecord(');
+
+    const parse = compileThrowingSync(schema as p.Schema<unknown>);
+    expect(parse).not.toBe(null);
+    if (parse === null) {
+        return;
+    }
+    const entry = { id: 1, label: 'a', extra: 2 };
+    const map = { a: entry };
+    const input = { map, extra: 3 };
+    Object.freeze(entry);
+    Object.freeze(map);
+    Object.freeze(input);
+    expect(parse(input)).toEqual({ map: { a: { id: 1, label: 'a' } } });
+    expect(parse(input)).not.toBe(input);
+    expect(entry).toEqual({ id: 1, label: 'a', extra: 2 });
+
+    const protoInput = JSON.parse('{"map":{"__proto__":{"id":1,"label":"a","extra":1}}}') as Record<string, unknown>;
+    const parsed = parse(protoInput) as { map: Record<string, unknown> };
+    expect(Object.hasOwn(parsed.map, '__proto__')).toBe(true);
+    expect(Object.getPrototypeOf(parsed.map)).toBe(Object.prototype);
+    expect(() => parse({ map: { a: { id: 'x', label: 'a' } } })).toThrow(p.PaseriError);
+});
+
+it('keeps every entry of a record nested in a strip container on the direct parse path', () => {
+    const schema = p.object({ groups: p.array(p.record(p.object({ id: p.number() }).strip())) }).strip();
+    const parse = compileThrowingSync(schema as p.Schema<unknown>);
+    expect(parse).not.toBe(null);
+    if (parse === null) {
+        return;
+    }
+
+    fc.assert(
+        fc.property(
+            fc.array(
+                fc.dictionary(fc.stringMatching(/^[a-z]{1,6}$/), fc.record({ id: fc.integer(), dirty: fc.boolean() })),
+            ),
+            (groups) => {
+                const input = {
+                    groups: groups.map((group) =>
+                        Object.fromEntries(
+                            Object.entries(group).map(([key, { id, dirty }]) => [
+                                key,
+                                dirty ? { id, extra: true } : { id },
+                            ]),
+                        ),
+                    ),
+                };
+                const expected = {
+                    groups: groups.map((group) =>
+                        Object.fromEntries(Object.entries(group).map(([key, { id }]) => [key, { id }])),
+                    ),
+                };
+
+                expect(parse(input)).toEqual(expected);
+            },
+        ),
+    );
+});
+
+it('parses a lazy schema reached through a strip collection on the direct parse path', () => {
+    type Node = { name: string; children: Node[] };
+    const node: p.Schema<Node> = p.lazy(() => p.object({ name: p.string(), children: p.array(node) }).strip());
+    const entry = p.object({ note: p.string().optional(), node }).strip();
+    const value = { node: { name: 'a', children: [{ name: 'b', children: [] }] } };
+    const item = { ...value, extra: 1 };
+    const cases: [p.Schema<unknown>, unknown, (output: unknown) => unknown, unknown][] = [
+        [p.object({ items: p.array(entry) }).strip(), { items: [item] }, (output) => output, { items: [value] }],
+        [
+            p.object({ items: p.record(entry) }).strip(),
+            { items: { key: item } },
+            (output) => output,
+            { items: { key: value } },
+        ],
+        [
+            p.object({ items: p.set(entry) }).strip(),
+            { items: new Set([item]) },
+            (output) => [...(output as { items: Set<unknown> }).items],
+            [value],
+        ],
+        [
+            p.object({ items: p.map(p.string(), entry) }).strip(),
+            { items: new Map([['key', item]]) },
+            (output) => [...(output as { items: Map<string, unknown> }).items],
+            [['key', value]],
+        ],
+    ];
+    for (const [schema, input, view, expected] of cases) {
+        const parse = compileThrowingSync(schema);
+        expect(parse).not.toBe(null);
+        if (parse === null) {
+            return;
+        }
+        expect(view(parse(input))).toEqual(expected);
+    }
+});
+
+it('takes the first matching union member when it fills a default on the direct parse path', () => {
+    const schema = p
+        .object({
+            choice: p.union(
+                p.object({ a: p.string(), b: p.string().optional().default('x') }).strip(),
+                p.object({ a: p.string() }).strip(),
+            ),
+        })
+        .strip();
+    const parse = compileThrowingSync(schema as p.Schema<unknown>);
+    expect(parse).not.toBe(null);
+    if (parse === null) {
+        return;
+    }
+    expect(parse({ choice: { a: 'hi' } })).toEqual({ choice: { a: 'hi', b: 'x' } });
+});
+
+it('runs a refine as often on the direct parse path as safeParse does', () => {
+    // A spy can't be compiled, so the predicate calls one the input carries. `parse` is `safeParse` that throws, so the
+    // two run the predicate the same number of times.
+    type Tracked = { track: (value: unknown) => boolean };
+    const track = spy((_value: unknown): boolean => false);
+    const schema = p
+        .object({
+            refined: p.object({ track: p.unknown() }).refine((value) => (value as Tracked).track(value), {
+                code: 'custom',
+            }),
+            note: p.string().optional().default('x'),
+        })
+        .strip();
+    const safeParse = compileSync(schema as p.Schema<unknown>);
+    const parse = compileThrowingSync(schema as p.Schema<unknown>);
+    expect(safeParse).not.toBe(null);
+    expect(parse).not.toBe(null);
+    if (safeParse === null || parse === null) {
+        return;
+    }
+    const input = { refined: { track } };
+    expect(safeParse(input).ok).toBe(false);
+    const safeParseCalls = track.calls.length;
+    expect(() => parse(input)).toThrow(p.PaseriError);
+    assertSpyCalls(track, safeParseCalls * 2);
+});
+
+it('keeps the symbol keys of a stripped record on both compiled paths', () => {
+    // The parity harness compares values without symbol keys, so the compiled safeParse is checked here too.
+    const marker = Symbol('marker');
+    const member = p.object({ id: p.number() }).strip();
+    const cases: [p.Schema<unknown>, unknown][] = [
+        [p.object({ rec: p.record(member) }).strip(), { rec: { a: { id: 1, extra: 1 }, [marker]: 5 } }],
+        [
+            p.object({ rec: p.record(p.record(member)) }).strip(),
+            { rec: { group: { a: { id: 1, extra: 1 } }, [marker]: 5 } },
+        ],
+    ];
+    for (const [schema, input] of cases) {
+        const safeParse = compileSync(schema);
+        const parse = compileThrowingSync(schema);
+        expect(safeParse).not.toBe(null);
+        expect(parse).not.toBe(null);
+        if (safeParse === null || parse === null) {
+            return;
+        }
+        const result = safeParse(input);
+        expect(result.ok && Reflect.get((result.value as { rec: object }).rec, marker)).toBe(5);
+        expect(Reflect.get((parse(input) as { rec: object }).rec, marker)).toBe(5);
+    }
+});
+
+it('keeps an Array subclass for strip arrays and tuples on both compiled paths', () => {
+    // The parity harness compares values without their prototypes, so the compiled safeParse is checked here too.
+    class Items extends Array<unknown> {}
+    const member = p.object({ id: p.number(), note: p.string().optional() }).strip();
+    const cases: [p.Schema<unknown>, unknown, (output: unknown) => unknown][] = [
+        [
+            p.object({ items: p.array(member) }).strip(),
+            { items: Items.from([{ id: 1, extra: 1 }]) },
+            (output) => (output as { items: unknown }).items,
+        ],
+        [
+            p.object({ pair: p.tuple(member, p.string()) }).strip(),
+            { pair: Items.from([{ id: 1, extra: 1 }, 'x']) },
+            (output) => (output as { pair: unknown }).pair,
+        ],
+        [p.tuple(member, p.string()), Items.from([{ id: 1, extra: 1 }, 'x']), (output) => output],
+    ];
+    for (const [schema, input, view] of cases) {
+        const safeParse = compileSync(schema);
+        const parse = compileThrowingSync(schema);
+        expect(safeParse).not.toBe(null);
+        expect(parse).not.toBe(null);
+        if (safeParse === null || parse === null) {
+            return;
+        }
+        const result = safeParse(input);
+        expect(result.ok && view(result.value)).toBeInstanceOf(Items);
+        expect(view(parse(input))).toBeInstanceOf(Items);
+    }
+});
+
+it('returns a nested Set or Map of the runtime class on both compiled paths', () => {
+    // The parity harness compares values without their prototypes, so both compiled paths are checked here.
+    class Tags extends Set<unknown> {}
+    class Lookup extends Map<unknown, unknown> {}
+    const member = p.object({ id: p.number() }).strip();
+    const cases: [p.Schema<unknown>, (entry: object) => unknown][] = [
+        [p.object({ groups: p.array(p.set(member)) }).strip(), (entry) => ({ groups: [new Tags([entry])] })],
+        [
+            p.object({ groups: p.array(p.map(p.string(), member)) }).strip(),
+            (entry) => ({ groups: [new Lookup([['a', entry]])] }),
+        ],
+    ];
+    const container = (output: unknown): unknown => (output as { groups: unknown[] }).groups[0];
+    for (const [schema, build] of cases) {
+        const safeParse = compileSync(schema);
+        const parse = compileThrowingSync(schema);
+        expect(safeParse).not.toBe(null);
+        expect(parse).not.toBe(null);
+        if (safeParse === null || parse === null) {
+            return;
+        }
+        const is = compileIsSync(schema);
+        expect(is).not.toBe(null);
+        for (const entry of [{ id: 1 }, { id: 1, extra: 1 }]) {
+            expect(is?.(build(entry))).toBe(true);
+            const expected = (container(schema.parse(build(entry))) as object).constructor;
+            const result = safeParse(build(entry));
+            expect(result.ok && (container(result.value) as object).constructor).toBe(expected);
+            expect((container(parse(build(entry))) as object).constructor).toBe(expected);
+        }
+    }
+});
+
+it('emits direct parse through strip sets and maps and preserves input', () => {
+    const setSchema = p.object({ values: p.set(p.object({ id: p.number(), label: p.string() }).strip()) }).strip();
+    expect(toSource(setSchema.toIR(), { name: 'StripSet' })).toContain('function _directParseStripSet(');
+    const parseSet = compileThrowingSync(setSchema as p.Schema<unknown>);
+    expect(parseSet).not.toBe(null);
+    if (parseSet === null) {
+        return;
+    }
+    const setEntry = { id: 1, label: 'a', extra: 2 };
+    const values = new Set([setEntry]);
+    const setInput = { values, extra: 3 };
+    Object.freeze(setEntry);
+    Object.freeze(values);
+    Object.freeze(setInput);
+    const parsedSet = parseSet(setInput) as { values: Set<{ id: number; label: string }> };
+    expect([...parsedSet.values]).toEqual([{ id: 1, label: 'a' }]);
+    expect(parsedSet).not.toBe(setInput);
+    expect([...values][0]).toEqual({ id: 1, label: 'a', extra: 2 });
+
+    const mapSchema = p
+        .object({ table: p.map(p.string(), p.object({ id: p.number(), label: p.string() }).strip()) })
+        .strip();
+    expect(toSource(mapSchema.toIR(), { name: 'StripMap' })).toContain('function _directParseStripMap(');
+    const parseMap = compileThrowingSync(mapSchema as p.Schema<unknown>);
+    expect(parseMap).not.toBe(null);
+    if (parseMap === null) {
+        return;
+    }
+    const mapEntry = { id: 1, label: 'x', extra: 2 };
+    const table = new Map([['a', mapEntry]]);
+    const mapInput = { table, extra: 3 };
+    Object.freeze(mapEntry);
+    Object.freeze(table);
+    Object.freeze(mapInput);
+    const parsedMap = parseMap(mapInput) as { table: Map<string, { id: number; label: string }> };
+    expect([...parsedMap.table]).toEqual([['a', { id: 1, label: 'x' }]]);
+    expect(parsedMap).not.toBe(mapInput);
+    expect([...table.values()][0]).toEqual({ id: 1, label: 'x', extra: 2 });
+
+    expect(() => parseSet({ values: new Set([{ id: 'x', label: 'a' }]) })).toThrow(p.PaseriError);
+    expect(() => parseMap({ table: new Map([['a', { id: 'x', label: 'a' }]]) })).toThrow(p.PaseriError);
+});
+
+it('emits direct parse through strip unions and drops nested extras', () => {
+    const schema = p
+        .object({
+            choice: p.union(
+                p.object({ id: p.number(), label: p.string() }).strip(),
+                p.object({ code: p.string(), active: p.boolean() }).strip(),
+            ),
+            total: p.number(),
+        })
+        .strip();
+    expect(toSource(schema.toIR(), { name: 'StripUnion' })).toContain('function _directParseStripUnion(');
+    const parse = compileThrowingSync(schema as p.Schema<unknown>);
+    expect(parse).not.toBe(null);
+    if (parse === null) {
+        return;
+    }
+    const firstEntry = { id: 1, label: 'a', extra: 2 };
+    const firstInput = { choice: firstEntry, total: 2, extra: 3 };
+    Object.freeze(firstEntry);
+    Object.freeze(firstInput);
+    expect(parse(firstInput)).toEqual({ choice: { id: 1, label: 'a' }, total: 2 });
+    expect(parse(firstInput)).not.toBe(firstInput);
+    expect(firstEntry).toEqual({ id: 1, label: 'a', extra: 2 });
+    expect(parse({ choice: { code: 'c', active: true, extra: 1 }, total: 2, extra: 3 })).toEqual({
+        choice: { code: 'c', active: true },
+        total: 2,
+    });
+    expect(() => parse({ choice: { id: 'x', label: 'a' }, total: 2 })).toThrow(p.PaseriError);
+});
+
+it('emits direct parse through optional strip fields in arrays and nested objects', () => {
+    const schema = p
+        .object({
+            items: p.array(p.object({ id: p.number(), note: p.string().optional() }).strip()),
+            total: p.number(),
+        })
+        .strip();
+    expect(toSource(schema.toIR(), { name: 'StripOptionalArray' })).toContain(
+        'function _directParseStripOptionalArray(',
+    );
+    const parse = compileThrowingSync(schema as p.Schema<unknown>);
+    expect(parse).not.toBe(null);
+    if (parse === null) {
+        return;
+    }
+    const first = { id: 1, note: 'a', extra: 1 };
+    const second = { id: 2, extra: 2 };
+    const input = { items: [first, second], total: 3, extra: 4 };
+    Object.freeze(first);
+    Object.freeze(second);
+    Object.freeze(input);
+    expect(parse(input)).toEqual({ items: [{ id: 1, note: 'a' }, { id: 2 }], total: 3 });
+    expect(parse(input)).not.toBe(input);
+    expect(first).toEqual({ id: 1, note: 'a', extra: 1 });
+    expect(second).toEqual({ id: 2, extra: 2 });
+    expect(() => parse({ items: [{ id: 'x' }], total: 3 })).toThrow(p.PaseriError);
+});
+
+it('emits direct parse for a root strip tuple and preserves clean input', () => {
+    const schema = p.tuple(
+        p.object({ id: p.number(), label: p.string() }).strip(),
+        p.object({ code: p.string() }).strip(),
+    );
+    expect(toSource(schema.toIR(), { name: 'RootStripTuple' })).toContain('function _directParseRootStripTuple(');
+    const parse = compileThrowingSync(schema as p.Schema<unknown>);
+    expect(parse).not.toBe(null);
+    if (parse === null) {
+        return;
+    }
+    const clean = [{ id: 1, label: 'a' }, { code: 'c' }];
+    expect(parse(clean)).toBe(clean);
+    const input = [
+        { id: 1, label: 'a', extra: 2 },
+        { code: 'c', extra: 3 },
+    ];
+    expect(parse(input)).toEqual([{ id: 1, label: 'a' }, { code: 'c' }]);
+    expect(parse(input)).not.toBe(input);
+    expect(() => parse([{ id: 'x', label: 'a' }, { code: 'c' }])).toThrow(p.PaseriError);
+});
+
+it('does not emit a direct parse entry for passthrough or strict roots', () => {
+    const passthroughSource = toSource(p.object({ hello: p.string() }).toIR(), { name: 'Pass' });
+    expect(passthroughSource).not.toContain('_directParsePass');
+    const strictSource = toSource(p.object({ hello: p.string() }).strict().toIR(), { name: 'Strict' });
+    expect(strictSource).not.toContain('_directParseStrict');
 });
 
 it('deduplicates an identical temporal bound across min and max', () => {

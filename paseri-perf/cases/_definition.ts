@@ -9,6 +9,7 @@ type GroupName =
     | 'map'
     | 'union'
     | 'lazy'
+    | 'strip'
     | 'string'
     | 'number'
     | 'bigint'
@@ -26,6 +27,7 @@ const ALL_GROUPS: readonly GroupName[] = [
     'map',
     'union',
     'lazy',
+    'strip',
     'string',
     'number',
     'bigint',
