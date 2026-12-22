@@ -1,8 +1,8 @@
 {
   "$schema": "https://raw.githubusercontent.com/denoland/deno/main/cli/schemas/config-file.v1.json",
   "imports": {
-    "@biomejs/biome": "npm:@biomejs/biome@^2.6.10",
-    "@changesets/cli": "npm:@changesets/cli@^3.1.0",
+    "@biomejs/biome": "npm:@biomejs/biome@^2.6.11",
+    "@changesets/cli": "npm:@changesets/cli@^3.2.0",
     "@commitlint/cli": "npm:@commitlint/cli@^21.3.0",
     "@commitlint/config-conventional": "npm:@commitlint/config-conventional@^21.3.0",
     "@commitlint/types": "npm:@commitlint/types@^21.3.0",
