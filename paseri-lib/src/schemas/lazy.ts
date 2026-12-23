@@ -1,5 +1,5 @@
 import { issueCodes, type LeafNode } from '../issue.ts';
-import type { InternalParseResult } from '../result.ts';
+import type { InternalParseResult, StopEarlyResult } from '../result.ts';
 import { Schema } from './schema.ts';
 
 class LazySchema<OutputType> extends Schema<OutputType> {
@@ -29,6 +29,17 @@ class LazySchema<OutputType> extends Schema<OutputType> {
         }
 
         return this._schema._parse(value, _depth + 1, _maxDepth);
+    }
+    override _parseStopEarly(value: unknown, _depth: number, _maxDepth: number): StopEarlyResult<OutputType> {
+        if (this._schema === undefined) {
+            this._schema = this._lazy();
+        }
+
+        if (_depth >= _maxDepth) {
+            return false;
+        }
+
+        return this._schema._parseStopEarly(value, _depth + 1, _maxDepth);
     }
     override _is(value: unknown, _depth: number, _maxDepth: number): boolean {
         if (this._schema === undefined) {

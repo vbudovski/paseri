@@ -81,6 +81,10 @@ function err(code: string, params?: Record<string, unknown>): ParseErrorResult {
 /** @internal */
 type InternalParseResult<OutputType> = ParseSuccessResult<OutputType> | TreeNode | undefined;
 
+// The changed value, undefined when nothing changes, or false at the first failure. A failure has no issue.
+/** @internal */
+type StopEarlyResult<OutputType> = ParseSuccessResult<OutputType> | false | undefined;
+
 /** @internal */
 // biome-ignore lint/suspicious/noExplicitAny: Needed to be able to assert Record is ParseSuccessResult.
 function isParseSuccess<OutputType>(value: Record<string, any>): value is ParseSuccessResult<OutputType> {
@@ -92,5 +96,5 @@ function isIssue(value: Record<string, any>): value is TreeNode {
     return typeof value.type === 'string';
 }
 
-export type { InternalParseResult, ParseResult };
+export type { InternalParseResult, ParseResult, StopEarlyResult };
 export { err, isIssue, isParseSuccess, ok, ParseErrorResult, PaseriError };

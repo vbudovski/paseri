@@ -1,6 +1,6 @@
 import type { Infer } from '../infer.ts';
 import { addIssue, issueCodes, type LeafNode, type TreeNode } from '../issue.ts';
-import { type InternalParseResult, isParseSuccess } from '../result.ts';
+import { type InternalParseResult, isParseSuccess, type StopEarlyResult } from '../result.ts';
 import { type AnySchemaType, Schema } from './schema.ts';
 
 type ValidTupleSchemaType = [AnySchemaType, ...AnySchemaType[]];
@@ -67,6 +67,43 @@ class TupleSchema<TupleSchemaType extends ValidTupleSchemaType> extends Schema<I
 
         if (issue) {
             return issue;
+        }
+
+        if (newArray) {
+            return { ok: true, value: newArray as Infer<TupleSchemaType> };
+        }
+
+        return undefined;
+    }
+    override _parseStopEarly(
+        value: unknown,
+        _depth: number,
+        _maxDepth: number,
+    ): StopEarlyResult<Infer<TupleSchemaType>> {
+        if (!Array.isArray(value)) {
+            return false;
+        }
+
+        const length = value.length;
+
+        if (length !== this._length) {
+            return false;
+        }
+
+        let newArray: unknown[] | undefined;
+        for (let i = 0; i < length; i++) {
+            const elementValue = value[i];
+            const result = this._schemas[i]._parseStopEarly(elementValue, _depth, _maxDepth);
+            if (result === undefined) {
+                newArray?.push(elementValue);
+            } else if (result === false) {
+                return false;
+            } else {
+                if (!newArray) {
+                    newArray = value.slice(0, i);
+                }
+                newArray.push(result.value);
+            }
         }
 
         if (newArray) {

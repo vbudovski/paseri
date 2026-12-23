@@ -1,8 +1,8 @@
 import type { Infer } from '../infer.ts';
 import { addIssue, issueCodes, type LeafNode, type TreeNode } from '../issue.ts';
-import { type InternalParseResult, isParseSuccess } from '../result.ts';
+import { type InternalParseResult, isParseSuccess, type StopEarlyResult } from '../result.ts';
 import type { AnySchemaType } from './schema.ts';
-import { Schema } from './schema.ts';
+import { DefaultSchema, Schema } from './schema.ts';
 
 class SetSchema<ElementSchemaType extends AnySchemaType> extends Schema<Infer<Set<ElementSchemaType>>> {
     private readonly _element: ElementSchemaType;
@@ -92,6 +92,68 @@ class SetSchema<ElementSchemaType extends AnySchemaType> extends Schema<Infer<Se
 
         return undefined;
     }
+    override _parseStopEarly(
+        value: unknown,
+        _depth: number,
+        _maxDepth: number,
+    ): StopEarlyResult<Infer<Set<ElementSchemaType>>> {
+        if (!(value instanceof Set)) {
+            return false;
+        }
+
+        const size = value.size;
+
+        if (size > this._maxSize || size < this._minSize) {
+            return false;
+        }
+
+        const schema = this._element;
+
+        if (!schema._canChangeInput()) {
+            for (const childValue of value) {
+                if (!schema._is(childValue, _depth, _maxDepth)) {
+                    return false;
+                }
+            }
+
+            return undefined;
+        }
+
+        let newSet: Set<unknown> | undefined;
+        let i = 0;
+        for (const childValue of value) {
+            const result = schema._parseStopEarly(childValue, _depth, _maxDepth);
+            if (result === undefined) {
+                newSet?.add(childValue);
+            } else if (result === false) {
+                return false;
+            } else {
+                if (!newSet) {
+                    newSet = new Set<unknown>();
+                    let j = 0;
+                    for (const prev of value) {
+                        if (j >= i) {
+                            break;
+                        }
+                        newSet.add(prev);
+                        j++;
+                    }
+                }
+                newSet.add(result.value);
+            }
+            i++;
+            // A changed element can duplicate another element. This check is in the loop, so the walk stops at the duplicate.
+            if (newSet !== undefined && newSet.size !== i) {
+                return false;
+            }
+        }
+
+        if (newSet) {
+            return { ok: true, value: newSet as Infer<Set<ElementSchemaType>> };
+        }
+
+        return undefined;
+    }
     override _is(value: unknown, _depth: number, _maxDepth: number): boolean {
         if (!(value instanceof Set)) {
             return false;
@@ -121,8 +183,16 @@ class SetSchema<ElementSchemaType extends AnySchemaType> extends Schema<Infer<Se
             }
         }
 
+        if (!canChangeElement) {
+            return true;
+        }
+
+        if (schema instanceof DefaultSchema && schema._changesOnlyUndefined()) {
+            return !schema._fillDuplicates(value);
+        }
+
         // Changed elements can duplicate each other, which only _parse can see.
-        return !canChangeElement || super._is(value, _depth, _maxDepth);
+        return super._is(value, _depth, _maxDepth);
     }
     // Changed elements can duplicate each other, so each element is judged by the value parsing changes it to.
     private _parsesWithoutDuplicates(value: Set<unknown>, _depth: number, _maxDepth: number): boolean {
@@ -130,17 +200,12 @@ class SetSchema<ElementSchemaType extends AnySchemaType> extends Schema<Infer<Se
         const seen = new Set<unknown>();
         let count = 0;
         for (const childValue of value) {
-            const issueOrSuccess = schema._parse(childValue, _depth, _maxDepth);
-            let changedValue: unknown = childValue;
-            if (issueOrSuccess !== undefined) {
-                if (!isParseSuccess(issueOrSuccess)) {
-                    return false;
-                }
-
-                changedValue = issueOrSuccess.value;
+            const result = schema._parseStopEarly(childValue, _depth, _maxDepth);
+            if (result === false) {
+                return false;
             }
 
-            seen.add(changedValue);
+            seen.add(result === undefined ? childValue : result.value);
             count++;
             if (seen.size !== count) {
                 return false;

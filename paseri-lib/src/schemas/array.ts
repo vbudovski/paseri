@@ -1,6 +1,6 @@
 import type { Infer } from '../index.ts';
 import { addIssue, issueCodes, type LeafNode, type TreeNode } from '../issue.ts';
-import { type InternalParseResult, isParseSuccess } from '../result.ts';
+import { type InternalParseResult, isParseSuccess, type StopEarlyResult } from '../result.ts';
 import { type AnySchemaType, Schema } from './schema.ts';
 
 class ArraySchema<ElementSchemaType extends AnySchemaType> extends Schema<Infer<ElementSchemaType[]>> {
@@ -68,6 +68,49 @@ class ArraySchema<ElementSchemaType extends AnySchemaType> extends Schema<Infer<
 
         if (issue) {
             return issue;
+        }
+
+        if (newArray) {
+            return { ok: true, value: newArray as Infer<ElementSchemaType[]> };
+        }
+
+        return undefined;
+    }
+    override _parseStopEarly(
+        value: unknown,
+        _depth: number,
+        _maxDepth: number,
+    ): StopEarlyResult<Infer<ElementSchemaType[]>> {
+        if (!Array.isArray(value)) {
+            return false;
+        }
+
+        const length = value.length;
+
+        if (length > this._maxLength || length < this._minLength) {
+            return false;
+        }
+
+        const schema = this._element;
+
+        if (!schema._canChangeInput()) {
+            return this._is(value, _depth, _maxDepth) ? undefined : false;
+        }
+
+        let newArray: unknown[] | undefined;
+        for (let i = 0; i < length; i++) {
+            const childValue = value[i];
+            const result = schema._parseStopEarly(childValue, _depth, _maxDepth);
+            if (result === undefined) {
+                newArray?.push(childValue);
+            } else if (result === false) {
+                return false;
+            } else {
+                if (!newArray) {
+                    newArray = value.slice(0, i);
+                }
+                newArray.push(result.value);
+            }
         }
 
         if (newArray) {

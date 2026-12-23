@@ -426,8 +426,60 @@ it('accepts nullable values', () => {
     );
 });
 
+it('accepts undefined keys whose default is undefined', () => {
+    const schema = p.map(p.unknown().optional().default(undefined), p.number());
+    const input = new Map([
+        [undefined, 1],
+        [1, 1],
+    ]);
+
+    expect(schema.safeParse(input).ok).toBe(true);
+    expect(schema.is(input)).toBe(true);
+});
+
 describe('refine over a key or value that changes', () => {
     const items = fc.uniqueArray(fc.option(fc.constantFrom('x', 'y', 'z'), { nil: undefined }));
+
+    it('checks a map with defaulted keys or values, bare or under a refine, top-level or nested', () => {
+        // Each refine needs every key or value to be a string, so its answer depends on the default.
+        const defaultedKeys = p.map(p.string().optional().default('x'), p.number());
+        const defaultedValues = p.map(p.string(), p.string().optional().default('x'));
+        const refinedKeys = defaultedKeys.refine((map) => [...map.keys()].every((key) => typeof key === 'string'), {
+            code: 'unfilled',
+        });
+        const refinedValues = defaultedValues.refine(
+            (map) => [...map.values()].every((value) => typeof value === 'string'),
+            { code: 'unfilled' },
+        );
+
+        // Compiled safeParse also reports a duplicate after a failed element, and the runtime does not, so no input has
+        // both. The first source can duplicate the default. The second can hold an element of the wrong type.
+        const inputs = fc.oneof(
+            fc.uniqueArray(fc.constantFrom<unknown>('x', 'y', 'z', undefined)),
+            fc.uniqueArray(fc.constantFrom<unknown>('y', 'z', undefined, 1, 2)),
+        );
+        fc.assert(
+            fc.property(inputs, (values) => {
+                const filled = values.map((value) => value ?? 'x');
+                const allStrings = values.every((value) => value === undefined || typeof value === 'string');
+                const keyInput = new Map(values.map((value, index) => [value, index]));
+                const valueInput = new Map(values.map((value, index) => [String(index), value]));
+                const cases: [p.Schema<unknown>, unknown, boolean][] = [
+                    [defaultedKeys, keyInput, allStrings && new Set(filled).size === filled.length],
+                    [refinedKeys, keyInput, allStrings && new Set(filled).size === filled.length],
+                    [defaultedValues, valueInput, allStrings],
+                    [refinedValues, valueInput, allStrings],
+                ];
+                for (const [schema, input, expected] of cases) {
+                    const nested = p.object({ entries: schema });
+                    expect(schema.safeParse(input).ok).toBe(expected);
+                    expect(schema.is(input)).toBe(expected);
+                    expect(nested.safeParse({ entries: input }).ok).toBe(expected);
+                    expect(nested.is({ entries: input })).toBe(expected);
+                }
+            }),
+        );
+    });
 
     it('checks the defaulted key or value, top-level or nested', () => {
         // One predicate rejects the default and the other needs a string, so each answer depends on seeing the default.

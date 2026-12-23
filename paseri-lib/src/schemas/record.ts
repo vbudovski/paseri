@@ -1,6 +1,6 @@
 import type { Infer } from '../infer.ts';
 import { addIssue, issueCodes, type LeafNode, type TreeNode } from '../issue.ts';
-import { type InternalParseResult, isParseSuccess } from '../result.ts';
+import { type InternalParseResult, isParseSuccess, type StopEarlyResult } from '../result.ts';
 import { defineProtoProperty, isPlainObject } from '../utils.ts';
 import { type AnySchemaType, Schema } from './schema.ts';
 
@@ -55,6 +55,56 @@ class RecordSchema<ElementSchemaType extends AnySchemaType> extends Schema<Infer
 
         if (issue) {
             return issue;
+        }
+
+        if (modifiedValues) {
+            return {
+                ok: true,
+                value: { ...value, ...modifiedValues } as Infer<Record<string, ElementSchemaType>>,
+            };
+        }
+
+        return undefined;
+    }
+    override _parseStopEarly(
+        value: unknown,
+        _depth: number,
+        _maxDepth: number,
+    ): StopEarlyResult<Infer<Record<string, ElementSchemaType>>> {
+        if (!isPlainObject(value)) {
+            return false;
+        }
+
+        const schema = this._element;
+
+        if (!schema._canChangeInput()) {
+            for (const key in value) {
+                if (!schema._is(value[key], _depth, _maxDepth)) {
+                    return false;
+                }
+            }
+
+            return undefined;
+        }
+
+        let modifiedValues: Record<PropertyKey, unknown> | undefined;
+        for (const key in value) {
+            const result = schema._parseStopEarly(value[key], _depth, _maxDepth);
+            if (result === undefined) {
+                continue;
+            }
+            if (result === false) {
+                return false;
+            }
+
+            if (!modifiedValues) {
+                modifiedValues = {};
+            }
+            if (key === '__proto__') {
+                defineProtoProperty(modifiedValues, result.value);
+            } else {
+                modifiedValues[key] = result.value;
+            }
         }
 
         if (modifiedValues) {

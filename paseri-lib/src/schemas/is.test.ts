@@ -1827,6 +1827,27 @@ describe('is on refine and chain', () => {
         agreesWithSafeParse(schema, fc.record({ a: fc.double({ noNaN: true }), b: fc.string({ maxLength: 6 }) }));
     });
 
+    it('agrees for a refine over a strict object with a default field and unknown keys', () => {
+        const schema = p
+            .object({ a: p.number(), d: p.number().optional().default(0) })
+            .strict()
+            .refine((value) => value.d === 0, { code: 'not_default' });
+        const known = fc.record(
+            { a: fc.oneof(fc.double({ noNaN: true }), fc.string()), d: fc.option(fc.integer(), { nil: undefined }) },
+            { requiredKeys: [] },
+        );
+        const extra = fc.dictionary(fc.string(), fc.anything(), { maxKeys: 2 });
+        agreesWithSafeParse(
+            schema,
+            fc.oneof(
+                known,
+                fc.tuple(extra, known).map(([unknownKeys, knownKeys]) => ({ ...unknownKeys, ...knownKeys })),
+                fc.tuple(known, extra).map(([knownKeys, unknownKeys]) => ({ ...knownKeys, ...unknownKeys })),
+            ),
+            [{ extra: 1, a: 1 }, { a: 1, extra: 1 }, { a: 1 }, { a: 1, d: 1 }],
+        );
+    });
+
     it('agrees for a refine over a strip object with extra keys', () => {
         const schema = p
             .object({ a: p.number() })
@@ -2077,6 +2098,100 @@ describe('is on refine and chain', () => {
             ),
         }));
         agreementProperty(schema, tree);
+    });
+
+    it('agrees for a refine that reads the whole value each container builds', () => {
+        const readsWholeValue = (value: unknown): boolean => {
+            const text = (item: unknown): string => {
+                if (item instanceof Map) {
+                    return `map(${[...item]
+                        .map(([key, entry]) => `${text(key)}=${text(entry)}`)
+                        .sort()
+                        .join(',')})`;
+                }
+                if (item instanceof Set) {
+                    return `set(${[...item]
+                        .map((entry) => text(entry))
+                        .sort()
+                        .join(',')})`;
+                }
+                if (Array.isArray(item)) {
+                    return `array(${item.map((entry) => text(entry)).join(',')})`;
+                }
+                if (typeof item === 'object' && item !== null) {
+                    const parts = Reflect.ownKeys(item).map((key) => {
+                        const hidden = Object.prototype.propertyIsEnumerable.call(item, key) ? '' : 'hidden ';
+                        return `${hidden}${String(key)}:${text(Reflect.get(item, key))}`;
+                    });
+                    return `object(${parts.sort().join(',')})`;
+                }
+                return String(item);
+            };
+            let hash = 0x811c9dc5;
+            for (const character of text(value)) {
+                hash = Math.imul(hash ^ character.charCodeAt(0), 0x01000193);
+            }
+            return ((hash >>> 15) & 1) === 0;
+        };
+        const filled = p.number().optional().default(0);
+        const element = fc.constantFrom(undefined, 0, 1, 'x');
+        const ownKeys = (entries: [string, unknown][]): object => {
+            const target = {};
+            for (const [key, entry] of entries) {
+                Object.defineProperty(target, key, {
+                    value: entry,
+                    enumerable: true,
+                    writable: true,
+                    configurable: true,
+                });
+            }
+            return target;
+        };
+        const cases: [p.Schema<unknown>, fc.Arbitrary<unknown>][] = [
+            [p.array(filled), fc.array(element, { maxLength: 4 })],
+            [p.tuple(filled, filled, filled), fc.tuple(element, element, element)],
+            [
+                p.record(filled),
+                fc
+                    .array(fc.tuple(fc.constantFrom('a', 'b', '__proto__'), element), { maxLength: 3 })
+                    .map((entries) => ownKeys(entries)),
+            ],
+            [
+                p.map(filled, p.string()),
+                fc
+                    .array(fc.tuple(fc.constantFrom(undefined, 0, 1), fc.constantFrom('a', 'b')), { maxLength: 3 })
+                    .map((entries) => new Map(entries)),
+            ],
+            [
+                p.map(p.string(), filled),
+                fc
+                    .array(fc.tuple(fc.constantFrom('a', 'b'), element), { maxLength: 3 })
+                    .map((entries) => new Map(entries)),
+            ],
+            [
+                p.set(filled),
+                fc.array(fc.constantFrom(undefined, 0, 1), { maxLength: 4 }).map((entries) => new Set(entries)),
+            ],
+            [
+                p.union(
+                    p.object({ kind: p.literal('a'), value: filled }),
+                    p.object({ kind: p.literal('b'), other: filled }),
+                ),
+                fc.record(
+                    { kind: fc.constantFrom('a', 'b', 'c'), value: element, other: element },
+                    { requiredKeys: ['kind'] },
+                ),
+            ],
+            [
+                p.object({ ['__proto__']: filled, value: filled }),
+                fc
+                    .array(fc.tuple(fc.constantFrom('__proto__', 'value'), element), { maxLength: 2 })
+                    .map((entries) => ownKeys(entries)),
+            ],
+        ];
+        for (const [inner, inputs] of cases) {
+            agreesWithSafeParse(inner.refine(readsWholeValue, { code: 'whole' }), inputs);
+        }
     });
 
     it('works through a refine over a frozen schema', () => {

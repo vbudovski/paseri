@@ -1,7 +1,7 @@
 import type { IsEqual, Merge, NonEmptyObject, ObjectMerge, PickIndexSignature, TupleToUnion } from 'type-fest';
 import type { HasDefaultField, Infer, IsOptionalField } from '../infer.ts';
 import { addIssue, issueCodes, type LeafNode, type TreeNode } from '../issue.ts';
-import { type InternalParseResult, isParseSuccess } from '../result.ts';
+import { type InternalParseResult, isParseSuccess, type StopEarlyResult } from '../result.ts';
 import { defineProtoProperty, isPlainObject } from '../utils.ts';
 import {
     type AnySchemaType,
@@ -348,6 +348,181 @@ class ObjectSchema<ShapeType extends Record<PropertyKey, AnySchemaType>> extends
 
         return undefined;
     }
+    override _parseStopEarly(value: unknown, _depth: number, _maxDepth: number): StopEarlyResult<Infer<ShapeType>> {
+        if (!isPlainObject(value)) {
+            return false;
+        }
+
+        let seen = 0;
+        const modifiedValues: Record<PropertyKey, unknown> = {};
+        let unrecognisedKeys: Set<string> | undefined;
+        let hasModifiedChildValue = false;
+        let hiddenOwnKeys: PropertyKey[] | undefined;
+
+        const shapeMap = this._shapeMap;
+        // Keep this walk the same as the walk in _parse. This walk returns false where _parse records an issue.
+        if (shapeMap === undefined) {
+            for (const key in value) {
+                const schema = this._shape[key];
+                if (schema?._parseStopEarly) {
+                    seen++;
+
+                    const childValue = value[key];
+                    const result = schema._parseStopEarly(childValue, _depth, _maxDepth);
+                    if (result === undefined) {
+                        continue;
+                    }
+                    if (result === false) {
+                        return false;
+                    }
+
+                    hasModifiedChildValue = true;
+                    if (key === '__proto__') {
+                        defineProtoProperty(modifiedValues, result.value);
+                    } else {
+                        modifiedValues[key] = result.value;
+                    }
+                } else if (this._mode === 'strict') {
+                    return false;
+                } else if (this._mode === 'strip') {
+                    if (!unrecognisedKeys) {
+                        unrecognisedKeys = new Set();
+                    }
+                    unrecognisedKeys.add(key);
+                }
+            }
+        } else {
+            for (const key in value) {
+                const schema = shapeMap.get(key);
+                if (schema?._parseStopEarly) {
+                    seen++;
+
+                    const childValue = value[key];
+                    const result = schema._parseStopEarly(childValue, _depth, _maxDepth);
+                    if (result === undefined) {
+                        continue;
+                    }
+                    if (result === false) {
+                        return false;
+                    }
+
+                    hasModifiedChildValue = true;
+                    if (key === '__proto__') {
+                        defineProtoProperty(modifiedValues, result.value);
+                    } else {
+                        modifiedValues[key] = result.value;
+                    }
+                } else if (this._mode === 'strict') {
+                    return false;
+                } else if (this._mode === 'strip') {
+                    if (!unrecognisedKeys) {
+                        unrecognisedKeys = new Set();
+                    }
+                    unrecognisedKeys.add(key);
+                }
+            }
+        }
+
+        if (seen < this._shapeSize) {
+            const hasHiddenKeys = Object.getOwnPropertyNames(value).length !== Object.keys(value).length;
+            for (const key of this._requiredKeys) {
+                if (!Object.hasOwn(value, key)) {
+                    const result = this._parseMissingKeyStopEarly(key, _depth, _maxDepth);
+                    if (result === undefined) {
+                        continue;
+                    }
+                    if (result === false) {
+                        return false;
+                    }
+
+                    hasModifiedChildValue = true;
+                    if (key === '__proto__') {
+                        defineProtoProperty(modifiedValues, result.value);
+                    } else {
+                        modifiedValues[key] = result.value;
+                    }
+                }
+            }
+            if (hasHiddenKeys) {
+                for (const key of this._shapeKeys) {
+                    if (Object.hasOwn(value, key) && !Object.prototype.propertyIsEnumerable.call(value, key)) {
+                        if (hiddenOwnKeys === undefined) {
+                            hiddenOwnKeys = [];
+                        }
+                        hiddenOwnKeys.push(key);
+                        const result = this._shape[key]._parseStopEarly(value[key], _depth, _maxDepth);
+                        if (result === false) {
+                            return false;
+                        }
+                        if (result !== undefined) {
+                            hasModifiedChildValue = true;
+                            if (key === '__proto__') {
+                                defineProtoProperty(modifiedValues, result.value);
+                            } else {
+                                modifiedValues[key] = result.value;
+                            }
+                        }
+                    }
+                }
+                if (hiddenOwnKeys && this._mode === 'strip') {
+                    unrecognisedKeys ??= new Set();
+                }
+            }
+        }
+
+        if (unrecognisedKeys && this._mode === 'strip') {
+            const sanitizedValue: Record<PropertyKey, unknown> = {};
+            for (const key in value) {
+                if (unrecognisedKeys.has(key)) {
+                    continue;
+                }
+
+                if (hasModifiedChildValue && Object.hasOwn(modifiedValues, key)) {
+                    if (key === '__proto__') {
+                        defineProtoProperty(sanitizedValue, modifiedValues[key]);
+                    } else {
+                        sanitizedValue[key] = modifiedValues[key];
+                    }
+                } else if (key === '__proto__') {
+                    defineProtoProperty(sanitizedValue, value[key]);
+                } else {
+                    sanitizedValue[key] = value[key];
+                }
+            }
+
+            if (hasModifiedChildValue) {
+                for (const key in modifiedValues) {
+                    if (!Object.hasOwn(value, key)) {
+                        if (key === '__proto__') {
+                            defineProtoProperty(sanitizedValue, modifiedValues[key]);
+                        } else {
+                            sanitizedValue[key] = modifiedValues[key];
+                        }
+                    }
+                }
+            }
+
+            if (hiddenOwnKeys) {
+                for (const key of hiddenOwnKeys) {
+                    const source =
+                        hasModifiedChildValue && Object.hasOwn(modifiedValues, key) ? modifiedValues[key] : value[key];
+                    if (key === '__proto__') {
+                        defineProtoProperty(sanitizedValue, source);
+                    } else {
+                        sanitizedValue[key] = source;
+                    }
+                }
+            }
+
+            return { ok: true, value: sanitizedValue as Infer<ShapeType> };
+        }
+
+        if (hasModifiedChildValue) {
+            return { ok: true, value: { ...value, ...modifiedValues } as Infer<ShapeType> };
+        }
+
+        return undefined;
+    }
     override _is(value: unknown, _depth: number, _maxDepth: number): boolean {
         if (!isPlainObject(value)) {
             return false;
@@ -442,6 +617,17 @@ class ObjectSchema<ShapeType extends Record<PropertyKey, AnySchemaType>> extends
         }
         if (schema._hasDefault()) {
             return schema._is(undefined, _depth, _maxDepth);
+        }
+        return false;
+    }
+    private _parseMissingKeyStopEarly(key: PropertyKey, _depth: number, _maxDepth: number): StopEarlyResult<unknown> {
+        const shapeMap = this._shapeMap;
+        const schema = shapeMap === undefined ? this._shape[key] : (shapeMap.get(key as string) as AnySchemaType);
+        if (schema instanceof DefaultSchema) {
+            return { ok: true, value: schema._getDefault() };
+        }
+        if (schema._hasDefault()) {
+            return schema._parseStopEarly(undefined, _depth, _maxDepth);
         }
         return false;
     }

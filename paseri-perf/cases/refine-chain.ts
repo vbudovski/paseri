@@ -50,6 +50,28 @@ const definitions: readonly SchemaDefinition[] = [
     },
     {
         group: 'refine-chain',
+        name: 'refine-over-defaulted-callback',
+        matrix: 'standard',
+        schema: () =>
+            p
+                .object({
+                    id: p.number(),
+                    tags: p.array(p.string().refine((value) => value.length > 0, { code: 'blank' })),
+                    status: p.string().optional().default('active'),
+                })
+                .refine((value) => value.tags.length > 0, { code: 'untagged' }),
+        inputs: {
+            valid: { id: 1, tags: Array.from({ length: 1_000 }, (_, index) => `tag-${index}`) },
+            invalid: {
+                id: 1,
+                tags: Array.from({ length: 1_000 }, (_, index) => (index === 999 ? '' : `tag-${index}`)),
+            },
+            invalidEarly: { id: '1', tags: Array.from({ length: 1_000 }, (_, index) => `tag-${index}`) },
+        },
+        includeIsAndStandard: true,
+    },
+    {
+        group: 'refine-chain',
         name: 'refine-in-object',
         matrix: 'standard',
         schema: () =>

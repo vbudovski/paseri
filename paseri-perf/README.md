@@ -64,29 +64,29 @@ What it measures:
 
 ### Groups
 
-There are 460 cases. A target is `runtime` (the schema's own methods) or `compiled` (the module `@paseri/compiler`
+There are 616 cases. A target is `runtime` (the schema's own methods) or `compiled` (the module `@paseri/compiler`
 generates). Entry points are `safeParse`, `parse`, `is` and `standard` (`~standard.validate`). The scenario of the
 retired `standard-schema.bench.ts` runs as the `standard` entry point on `object/strict-flat`, with that case's
 `{ id, name, active }` schema.
 
-| Group          | Cases | Definitions                                                                          |
-| -------------- | ----- | ------------------------------------------------------------------------------------ |
-| `object`       | 38    | strict, strip and passthrough flat objects; a strict object derived with `pick`      |
-| `array`        | 18    | 10,000 numbers; six objects                                                          |
-| `tuple`        | 10    | a six-member row                                                                     |
-| `record`       | 10    | a record of numbers                                                                  |
-| `set`          | 10    | a set of strings                                                                     |
-| `map`          | 10    | a map of strings to numbers                                                          |
-| `union`        | 22    | a discriminated union, a regular union of objects and a union of ten string literals |
-| `lazy`         | 16    | a tree nested 200 deep; a category tree                                              |
-| `strip`        | 114   | strip objects inside arrays, tuples, records, sets, maps, a union and a lazy tree    |
-| `string`       | 72    | one per string validator (17)                                                        |
-| `number`       | 32    | `finite`, `gt`, `gte`, `int`, `lt`, `lte`, `safe`                                    |
-| `bigint`       | 20    | `gt`, `gte`, `lt`, `lte`                                                             |
-| `refine-chain` | 46    | `chain`, `refine`, `refine` over a strip object; refines in an object, array, union  |
-| `primitives`   | 14    | literal, enum, boolean, null, undefined, unknown, symbol and never in one object     |
-| `temporal`     | 14    | `Date` and the eight Temporal types in one object                                    |
-| `real-world`   | 14    | an order, which also holds the control case                                          |
+| Group          | Cases | Definitions                                                                                                         |
+| -------------- | ----- | ------------------------------------------------------------------------------------------------------------------- |
+| `object`       | 40    | strict, strip and passthrough flat objects; a strict object derived with `pick`                                     |
+| `array`        | 36    | 10,000 numbers; six objects; strings in a refined strip object                                                      |
+| `tuple`        | 12    | a six-member row                                                                                                    |
+| `record`       | 12    | a record of numbers                                                                                                 |
+| `set`          | 66    | strings, bare or in a refined strip object; objects with a default and a refine; defaulted numbers, bare or refined |
+| `map`          | 52    | strings to numbers, bare or in a refined strip object; defaulted keys, bare or refined                              |
+| `union`        | 24    | a discriminated union, a regular union of objects and a union of ten string literals                                |
+| `lazy`         | 18    | a tree nested 200 deep; a category tree                                                                             |
+| `strip`        | 116   | strip objects inside arrays, tuples, records, sets, maps, a union and a lazy tree                                   |
+| `string`       | 74    | one per string validator (17)                                                                                       |
+| `number`       | 34    | `finite`, `gt`, `gte`, `int`, `lt`, `lte`, `safe`                                                                   |
+| `bigint`       | 22    | `gt`, `gte`, `lt`, `lte`                                                                                            |
+| `refine-chain` | 62    | `chain`, `refine`, `refine` over a strip or a defaulted object; refines in an object, array, union                  |
+| `primitives`   | 16    | literal, enum, boolean, null, undefined, unknown, symbol and never in one object                                    |
+| `temporal`     | 16    | `Date` and the eight Temporal types in one object                                                                   |
+| `real-world`   | 16    | an order, which also holds the control case                                                                         |
 
 Each group marks 2 or 3 cases as its representative set, 35 in all.
 
@@ -362,7 +362,8 @@ Each definition expands into cases on both targets:
 | `standard`   | as `validator`, plus `parse` on valid input                                  |
 | `extra-keys` | as `standard`, plus `safeParse` and `parse` on valid input with an extra key |
 
-`includeIsAndStandard` adds `is` and `~standard.validate` on valid input, and `invalidEarly` adds `is` on that input.
+`includeIsAndStandard` adds `is` on valid and invalid input, and `~standard.validate` on valid input. `invalidEarly`
+adds `is` on the early-rejection input.
 `parse` isn't timed on invalid input, and error messages aren't measured.
 
 Write workloads the way the existing cases do: schemas and inputs as literals or from `JSON.parse`, except large arrays,
@@ -379,11 +380,15 @@ passes, `is` rejects the early input, and the schema compiles. For an object, ar
 the invalid input lies on its last key or member at each level, and an issue from the early input on its first. Names
 are lowercase words joined by hyphens, and the matrix fits the schema: `validator` for string, number and bigint
 schemas, `extra-keys` for schemas holding a strip or passthrough object at any depth. Case files import only
-`@paseri/paseri` and `./_definition.ts`, and build no object key by key. It also checks that each group has 2 or 3
-representative cases and exactly one definition with `includeIsAndStandard`, that only the object, array and
-refine-chain groups have early-rejection input, and that the control case exists. Two checks keep the cases for derived
-shapes and literal unions doing their job: `object/strict-derived` stays strict after `pick`, and the union group has
-exactly one union whose members are all literals.
+`@paseri/paseri` and `./_definition.ts`, and build no object key by key. It also checks that:
+
+- each group has 2 or 3 representative cases
+- each group has one or two definitions with `includeIsAndStandard`, but the map group can have four and the set group
+  can have five
+- only the object, array, refine-chain and set groups have early-rejection input, in one or two definitions each
+- the control case exists
+- `object/strict-derived` stays strict after `pick`
+- the union group has exactly one union whose members are all literals
 
 A new group needs its name in `GroupName` and `ALL_GROUPS` in `cases/_definition.ts`, its file in `cases/index.ts`,
 and patterns for its source files in `groups.json`. A new published source file needs a pattern in `groups.json`, or
