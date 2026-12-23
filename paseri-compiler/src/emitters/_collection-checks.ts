@@ -20,8 +20,16 @@ import {
     undefinedType,
     unknownType,
 } from '../builders.ts';
+import { modifies } from '../can-modify.ts';
 import { emitFailureRouting, leafExpression } from '../issues.ts';
-import { type AccumulateSink, freshIdentifier, type RejectSink, type Sink, type State } from '../state.ts';
+import {
+    type AccumulateSink,
+    freshIdentifier,
+    type RejectSink,
+    registerDefault,
+    type Sink,
+    type State,
+} from '../state.ts';
 import { emitValidation } from '../toSource.ts';
 import { refineReadsChangedValue } from './refine/index.ts';
 
@@ -57,19 +65,38 @@ function boundCondition(check: LengthCheck | SizeCheck, countExpression: ts.Expr
 }
 
 /**
- * Under a reject sink, runs a container's full validation into a fresh issue and fails when it reports one. A set or
- * map needs this when its elements or keys can change, because changed values can duplicate each other and only the
- * full validation builds them.
+ * Under a reject sink, fails when two set elements or map keys are equal after they change. Each one already passed.
+ * A set or map holds `undefined` at most once. If a default is the only change, it can only duplicate a default that
+ * is already there. Any other change needs the full validation, which builds the changed values.
  */
-function emitFullValidationCheck(
+function emitChangedDuplicateCheck(
+    changing: IR,
+    valueExpression: ts.Expression,
     emitAccumulated: (accumulateSink: AccumulateSink) => ts.Statement[],
     sink: RejectSink,
     state: State,
 ): ts.Statement[] {
+    if (changing.kind === 'default' && !modifies(changing.inner, state)) {
+        if (changing.value === undefined) {
+            return [];
+        }
+        const has = (value: ts.Expression) => call(property(valueExpression, 'has'), [value]);
+        return [
+            ifStatement(
+                binary(
+                    has(undefinedExpression),
+                    ts.SyntaxKind.AmpersandAmpersandToken,
+                    has(registerDefault(state, changing.value)),
+                ),
+                [sink.failure],
+            ),
+        ];
+    }
+
     const issueIdentifier = freshIdentifier(state, 'issue');
     return [
         letStatement(issueIdentifier, typeUnion([typeReference('TreeNode'), undefinedType])),
-        ...emitAccumulated({ kind: 'accumulate', issueIdentifier, keyExpression: undefined }),
+        ...emitAccumulated({ kind: 'accumulate', issueIdentifier, keyExpression: undefined, exit: sink.failure }),
         ifStatement(notEquals(issueIdentifier, undefinedExpression), [sink.failure]),
     ];
 }
@@ -107,6 +134,7 @@ function emitChangedValueValidation(
         issueIdentifier,
         keyExpression: undefined,
         outputSlot: { target: changedIdentifier, isModified: isChangedIdentifier },
+        exit: sink.failure,
     };
     return [
         letStatement(changedIdentifier, unknownType, inputIdentifier),
@@ -135,9 +163,9 @@ function emitSeenCheck(
 
 export {
     boundCondition,
+    emitChangedDuplicateCheck,
     emitChangedValueDeclarations,
     emitChangedValueValidation,
     emitDuplicateKeyCheck,
-    emitFullValidationCheck,
     emitSeenCheck,
 };

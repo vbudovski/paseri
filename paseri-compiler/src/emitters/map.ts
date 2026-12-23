@@ -29,22 +29,24 @@ import {
 } from '../builders.ts';
 import { modifies } from '../can-modify.ts';
 import {
+    emitContainerIssue,
     emitFailureRouting,
     emitSuccessRouting,
     emitTypeCheckedBlock,
     leafExpression,
     nestExpression,
     successPayload,
+    withExit,
 } from '../issues.ts';
 import { containsCallback } from '../reject-support.ts';
 import { freshIdentifier, type RejectSink, type Sink, type State } from '../state.ts';
 import { emitValidation } from '../toSource.ts';
 import {
     boundCondition,
+    emitChangedDuplicateCheck,
     emitChangedValueDeclarations,
     emitChangedValueValidation,
     emitDuplicateKeyCheck,
-    emitFullValidationCheck,
     emitSeenCheck,
 } from './_collection-checks.ts';
 import { subtreeHasRef } from './object/outline.ts';
@@ -75,7 +77,7 @@ function entryLoop(
 
 /**
  * Reject-sink map check: the size bounds, then each key and value under the same sink, building no output. Keys that
- * can change also need the full validation, as the runtime's `is` does. When the key or value reaches a refine, chain
+ * can change also need a check for duplicates, as in the runtime's `is`. When the key or value reaches a refine, chain
  * or ref each key is validated alone for the value it changes to, which must not repeat an earlier key, and each value
  * is checked once, since checking first would run their callbacks twice, or check each level of recursion once for
  * every level above it.
@@ -116,7 +118,9 @@ function emitMapReject(ir: MapIR, valueExpression: ts.Expression, sink: RejectSi
         );
         if (keyModifies) {
             bodyStatements.push(
-                ...emitFullValidationCheck(
+                ...emitChangedDuplicateCheck(
+                    ir.key,
+                    valueExpression,
                     (accumulateSink) => emitMap(ir, valueExpression, accumulateSink, state),
                     sink,
                     state,
@@ -160,9 +164,7 @@ function emitMap(ir: MapIR, valueExpression: ts.Expression, sink: Sink, state: S
         const condition = boundCondition(check, property(valueExpression, 'size'));
         const code = check.name === 'min' ? 'too_short' : 'too_long';
         bodyStatements.push(
-            ifStatement(not(condition), [
-                assign(issueIdentifier, call(identifier('addIssue'), [issueIdentifier, leafExpression(code)])),
-            ]),
+            ifStatement(not(condition), [emitContainerIssue(issueIdentifier, leafExpression(code), sink)]),
         );
     }
 
@@ -177,7 +179,8 @@ function emitMap(ir: MapIR, valueExpression: ts.Expression, sink: Sink, state: S
     const modifiedValueIdentifier = valueCanModify ? freshIdentifier(state, 'modifiedValue') : undefined;
     const valueIsModifiedIdentifier = valueCanModify ? freshIdentifier(state, 'valueModified') : undefined;
 
-    const keySink: Sink =
+    const keySink: Sink = withExit(
+        sink,
         keyCanModify && modifiedKeyIdentifier !== undefined && keyIsModifiedIdentifier !== undefined
             ? {
                   kind: 'accumulate',
@@ -185,8 +188,10 @@ function emitMap(ir: MapIR, valueExpression: ts.Expression, sink: Sink, state: S
                   keyExpression: numericLiteral(0),
                   outputSlot: { target: modifiedKeyIdentifier, isModified: keyIsModifiedIdentifier },
               }
-            : { kind: 'accumulate', issueIdentifier: childIssueIdentifier, keyExpression: numericLiteral(0) };
-    const valueSink: Sink =
+            : { kind: 'accumulate', issueIdentifier: childIssueIdentifier, keyExpression: numericLiteral(0) },
+    );
+    const valueSink: Sink = withExit(
+        sink,
         valueCanModify && modifiedValueIdentifier !== undefined && valueIsModifiedIdentifier !== undefined
             ? {
                   kind: 'accumulate',
@@ -194,7 +199,8 @@ function emitMap(ir: MapIR, valueExpression: ts.Expression, sink: Sink, state: S
                   keyExpression: numericLiteral(1),
                   outputSlot: { target: modifiedValueIdentifier, isModified: valueIsModifiedIdentifier },
               }
-            : { kind: 'accumulate', issueIdentifier: childIssueIdentifier, keyExpression: numericLiteral(1) };
+            : { kind: 'accumulate', issueIdentifier: childIssueIdentifier, keyExpression: numericLiteral(1) },
+    );
 
     const loopBody: ts.Statement[] = [
         letStatement(childIssueIdentifier, typeUnion([typeReference('TreeNode'), undefinedType])),
@@ -331,6 +337,11 @@ function emitMap(ir: MapIR, valueExpression: ts.Expression, sink: Sink, state: S
         postValidationStatement = ifStatement(notEquals(childIssueIdentifier, undefinedExpression), childFailedBranch);
     }
     loopBody.push(postValidationStatement, expressionStatement(postfixIncrement(indexIdentifier)));
+    // Under an exit, a duplicate key fails at once, as in the runtime. The callbacks of later entries do not run.
+    const checksEachEntry = sink.kind === 'accumulate' && sink.exit !== undefined;
+    if (newMapIdentifier !== undefined && checksEachEntry) {
+        loopBody.push(...emitDuplicateKeyCheck(newMapIdentifier, indexIdentifier, sink));
+    }
 
     const entryValidationLoop = entryLoop(childKeyIdentifier, childValueIdentifier, valueExpression, loopBody);
     // Mirror the runtime: a failed size bound short-circuits before entry validation, so the issue carries only the
@@ -345,7 +356,7 @@ function emitMap(ir: MapIR, valueExpression: ts.Expression, sink: Sink, state: S
         ifStatement(notEquals(issueIdentifier, undefinedExpression), [emitFailureRouting(issueIdentifier, sink)]),
     );
 
-    if (newMapIdentifier !== undefined) {
+    if (newMapIdentifier !== undefined && !checksEachEntry) {
         bodyStatements.push(...emitDuplicateKeyCheck(newMapIdentifier, indexIdentifier, sink));
     }
 

@@ -24,7 +24,6 @@ import {
 import { modifies } from '../../can-modify.ts';
 import { emitType } from '../../emit-type.ts';
 import { emitFailureRouting, leafExpression, nestExpression, successPayload } from '../../issues.ts';
-import { containsCallback } from '../../reject-support.ts';
 import {
     type AccumulateSink,
     freshIdentifier,
@@ -72,8 +71,9 @@ function emitRejectCallbackInput(
     if (!modifies(inner, state)) {
         return { statements: emitValidation(inner, valueExpression, sink, state), value: valueExpression };
     }
-    // Checking first and then validating would run the callbacks inside twice, so the validation answers alone.
-    const statements = containsCallback(inner, state) ? [] : emitValidation(inner, valueExpression, sink, state);
+    // When the value can change, the stop-early validation answers alone. A check before it would walk the value, and
+    // run its callbacks, twice.
+    const statements: ts.Statement[] = [];
     const issueIdentifier = freshIdentifier(state, 'innerIssue');
     const innerValueIdentifier = freshIdentifier(state, 'innerValue');
     const modifiedIdentifier = freshIdentifier(state, 'innerModified');
@@ -82,6 +82,7 @@ function emitRejectCallbackInput(
         issueIdentifier,
         keyExpression: undefined,
         outputSlot: { target: innerValueIdentifier, isModified: modifiedIdentifier },
+        exit: sink.failure,
     };
     statements.push(
         letStatement(issueIdentifier, typeUnion([typeReference('TreeNode'), undefinedType])),

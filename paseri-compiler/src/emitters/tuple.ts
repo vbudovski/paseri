@@ -29,11 +29,13 @@ import {
 } from '../builders.ts';
 import { modifies } from '../can-modify.ts';
 import {
+    emitContainerIssue,
     emitFailureRouting,
     emitSuccessRouting,
     emitTypeCheckedBlock,
     leafExpression,
     successPayload,
+    withExit,
 } from '../issues.ts';
 import { freshIdentifier, type RejectSink, type Sink, type State } from '../state.ts';
 import { emitValidation } from '../toSource.ts';
@@ -96,10 +98,7 @@ function emitTuple(ir: TupleIR, valueExpression: ts.Expression, sink: Sink, stat
                 ts.SyntaxKind.GreaterThanToken,
                 numericLiteral(ir.elements.length),
             ),
-            [
-                assign(issueIdentifier, call(identifier('addIssue'), [issueIdentifier, leafExpression('too_long')])),
-                breakStatement(skipLabel),
-            ],
+            [emitContainerIssue(issueIdentifier, leafExpression('too_long'), sink), breakStatement(skipLabel)],
         ),
     );
     inner.push(
@@ -109,10 +108,7 @@ function emitTuple(ir: TupleIR, valueExpression: ts.Expression, sink: Sink, stat
                 ts.SyntaxKind.LessThanToken,
                 numericLiteral(ir.elements.length),
             ),
-            [
-                assign(issueIdentifier, call(identifier('addIssue'), [issueIdentifier, leafExpression('too_short')])),
-                breakStatement(skipLabel),
-            ],
+            [emitContainerIssue(issueIdentifier, leafExpression('too_short'), sink), breakStatement(skipLabel)],
         ),
     );
     for (let i = 0; i < ir.elements.length; i++) {
@@ -126,7 +122,8 @@ function emitTuple(ir: TupleIR, valueExpression: ts.Expression, sink: Sink, stat
             inner.push(letStatement(elementIsModified, undefined, falseLiteral));
         }
 
-        const childSink: Sink =
+        const childSink: Sink = withExit(
+            sink,
             elementCanModify && elementIsModified !== undefined
                 ? {
                       kind: 'accumulate',
@@ -134,7 +131,8 @@ function emitTuple(ir: TupleIR, valueExpression: ts.Expression, sink: Sink, stat
                       keyExpression: numericLiteral(i),
                       outputSlot: { target: elementIdentifier, isModified: elementIsModified },
                   }
-                : { kind: 'accumulate', issueIdentifier, keyExpression: numericLiteral(i) };
+                : { kind: 'accumulate', issueIdentifier, keyExpression: numericLiteral(i) },
+        );
 
         inner.push(...emitValidation(elementIR, elementIdentifier, childSink, state));
 

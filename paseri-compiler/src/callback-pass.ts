@@ -364,7 +364,7 @@ function emitRefinePass(ir: RefineIR, valueExpression: ts.Expression, sink: Pass
     const predicateFails = not(call(predicateIdentifier, [castTo(valueExpression, inputType)]));
     if (sink.kind === 'reject') {
         return [
-            ...emitRejectInnerPass(ir.inner, valueExpression, sink, state),
+            ...emitCallbackPass(ir.inner, valueExpression, sink, state),
             ifStatement(predicateFails, [sink.failure]),
         ];
     }
@@ -382,36 +382,11 @@ function emitRefinePass(ir: RefineIR, valueExpression: ts.Expression, sink: Pass
     ];
 }
 
-/**
- * The runtime's `is` validates a schema that can change the value whole, not stopping at its first failure, before a
- * callback that reads the value it builds.
- */
-function emitRejectInnerPass(ir: IR, valueExpression: ts.Expression, sink: RejectSink, state: State): ts.Statement[] {
-    if (!modifies(ir, state)) {
-        return emitCallbackPass(ir, valueExpression, sink, state);
-    }
-    const issueIdentifier = freshIdentifier(state, 'issue');
-    const statements = emitCallbackPass(
-        ir,
-        valueExpression,
-        { kind: 'accumulate', issueIdentifier, keyExpression: undefined },
-        state,
-    );
-    if (statements.length === 0) {
-        return [];
-    }
-    return [
-        letStatement(issueIdentifier, issueType()),
-        ...statements,
-        ifStatement(notEquals(issueIdentifier, undefinedExpression), [sink.failure]),
-    ];
-}
-
 function emitSetPass(ir: SetIR, valueExpression: ts.Expression, sink: PassSink, state: State): ts.Statement[] {
     const set = castTo(valueExpression, typeReference('Set', [unknownType]));
     const elementIdentifier = freshIdentifier(state, 'element');
     if (sink.kind === 'reject') {
-        return [forOf(elementIdentifier, set, emitRejectInnerPass(ir.element, elementIdentifier, sink, state))];
+        return [forOf(elementIdentifier, set, emitCallbackPass(ir.element, elementIdentifier, sink, state))];
     }
     return emitChildren(sink, state, (sinkAt) => {
         const indexIdentifier = freshIdentifier(state, 'index');
@@ -438,7 +413,7 @@ function emitMapPass(ir: MapIR, valueExpression: ts.Expression, sink: PassSink, 
         return [
             forOf(entryIdentifier, map, [
                 ...reads,
-                ...emitRejectInnerPass(ir.key, keyIdentifier, sink, state),
+                ...emitCallbackPass(ir.key, keyIdentifier, sink, state),
                 ...emitCallbackPass(ir.value, valueIdentifier, sink, state),
             ]),
         ];

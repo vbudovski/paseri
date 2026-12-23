@@ -40,12 +40,14 @@ import {
 } from '../../builders.ts';
 import { modifies } from '../../can-modify.ts';
 import {
+    emitContainerIssue,
     emitFailureRouting,
     emitSuccessRouting,
     emitTypeCheckedBlock,
     leafExpression,
     nestExpression,
     successPayload,
+    withExit,
 } from '../../issues.ts';
 import {
     type AccumulateSink,
@@ -243,7 +245,8 @@ function emitObjectSlowPath(
             coreStatements.push(letStatement(fieldIsModified, undefined, falseLiteral));
         }
 
-        const childSink: Sink =
+        const childSink: Sink = withExit(
+            sink,
             childCanModify && fieldIsModified !== undefined
                 ? {
                       kind: 'accumulate',
@@ -251,7 +254,8 @@ function emitObjectSlowPath(
                       keyExpression: stringLiteral(fieldName),
                       outputSlot: { target: fieldIdentifier, isModified: fieldIsModified },
                   }
-                : { kind: 'accumulate', issueIdentifier, keyExpression: stringLiteral(fieldName) };
+                : { kind: 'accumulate', issueIdentifier, keyExpression: stringLiteral(fieldName) },
+        );
 
         coreStatements.push(...emitValidation(fieldIR, fieldIdentifier, childSink, state));
 
@@ -298,12 +302,10 @@ function emitObjectSlowPath(
         } else {
             unseenBody = [
                 ifStatement(hasOwnCall, coreStatements, [
-                    assign(
+                    emitContainerIssue(
                         issueIdentifier,
-                        call(identifier('addIssue'), [
-                            issueIdentifier,
-                            nestExpression(stringLiteral(fieldName), leafExpression('missing_value')),
-                        ]),
+                        nestExpression(stringLiteral(fieldName), leafExpression('missing_value')),
+                        sink,
                     ),
                 ]),
             ];
@@ -311,7 +313,9 @@ function emitObjectSlowPath(
         unseenStatements.push(ifStatement(not(seenFieldIdentifier), unseenBody));
     }
 
-    if (trackUnrecognized && unrecognizedIdentifier) {
+    if (mode === 'strict' && sink.kind === 'accumulate' && sink.exit !== undefined) {
+        clauses.push(defaultClause([sink.exit]));
+    } else if (trackUnrecognized && unrecognizedIdentifier) {
         clauses.push(
             defaultClause([
                 ifStatement(equals(unrecognizedIdentifier, undefinedExpression), [
@@ -329,13 +333,7 @@ function emitObjectSlowPath(
         const innerKey = freshIdentifier(state, 'unrecognizedKey');
         strictBlock = ifStatement(notEquals(unrecognizedIdentifier, undefinedExpression), [
             forOf(innerKey, unrecognizedIdentifier, [
-                assign(
-                    issueIdentifier,
-                    call(identifier('addIssue'), [
-                        issueIdentifier,
-                        nestExpression(innerKey, leafExpression('unrecognized_key')),
-                    ]),
-                ),
+                emitContainerIssue(issueIdentifier, nestExpression(innerKey, leafExpression('unrecognized_key')), sink),
             ]),
         ]);
     }

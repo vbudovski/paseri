@@ -56,6 +56,11 @@ function rejectFunctionName(name: string): string {
     return `_is_${name}`;
 }
 
+/** Name of the function that a ref under an exit calls. It builds the changed value and stops at the first failure. */
+function stopFunctionName(name: string): string {
+    return `_stop_${name}`;
+}
+
 /**
  * Emits a ref. Acyclic targets inline (see `emitInlinedRef`); cyclic targets call the named lazy/recursive
  * function, passing through depth tracking (currentDepth, maxDepth). Return-sink returns the call directly;
@@ -74,7 +79,11 @@ function emitRef(ir: RefIR, valueExpression: ts.Expression, sink: Sink, state: S
     if (sink.kind === 'reject') {
         return [ifStatement(not(call(identifier(rejectFunctionName(ir.name)), callArguments)), [sink.failure])];
     }
-    const callExpression = call(identifier(ir.name), callArguments);
+    const exits = sink.kind === 'accumulate' && sink.exit !== undefined;
+    if (exits) {
+        state.stopNames.add(ir.name);
+    }
+    const callExpression = call(identifier(exits ? stopFunctionName(ir.name) : ir.name), callArguments);
 
     if (sink.kind === 'return') {
         return [returnStatement(callExpression)];
@@ -114,4 +123,4 @@ function emitRef(ir: RefIR, valueExpression: ts.Expression, sink: Sink, state: S
     return statements;
 }
 
-export { emitRef, rejectFunctionName };
+export { emitRef, rejectFunctionName, stopFunctionName };

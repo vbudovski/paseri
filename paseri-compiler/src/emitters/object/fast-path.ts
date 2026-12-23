@@ -25,12 +25,14 @@ import {
     unknownType,
 } from '../../builders.ts';
 import {
+    emitContainerIssue,
     emitFailureRouting,
     emitSuccessRouting,
     emitTypeCheckedBlock,
     leafExpression,
     nestExpression,
     successPayload,
+    withExit,
 } from '../../issues.ts';
 import {
     type AccumulateSink,
@@ -129,11 +131,11 @@ function emitObjectFastPath(
         fieldValueIdentifiers.set(fieldName, fieldValueIdentifier);
         bodyStatements.push(letStatement(fieldValueIdentifier, unknownType));
 
-        const fieldSink: Sink = {
+        const fieldSink: Sink = withExit(sink, {
             kind: 'accumulate',
             issueIdentifier,
             keyExpression: stringLiteral(fieldName),
-        };
+        });
 
         if (optional) {
             // Optional fields: just access and validate. The optional IR emit
@@ -187,12 +189,10 @@ function emitObjectFastPath(
         }
         bodyStatements.push(
             ifStatement(not(presenceIdentifier), [
-                assign(
+                emitContainerIssue(
                     issueIdentifier,
-                    call(identifier('addIssue'), [
-                        issueIdentifier,
-                        nestExpression(stringLiteral(fieldName), leafExpression('missing_value')),
-                    ]),
+                    nestExpression(stringLiteral(fieldName), leafExpression('missing_value')),
+                    sink,
                 ),
             ]),
         );
@@ -211,12 +211,10 @@ function emitObjectFastPath(
         }
         if (mode === 'strict') {
             unrecognizedBranch.push(
-                assign(
+                emitContainerIssue(
                     issueIdentifier,
-                    call(identifier('addIssue'), [
-                        issueIdentifier,
-                        nestExpression(keyIdentifier, leafExpression('unrecognized_key')),
-                    ]),
+                    nestExpression(keyIdentifier, leafExpression('unrecognized_key')),
+                    sink,
                 ),
             );
         }

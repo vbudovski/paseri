@@ -28,7 +28,7 @@ import {
     unknownType,
 } from './builders.ts';
 import { declareStoredResults, emitCallbackPass, tryCollectStoredResults } from './callback-pass.ts';
-import { computeNamedCanModify } from './can-modify.ts';
+import { computeNamedCanModify, modifies } from './can-modify.ts';
 import { emitNamedTypeAliases, emitType } from './emit-type.ts';
 import { emitArray } from './emitters/array.ts';
 import { emitBigInt } from './emitters/bigint.ts';
@@ -56,7 +56,7 @@ import { emitPlainMonthDay } from './emitters/plainMonthDay.ts';
 import { emitPlainTime } from './emitters/plainTime.ts';
 import { emitPlainYearMonth } from './emitters/plainYearMonth.ts';
 import { emitRecord } from './emitters/record.ts';
-import { emitRef, rejectFunctionName } from './emitters/ref.ts';
+import { emitRef, rejectFunctionName, stopFunctionName } from './emitters/ref.ts';
 import { emitRefine } from './emitters/refine/index.ts';
 import { emitSet } from './emitters/set.ts';
 import { emitString } from './emitters/string.ts';
@@ -79,7 +79,15 @@ import {
 import { containsCallback } from './reject-support.ts';
 import { ResolutionError } from './resolver.ts';
 import { RUNTIME_SOURCE } from './runtime.gen.ts';
-import { defaultNeedsFreeze, freshIdentifier, makeState, type RejectSink, type Sink, type State } from './state.ts';
+import {
+    type AccumulateSink,
+    defaultNeedsFreeze,
+    freshIdentifier,
+    makeState,
+    type RejectSink,
+    type Sink,
+    type State,
+} from './state.ts';
 
 // `toSource` is public, so a direct reference to paseri-lib's IRGraph would leak as a private-type-ref in deno doc.
 // Keep this local @internal alias rather than inlining it.
@@ -244,6 +252,15 @@ function internalImportStatement(needs: ReadonlySet<string>): string {
  * (children recurse through their own emitters).
  */
 function emitValidation(ir: IR, valueExpression: ts.Expression, sink: Sink, state: State): ts.Statement[] {
+    // Under an exit, a subtree that cannot change the value needs only a yes/no check.
+    if (
+        sink.kind === 'accumulate' &&
+        sink.exit !== undefined &&
+        sink.outputSlot === undefined &&
+        !modifies(ir, state)
+    ) {
+        return emitValidation(ir, valueExpression, { kind: 'reject', failure: sink.exit }, state);
+    }
     switch (ir.kind) {
         case 'string':
             return emitString(ir, valueExpression, sink, state);
@@ -1163,6 +1180,73 @@ function emitNamedFunction(name: string, ir: IR, state: State): ts.FunctionDecla
     );
 }
 
+/** Emits a `_stop_${name}` function for each cyclic entry that a ref under an exit calls. */
+function emitRequestedStopFunctions(graph: IRGraph, state: State): ts.FunctionDeclaration[] {
+    const depthBefore = state.currentDepth;
+    const maxDepthBefore = state.maxDepthIdentifier;
+    const functions: ts.FunctionDeclaration[] = [];
+    // A stop function can add names to this Set. The iterator also visits the names that the loop adds.
+    for (const name of state.stopNames) {
+        const ir = graph.named[name];
+        if (ir !== undefined) {
+            functions.push(emitNamedStopFunction(name, ir, state));
+        }
+    }
+    state.currentDepth = depthBefore;
+    state.maxDepthIdentifier = maxDepthBefore;
+    return functions;
+}
+
+/**
+ * Emits `_stop_${name}(value, depth, maxDepth)`, which a ref to a cyclic named entry calls under an exit. It builds the
+ * same changed value as the function from `emitNamedFunction`, but returns at the first failure, with a placeholder
+ * issue that the caller does not read.
+ */
+function emitNamedStopFunction(name: string, ir: IR, state: State): ts.FunctionDeclaration {
+    const valueParameter = identifier('value');
+    const depthParameter = identifier('depth');
+    const maxDepthParameter = identifier('maxDepth');
+
+    state.currentDepth = binary(depthParameter, ts.SyntaxKind.PlusToken, numericLiteral(1));
+    state.maxDepthIdentifier = maxDepthParameter;
+
+    const failure = returnStatement(leafExpression('custom'));
+    const issueIdentifier = identifier('issue');
+    const changedIdentifier = identifier('changed');
+    const modifiedIdentifier = identifier('modified');
+    const sink: AccumulateSink = {
+        kind: 'accumulate',
+        issueIdentifier,
+        keyExpression: undefined,
+        outputSlot: { target: changedIdentifier, isModified: modifiedIdentifier },
+        exit: failure,
+    };
+    const tooDeepCheck = ifStatement(binary(depthParameter, ts.SyntaxKind.GreaterThanEqualsToken, maxDepthParameter), [
+        failure,
+    ]);
+    const outputType = emitType(ir);
+    const statements: ts.Statement[] = [
+        tooDeepCheck,
+        letStatement(issueIdentifier, typeUnion([typeReference('TreeNode'), undefinedType])),
+        letStatement(changedIdentifier, unknownType, valueParameter),
+        letStatement(modifiedIdentifier, undefined, falseLiteral),
+        ...emitValidation(ir, changedIdentifier, sink, state),
+        ifStatement(modifiedIdentifier, [returnStatement(successPayload(changedIdentifier, outputType))]),
+        returnStatement(undefinedExpression),
+    ];
+
+    return buildEntryFunction(
+        stopFunctionName(name),
+        [
+            factory.createParameterDeclaration(undefined, undefined, valueParameter, undefined, unknownType),
+            factory.createParameterDeclaration(undefined, undefined, depthParameter, undefined, numberType),
+            factory.createParameterDeclaration(undefined, undefined, maxDepthParameter, undefined, numberType),
+        ],
+        statements,
+        outputType,
+    );
+}
+
 /**
  * The name of an unexported top-level function, which the pass drops when nothing reaches it; undefined for any other
  * statement, which is always kept.
@@ -1283,6 +1367,7 @@ function toSource(graph: IRGraph, options: ToSourceOptions): string {
         isSlowName,
         ...Object.keys(graph.named),
         ...Object.keys(graph.named).map(rejectFunctionName),
+        ...Object.keys(graph.named).map(stopFunctionName),
     ]);
 
     const namedFunctions: ts.Statement[] = [];
@@ -1323,6 +1408,7 @@ function toSource(graph: IRGraph, options: ToSourceOptions): string {
     );
     entryFunctions.push(
         ...buildIsFunctions(isName, isSlowName, graph, holdsCallback ? undefined : splitFunctions, state),
+        ...emitRequestedStopFunctions(graph, state),
     );
     entryFunctions.push(
         ...buildStandardSchemaObject(

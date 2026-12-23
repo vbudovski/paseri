@@ -391,7 +391,7 @@ function _is__lazy_0(value: unknown, depth: number, maxDepth: number): boolean {
             for (const _element35 of _value34) {
                 let _changedElement39: unknown = _element35;
                 let _isChanged40 = false;
-                const _refResult41 = _lazy_0(_element35, depth + 1, maxDepth);
+                const _refResult41 = _stop__lazy_0(_element35, depth + 1, maxDepth);
                 if (_refResult41 !== undefined) {
                     if (isParseSuccess(_refResult41)) {
                         if (_refResult41.value !== _element35) {
@@ -400,7 +400,7 @@ function _is__lazy_0(value: unknown, depth: number, maxDepth: number): boolean {
                         }
                     }
                     else {
-                        _issue38 = addIssue(_issue38, _refResult41);
+                        return false;
                     }
                 }
                 if (_issue38 !== undefined) {
@@ -446,6 +446,263 @@ function _isLazyTreeSet(value: unknown, options?: {
         return true;
     }
     return _isSlowLazyTreeSet(value, options);
+}
+
+function _stop__lazy_0(value: unknown, depth: number, maxDepth: number): InternalParseResult<{
+    "label": string;
+    "children": Set<_lazy_0Type>;
+}> {
+    if (depth >= maxDepth) {
+        return { type: "leaf", code: "custom" as CustomIssueCode };
+    }
+    let issue: TreeNode | undefined;
+    let changed: unknown = value;
+    let modified = false;
+    if (!(isPlainObject(changed))) {
+        return { type: "leaf", code: "custom" as CustomIssueCode };
+    }
+    else {
+        let _issue43: TreeNode | undefined;
+        let _modified44: Record<string, unknown> | undefined;
+        let _hasModification45 = false;
+        let _unrecognized46: Set<string> | undefined;
+        let _seen_label47 = false;
+        let _seen_children48 = false;
+        for (const _key49 in changed) {
+            switch (_key49) {
+                case "label":
+                    _seen_label47 = true;
+                    let _value50: unknown = (changed as Record<PropertyKey, unknown>)["label"];
+                    let _fieldModified51 = false;
+                    if (_value50 === undefined) {
+                        _value50 = _default0;
+                        _fieldModified51 = true;
+                    }
+                    else {
+                        if (!(typeof _value50 === "string")) {
+                            return { type: "leaf", code: "custom" as CustomIssueCode };
+                        }
+                        else {
+                        }
+                    }
+                    if (_fieldModified51) {
+                        if (_modified44 === undefined) {
+                            _modified44 = { ...changed as Record<PropertyKey, unknown> };
+                        }
+                        _modified44["label"] = _value50;
+                        _hasModification45 = true;
+                    }
+                    break;
+                case "children":
+                    _seen_children48 = true;
+                    let _value52: unknown = (changed as Record<PropertyKey, unknown>)["children"];
+                    let _fieldModified53 = false;
+                    if (!(_value52 instanceof Set)) {
+                        return { type: "leaf", code: "custom" as CustomIssueCode };
+                    }
+                    else {
+                        let _issue54: TreeNode | undefined;
+                        let _newSet55: Set<unknown> | undefined;
+                        let _index56 = 0;
+                        for (const _element57 of _value52) {
+                            let _modifiedElement58: unknown = _element57;
+                            let _elementModified59 = false;
+                            let _beforeIssue60: TreeNode | undefined = _issue54;
+                            const _refResult61 = _stop__lazy_0(_element57, depth + 1, maxDepth);
+                            if (_refResult61 !== undefined) {
+                                if (isParseSuccess(_refResult61)) {
+                                    if (_refResult61.value !== _element57) {
+                                        _modifiedElement58 = _refResult61.value;
+                                        _elementModified59 = true;
+                                    }
+                                }
+                                else {
+                                    return { type: "leaf", code: "custom" as CustomIssueCode };
+                                }
+                            }
+                            if (_beforeIssue60 !== _issue54) {
+                                if (_newSet55 !== undefined) {
+                                    _newSet55.add(_element57);
+                                }
+                            }
+                            else {
+                                if (_elementModified59) {
+                                    if (_newSet55 === undefined) {
+                                        _newSet55 = new Set();
+                                        let _prevIndex63 = 0;
+                                        for (const _prev62 of _value52) {
+                                            if (_prevIndex63 >= _index56) {
+                                                break;
+                                            }
+                                            _newSet55.add(_prev62);
+                                            _prevIndex63++;
+                                        }
+                                    }
+                                    _newSet55.add(_modifiedElement58);
+                                }
+                                else {
+                                    if (_newSet55 !== undefined) {
+                                        _newSet55.add(_element57);
+                                    }
+                                }
+                            }
+                            _index56++;
+                            if (_newSet55 !== undefined) {
+                                if (_newSet55.size !== _index56) {
+                                    return { type: "leaf", code: "custom" as CustomIssueCode };
+                                }
+                            }
+                        }
+                        if (_issue54 !== undefined) {
+                            return { type: "leaf", code: "custom" as CustomIssueCode };
+                        }
+                        if (_newSet55 !== undefined) {
+                            _value52 = _newSet55;
+                            _fieldModified53 = true;
+                        }
+                    }
+                    if (_fieldModified53) {
+                        if (_modified44 === undefined) {
+                            _modified44 = { ...changed as Record<PropertyKey, unknown> };
+                        }
+                        _modified44["children"] = _value52;
+                        _hasModification45 = true;
+                    }
+                    break;
+                default: return { type: "leaf", code: "custom" as CustomIssueCode };
+            }
+        }
+        if (!(_seen_label47)) {
+            if ("label" in (changed as Record<PropertyKey, unknown>)) {
+                let _value50: unknown = (changed as Record<PropertyKey, unknown>)["label"];
+                let _fieldModified51 = false;
+                if (_value50 === undefined) {
+                    _value50 = _default0;
+                    _fieldModified51 = true;
+                }
+                else {
+                    if (!(typeof _value50 === "string")) {
+                        return { type: "leaf", code: "custom" as CustomIssueCode };
+                    }
+                    else {
+                    }
+                }
+                if (_fieldModified51) {
+                    if (_modified44 === undefined) {
+                        _modified44 = { ...changed as Record<PropertyKey, unknown> };
+                    }
+                    _modified44["label"] = _value50;
+                    _hasModification45 = true;
+                }
+            }
+            else {
+                if (_modified44 === undefined) {
+                    _modified44 = { ...changed as Record<PropertyKey, unknown> };
+                }
+                _modified44["label"] = _default0;
+                _hasModification45 = true;
+            }
+        }
+        if (!(_seen_children48)) {
+            if ("children" in (changed as Record<PropertyKey, unknown>)) {
+                let _value52: unknown = (changed as Record<PropertyKey, unknown>)["children"];
+                let _fieldModified53 = false;
+                if (!(_value52 instanceof Set)) {
+                    return { type: "leaf", code: "custom" as CustomIssueCode };
+                }
+                else {
+                    let _issue54: TreeNode | undefined;
+                    let _newSet55: Set<unknown> | undefined;
+                    let _index56 = 0;
+                    for (const _element57 of _value52) {
+                        let _modifiedElement58: unknown = _element57;
+                        let _elementModified59 = false;
+                        let _beforeIssue60: TreeNode | undefined = _issue54;
+                        const _refResult61 = _stop__lazy_0(_element57, depth + 1, maxDepth);
+                        if (_refResult61 !== undefined) {
+                            if (isParseSuccess(_refResult61)) {
+                                if (_refResult61.value !== _element57) {
+                                    _modifiedElement58 = _refResult61.value;
+                                    _elementModified59 = true;
+                                }
+                            }
+                            else {
+                                return { type: "leaf", code: "custom" as CustomIssueCode };
+                            }
+                        }
+                        if (_beforeIssue60 !== _issue54) {
+                            if (_newSet55 !== undefined) {
+                                _newSet55.add(_element57);
+                            }
+                        }
+                        else {
+                            if (_elementModified59) {
+                                if (_newSet55 === undefined) {
+                                    _newSet55 = new Set();
+                                    let _prevIndex63 = 0;
+                                    for (const _prev62 of _value52) {
+                                        if (_prevIndex63 >= _index56) {
+                                            break;
+                                        }
+                                        _newSet55.add(_prev62);
+                                        _prevIndex63++;
+                                    }
+                                }
+                                _newSet55.add(_modifiedElement58);
+                            }
+                            else {
+                                if (_newSet55 !== undefined) {
+                                    _newSet55.add(_element57);
+                                }
+                            }
+                        }
+                        _index56++;
+                        if (_newSet55 !== undefined) {
+                            if (_newSet55.size !== _index56) {
+                                return { type: "leaf", code: "custom" as CustomIssueCode };
+                            }
+                        }
+                    }
+                    if (_issue54 !== undefined) {
+                        return { type: "leaf", code: "custom" as CustomIssueCode };
+                    }
+                    if (_newSet55 !== undefined) {
+                        _value52 = _newSet55;
+                        _fieldModified53 = true;
+                    }
+                }
+                if (_fieldModified53) {
+                    if (_modified44 === undefined) {
+                        _modified44 = { ...changed as Record<PropertyKey, unknown> };
+                    }
+                    _modified44["children"] = _value52;
+                    _hasModification45 = true;
+                }
+            }
+            else {
+                return { type: "leaf", code: "custom" as CustomIssueCode };
+            }
+        }
+        if (_unrecognized46 !== undefined) {
+            for (const _unrecognizedKey64 of _unrecognized46) {
+                return { type: "leaf", code: "custom" as CustomIssueCode };
+            }
+        }
+        if (_issue43 !== undefined) {
+            return { type: "leaf", code: "custom" as CustomIssueCode };
+        }
+        if (_hasModification45) {
+            changed = _modified44;
+            modified = true;
+        }
+    }
+    if (modified) {
+        return { ok: true as const, value: changed as {
+                "label": string;
+                "children": Set<_lazy_0Type>;
+            } };
+    }
+    return undefined;
 }
 
 const _schema: StandardSchemaV1<unknown, _lazy_0Type> & {

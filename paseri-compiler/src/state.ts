@@ -59,6 +59,11 @@ interface AccumulateSink {
     readonly keyExpression: ts.Expression | undefined;
     /** Channel for the child to propagate a modified value back to its parent. Omitted when no transform applies. */
     readonly outputSlot?: OutputSlot;
+    /**
+     * Where control goes on a failure when only the answer matters, but the changed value is still necessary. This
+     * occurs in `is` under a refine, chain, set or map key. A failure that leaves here adds no issue.
+     */
+    readonly exit?: ts.Statement;
 }
 
 /** Sink for a yes/no check: no issue or output is built. */
@@ -157,6 +162,8 @@ interface State {
      * function call. Empty until `toSource` populates it.
      */
     cyclicNames: ReadonlySet<string>;
+    /** Cyclic named entries that a ref under an exit calls. Each one gets a `_stop_${name}` function. */
+    stopNames: Set<string>;
     /**
      * Per named (lazy) entry, the recursive boolean shape helper, or `'failed'` when the target (or a ref it
      * transitively reaches) isn't shape-checkable, so later shape attempts bail without regenerating.
@@ -242,6 +249,7 @@ function makeState(trustedBareSpecifiers: ReadonlySet<string> = new Set()): Stat
         namedCanModify: new Map(),
         namedIRs: {},
         cyclicNames: new Set(),
+        stopNames: new Set(),
         refShapeCache: new Map(),
         refShapeSession: undefined,
         refShapeReferences: undefined,
