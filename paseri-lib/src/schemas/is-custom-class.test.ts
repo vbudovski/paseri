@@ -78,6 +78,23 @@ class Trimmed extends p.Schema<string> {
     }
 }
 
+class DepthLimited extends p.Schema<number> {
+    protected _clone(): DepthLimited {
+        return new DepthLimited();
+    }
+
+    _parse(value: unknown, depth: number, maxDepth: number): InternalParseResult<number> {
+        if (depth > maxDepth) {
+            return { type: 'leaf', code: issueCodes.TOO_DEEP };
+        }
+        if (typeof value !== 'number') {
+            return { type: 'leaf', code: issueCodes.INVALID_TYPE, expected: 'number' };
+        }
+
+        return undefined;
+    }
+}
+
 describe('is', () => {
     it('agrees with safeParse for a subclass that only implements _parse', () => {
         agreementProperty(new Wrapped(), fc.string({ minLength: 2 }));
@@ -145,5 +162,17 @@ describe('is on refine and chain', () => {
             new Trimmed().refine((value) => value === value.trim(), { code: 'untrimmed' }),
             fc.string().map((value) => ` ${value} `),
         );
+    });
+});
+
+describe('is inside schemas that change the value', () => {
+    it('passes the depth limit unchanged to a subclass', () => {
+        const changing = p.object({ n: new DepthLimited(), d: p.number().optional().default(0) });
+        const input = { n: 1 };
+
+        expect(changing.refine(() => true, { code: 'custom' }).is(input)).toBe(true);
+        expect(changing.chain(p.unknown(), (value) => p.ok(value)).is(input)).toBe(true);
+        expect(p.set(changing).is(new Set([input]))).toBe(true);
+        expect(p.map(changing, p.number()).is(new Map([[input, 1]]))).toBe(true);
     });
 });

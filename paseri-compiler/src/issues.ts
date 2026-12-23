@@ -24,7 +24,7 @@ import {
     undefinedExpression,
     unknownType,
 } from './builders.ts';
-import type { Sink } from './state.ts';
+import type { AccumulateSink, Sink } from './state.ts';
 
 const { factory } = ts;
 
@@ -102,9 +102,31 @@ function emitFailureRouting(issueExpression: ts.Expression, sink: Sink): ts.Stat
     if (sink.kind === 'reject') {
         return sink.failure;
     }
+    if (sink.exit !== undefined) {
+        return sink.exit;
+    }
     const wrapped =
         sink.keyExpression !== undefined ? nestExpression(sink.keyExpression, issueExpression) : issueExpression;
     return assign(sink.issueIdentifier, call(identifier('addIssue'), [sink.issueIdentifier, wrapped]));
+}
+
+/**
+ * Adds the issue of a container (a size bound, a missing tuple slot) to its local issue variable. If the container has
+ * an exit, the failure leaves through the exit instead.
+ */
+function emitContainerIssue(issueIdentifier: ts.Identifier, issueExpression: ts.Expression, sink: Sink): ts.Statement {
+    if (sink.kind === 'accumulate' && sink.exit !== undefined) {
+        return sink.exit;
+    }
+    return assign(issueIdentifier, call(identifier('addIssue'), [issueIdentifier, issueExpression]));
+}
+
+/** The sink for a child of a container. It carries the exit of the container, so a failure at any depth leaves at once. */
+function withExit(sink: Sink, child: AccumulateSink): AccumulateSink {
+    if (sink.kind === 'accumulate' && sink.exit !== undefined) {
+        return { ...child, exit: sink.exit };
+    }
+    return child;
 }
 
 /**
@@ -142,6 +164,7 @@ function emitTypeCheckedBlock(
 }
 
 export {
+    emitContainerIssue,
     emitFailureRouting,
     emitLeafCheck,
     emitSuccessRouting,
@@ -152,4 +175,5 @@ export {
     successBoxType,
     successPayload,
     successProbe,
+    withExit,
 };

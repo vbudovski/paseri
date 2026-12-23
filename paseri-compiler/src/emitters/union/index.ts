@@ -195,6 +195,10 @@ function emitUnion(ir: UnionIR, valueExpression: ts.Expression, sink: Sink, stat
             memberBody.push(letStatement(memberIsModified, undefined, falseLiteral));
         }
 
+        // Under an exit, a member that fails leaves only its own block. The union fails when no member passes.
+        const memberLabel =
+            sink.kind === 'accumulate' && sink.exit !== undefined ? freshIdentifier(state, 'member') : undefined;
+        const memberExit = memberLabel === undefined ? {} : { exit: breakStatement(memberLabel) };
         const childSink: Sink =
             memberCanModify && memberValueIdentifier !== undefined && memberIsModified !== undefined
                 ? {
@@ -202,8 +206,9 @@ function emitUnion(ir: UnionIR, valueExpression: ts.Expression, sink: Sink, stat
                       issueIdentifier: memberIssue,
                       keyExpression: undefined,
                       outputSlot: { target: memberValueIdentifier, isModified: memberIsModified },
+                      ...memberExit,
                   }
-                : { kind: 'accumulate', issueIdentifier: memberIssue, keyExpression: undefined };
+                : { kind: 'accumulate', issueIdentifier: memberIssue, keyExpression: undefined, ...memberExit };
 
         memberBody.push(...emitValidation(member, memberValueIdentifier ?? valueExpression, childSink, state));
 
@@ -223,7 +228,12 @@ function emitUnion(ir: UnionIR, valueExpression: ts.Expression, sink: Sink, stat
             ]),
         );
 
-        statements.push(ifStatement(not(memberSuccess), [block(memberBody)]));
+        const memberBlock = block(memberBody);
+        statements.push(
+            ifStatement(not(memberSuccess), [
+                memberLabel === undefined ? memberBlock : labeled(memberLabel, memberBlock),
+            ]),
+        );
     }
 
     const trailingSuccess = emitSuccessRouting(sink);

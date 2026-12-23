@@ -2,7 +2,7 @@ import type { StandardSchemaV1 } from '@standard-schema/spec';
 import type { IR, IRContext, IRGraph } from '../introspect/ir.ts';
 import type { CustomIssueCode, TreeNode } from '../issue.ts';
 import type { Translations } from '../message.ts';
-import type { InternalParseResult, ParseResult } from '../result.ts';
+import type { InternalParseResult, ParseResult, StopEarlyResult } from '../result.ts';
 import { isParseSuccess, ParseErrorResult, PaseriError } from '../result.ts';
 import { deepClone, deepFreeze } from '../utils.ts';
 
@@ -179,6 +179,20 @@ abstract class Schema<OutputType> implements StandardSchemaV1<unknown, OutputTyp
     public _is(value: unknown, _depth: number, _maxDepth: number): boolean {
         const result = this._parse(value, _depth, _maxDepth);
         return result === undefined || isParseSuccess(result);
+    }
+    // The containers override this method and stop at the first failure. A schema that cannot change the value uses
+    // `_is`, which was faster than `_parse` in measurements. All other schemas use `_parse`.
+    /** @internal */
+    public _parseStopEarly(value: unknown, _depth: number, _maxDepth: number): StopEarlyResult<OutputType> {
+        if (!this._canChangeInput()) {
+            return this._is(value, _depth, _maxDepth) ? undefined : false;
+        }
+        const result = this._parse(value, _depth, _maxDepth);
+        if (result === undefined || isParseSuccess(result)) {
+            return result;
+        }
+
+        return false;
     }
     // Whether `_parse` can return a value other than its input. Unknown subclasses answer yes: a wrong no would make
     // `is` check the wrong value, while a wrong yes only costs speed. Inside a loop of lazy schemas an answer can still
@@ -379,7 +393,7 @@ abstract class Schema<OutputType> implements StandardSchemaV1<unknown, OutputTyp
     }
     /**
      * Check whether `value` is valid. Returns the same answer as `safeParse(value).ok`, and the result is a plain
-     * `boolean` that does not narrow the type. It stops at the first failure, so callbacks after it can be skipped.
+     * `boolean` that does not narrow the type.
      */
     get is(): (value: unknown, options?: ParseOptions) => boolean {
         const entryCache = this._entryCache;
@@ -492,6 +506,17 @@ class OptionalSchema<OutputType, InnerSchemaType extends Schema<OutputType> = Sc
 
         return this._schema._parse(value, _depth, _maxDepth);
     }
+    override _parseStopEarly(
+        value: unknown,
+        _depth: number,
+        _maxDepth: number,
+    ): StopEarlyResult<OutputType | undefined> {
+        if (value === undefined) {
+            return undefined;
+        }
+
+        return this._schema._parseStopEarly(value, _depth, _maxDepth);
+    }
     override _is(value: unknown, _depth: number, _maxDepth: number): boolean {
         if (value === undefined) {
             return true;
@@ -542,6 +567,13 @@ class NullableSchema<
         }
 
         return this._schema._parse(value, _depth, _maxDepth);
+    }
+    override _parseStopEarly(value: unknown, _depth: number, _maxDepth: number): StopEarlyResult<OutputType | null> {
+        if (value === null) {
+            return undefined;
+        }
+
+        return this._schema._parseStopEarly(value, _depth, _maxDepth);
     }
     override _is(value: unknown, _depth: number, _maxDepth: number): boolean {
         if (value === null) {
@@ -623,22 +655,42 @@ class ChainSchema<FromOutputType, ToOutputType> extends Schema<ToOutputType> {
 
         return issueOrSuccessTo;
     }
+    override _parseStopEarly(value: unknown, _depth: number, _maxDepth: number): StopEarlyResult<ToOutputType> {
+        const fromResult = this._fromSchema._parseStopEarly(value, _depth, _maxDepth);
+        if (fromResult === false) {
+            return false;
+        }
+
+        const transformer = this._transformer;
+        const transformedResult = transformer(fromResult === undefined ? (value as FromOutputType) : fromResult.value);
+        if (!transformedResult.ok) {
+            return false;
+        }
+
+        const toResult = this._toSchema._parseStopEarly(transformedResult.value, _depth, _maxDepth);
+        if (toResult === undefined) {
+            return { ok: true, value: transformedResult.value };
+        }
+
+        return toResult;
+    }
     override _is(value: unknown, _depth: number, _maxDepth: number): boolean {
         const fromSchema = this._fromSchema;
         const canChangeInput = fromSchema._canChangeInput();
-        // Checking and then parsing would run the callbacks inside twice, so parsing answers alone.
-        if (!(canChangeInput && fromSchema._containsCallback()) && !fromSchema._is(value, _depth, _maxDepth)) {
+        // When the value can change, the stop-early parse answers alone. A check before it would walk the value, and run
+        // its callbacks, twice.
+        if (!canChangeInput && !fromSchema._is(value, _depth, _maxDepth)) {
             return false;
         }
 
         let fromValue = value;
         if (canChangeInput) {
-            const issueOrSuccessFrom = fromSchema._parse(value, _depth, _maxDepth);
-            if (issueOrSuccessFrom !== undefined) {
-                if (!isParseSuccess(issueOrSuccessFrom)) {
-                    return false;
-                }
-                fromValue = issueOrSuccessFrom.value;
+            const fromResult = fromSchema._parseStopEarly(value, _depth, _maxDepth);
+            if (fromResult === false) {
+                return false;
+            }
+            if (fromResult !== undefined) {
+                fromValue = fromResult.value;
             }
         }
 
@@ -685,6 +737,13 @@ class DefaultSchema<OutputType> extends Schema<OutputType> {
 
         return this._schema._parse(value, _depth, _maxDepth);
     }
+    override _parseStopEarly(value: unknown, _depth: number, _maxDepth: number): StopEarlyResult<OutputType> {
+        if (value === undefined) {
+            return { ok: true, value: this._default };
+        }
+
+        return this._schema._parseStopEarly(value, _depth, _maxDepth);
+    }
     override _is(value: unknown, _depth: number, _maxDepth: number): boolean {
         if (value === undefined) {
             return true;
@@ -703,6 +762,15 @@ class DefaultSchema<OutputType> extends Schema<OutputType> {
     }
     _getDefault(): OutputType {
         return this._default;
+    }
+    /** @internal */
+    _changesOnlyUndefined(): boolean {
+        return !this._schema._canChangeInput();
+    }
+    // A set or map holds undefined at most once. As a result, it can only duplicate a default that is already there.
+    /** @internal */
+    _fillDuplicates(input: ReadonlySet<unknown> | ReadonlyMap<unknown, unknown>): boolean {
+        return this._default !== undefined && input.has(undefined) && input.has(this._default);
     }
     override _hasDefault(): boolean {
         return true;
@@ -796,21 +864,35 @@ class RefineSchema<
         }
         return issue;
     }
+    override _parseStopEarly(value: unknown, _depth: number, _maxDepth: number): StopEarlyResult<OutputType> {
+        const baseResult = this._base._parseStopEarly(value, _depth, _maxDepth);
+        if (baseResult === false) {
+            return false;
+        }
+
+        const predicate = this._predicate;
+        if (predicate(baseResult === undefined ? (value as OutputType) : baseResult.value)) {
+            return baseResult;
+        }
+
+        return false;
+    }
     override _is(value: unknown, _depth: number, _maxDepth: number): boolean {
         const base = this._base;
         const canChangeInput = base._canChangeInput();
-        // Checking and then parsing would run the callbacks inside twice, so parsing answers alone.
-        if (!(canChangeInput && base._containsCallback()) && !base._is(value, _depth, _maxDepth)) {
+        // When the value can change, the stop-early parse answers alone. A check before it would walk the value, and run
+        // its callbacks, twice.
+        if (!canChangeInput && !base._is(value, _depth, _maxDepth)) {
             return false;
         }
 
         let parsed = value;
         if (canChangeInput) {
-            const baseResult = base._parse(value, _depth, _maxDepth);
+            const baseResult = base._parseStopEarly(value, _depth, _maxDepth);
+            if (baseResult === false) {
+                return false;
+            }
             if (baseResult !== undefined) {
-                if (!isParseSuccess(baseResult)) {
-                    return false;
-                }
                 parsed = baseResult.value;
             }
         }

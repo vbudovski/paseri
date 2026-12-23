@@ -30,6 +30,7 @@ import {
     emitTypeCheckedBlock,
     leafExpression,
     successPayload,
+    withExit,
 } from '../issues.ts';
 import { freshIdentifier, type RejectSink, type Sink, type State } from '../state.ts';
 import { emitValidation } from '../toSource.ts';
@@ -102,7 +103,8 @@ function emitRecord(ir: RecordIR, valueExpression: ts.Expression, sink: Sink, st
         loopBody.push(letStatement(elementIsModified, undefined, falseLiteral));
     }
 
-    const childSink: Sink =
+    const childSink: Sink = withExit(
+        sink,
         elementCanModify && elementIsModified !== undefined
             ? {
                   kind: 'accumulate',
@@ -110,7 +112,8 @@ function emitRecord(ir: RecordIR, valueExpression: ts.Expression, sink: Sink, st
                   keyExpression: keyIdentifier,
                   outputSlot: { target: valueIdentifier, isModified: elementIsModified },
               }
-            : { kind: 'accumulate', issueIdentifier, keyExpression: keyIdentifier };
+            : { kind: 'accumulate', issueIdentifier, keyExpression: keyIdentifier },
+    );
 
     loopBody.push(...emitValidation(ir.element, valueIdentifier, childSink, state));
 

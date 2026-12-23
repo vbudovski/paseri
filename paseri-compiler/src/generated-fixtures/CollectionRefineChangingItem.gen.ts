@@ -661,40 +661,40 @@ function _isSlowCollectionRefineChangingItem(value: unknown, options?: {
         if (!("tags" in value)) {
             return false;
         }
-        const _value105 = (value as Record<PropertyKey, unknown>)["tags"];
+        const _value102 = (value as Record<PropertyKey, unknown>)["tags"];
         {
-            if (!(_value105 instanceof Set)) {
+            if (!(_value102 instanceof Set)) {
                 return false;
             }
-            const _seen107 = new Set();
-            let _count108 = 0;
-            let _issue109: TreeNode | undefined;
-            for (const _element106 of _value105) {
-                let _changedElement110: unknown = _element106;
-                let _isChanged111 = false;
-                const _refineBefore112: TreeNode | undefined = _issue109;
-                if (_changedElement110 === undefined) {
-                    _changedElement110 = _default0;
-                    _isChanged111 = true;
+            const _seen104 = new Set();
+            let _count105 = 0;
+            let _issue106: TreeNode | undefined;
+            for (const _element103 of _value102) {
+                let _changedElement107: unknown = _element103;
+                let _isChanged108 = false;
+                const _refineBefore109: TreeNode | undefined = _issue106;
+                if (_changedElement107 === undefined) {
+                    _changedElement107 = _default0;
+                    _isChanged108 = true;
                 }
                 else {
-                    if (!(typeof _changedElement110 === "string")) {
-                        _issue109 = addIssue(_issue109, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" });
+                    if (!(typeof _changedElement107 === "string")) {
+                        return false;
                     }
                     else {
                     }
                 }
-                if (_refineBefore112 === _issue109) {
-                    if (!(_refine24(_changedElement110 as string))) {
-                        _issue109 = addIssue(_issue109, { type: "leaf", code: "empty" as CustomIssueCode });
+                if (_refineBefore109 === _issue106) {
+                    if (!(_refine24(_changedElement107 as string))) {
+                        return false;
                     }
                 }
-                if (_issue109 !== undefined) {
+                if (_issue106 !== undefined) {
                     return false;
                 }
-                _seen107.add(_changedElement110);
-                _count108++;
-                if (_seen107.size !== _count108) {
+                _seen104.add(_changedElement107);
+                _count105++;
+                if (_seen104.size !== _count105) {
                     return false;
                 }
             }
@@ -702,100 +702,93 @@ function _isSlowCollectionRefineChangingItem(value: unknown, options?: {
         if (!("entries" in value)) {
             return false;
         }
-        const _value113 = (value as Record<PropertyKey, unknown>)["entries"];
+        const _value110 = (value as Record<PropertyKey, unknown>)["entries"];
         {
-            if (!(_value113 instanceof Map)) {
+            if (!(_value110 instanceof Map)) {
                 return false;
             }
-            const _seenKeys116 = new Set();
-            let _count117 = 0;
-            let _issue118: TreeNode | undefined;
-            for (const [_key114, _value115] of _value113) {
-                let _changedKey119: unknown = _key114;
-                let _isChanged120 = false;
-                const _refineBefore127: TreeNode | undefined = _issue118;
-                if (!(isPlainObject(_changedKey119))) {
-                    _issue118 = addIssue(_issue118, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" });
-                }
-                else {
-                    let _issue121: TreeNode | undefined;
-                    let _hasExtras122 = false;
-                    let _value123: unknown;
-                    const _has124 = "id" in _changedKey119;
-                    if (_has124) {
-                        _value123 = (_changedKey119 as Record<PropertyKey, unknown>)["id"];
-                        if (!(typeof _value123 === "number" && !(Number.isNaN(_value123)))) {
-                            _issue121 = addIssue(_issue121, { type: "nest", key: "id", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" } });
-                        }
-                        else {
-                        }
-                    }
-                    if (!(_has124)) {
-                        _issue121 = addIssue(_issue121, { type: "nest", key: "id", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
-                    }
-                    for (const _key125 in _changedKey119) {
-                        if (!(_key125 === "id")) {
-                            _hasExtras122 = true;
-                        }
-                    }
-                    if (_issue121 !== undefined) {
-                        _issue118 = addIssue(_issue118, _issue121);
-                    }
-                    if (_hasExtras122) {
-                        const _sanitized126: Record<PropertyKey, unknown> = {};
-                        if (_has124) {
-                            _sanitized126["id"] = _value123;
-                        }
-                        _changedKey119 = _sanitized126;
-                        _isChanged120 = true;
-                    }
-                }
-                if (_refineBefore127 === _issue118) {
-                    if (!(_refine32(_changedKey119 as {
-                        "id": number;
-                    }))) {
-                        _issue118 = addIssue(_issue118, { type: "leaf", code: "negative" as CustomIssueCode });
-                    }
-                }
-                if (_issue118 !== undefined) {
+            const _seenKeys113 = new Set();
+            let _count114 = 0;
+            let _issue115: TreeNode | undefined;
+            for (const [_key111, _value112] of _value110) {
+                let _changedKey116: unknown = _key111;
+                let _isChanged117 = false;
+                const _refineBefore124: TreeNode | undefined = _issue115;
+                if (!(isPlainObject(_changedKey116))) {
                     return false;
                 }
-                if (_value115 !== undefined) {
-                    {
-                        if (!(typeof _value115 === "string")) {
-                            return false;
+                else {
+                    let _issue118: TreeNode | undefined;
+                    let _hasExtras119 = false;
+                    let _value120: unknown;
+                    const _has121 = "id" in _changedKey116;
+                    if (_has121) {
+                        _value120 = (_changedKey116 as Record<PropertyKey, unknown>)["id"];
+                        {
+                            if (!(typeof _value120 === "number" && !(Number.isNaN(_value120)))) {
+                                return false;
+                            }
                         }
                     }
+                    if (!(_has121)) {
+                        return false;
+                    }
+                    for (const _key122 in _changedKey116) {
+                        if (!(_key122 === "id")) {
+                            _hasExtras119 = true;
+                        }
+                    }
+                    if (_issue118 !== undefined) {
+                        return false;
+                    }
+                    if (_hasExtras119) {
+                        const _sanitized123: Record<PropertyKey, unknown> = {};
+                        if (_has121) {
+                            _sanitized123["id"] = _value120;
+                        }
+                        _changedKey116 = _sanitized123;
+                        _isChanged117 = true;
+                    }
                 }
-                let _innerIssue128: TreeNode | undefined;
-                let _innerValue129: unknown = _value115;
-                let _innerModified130 = false;
-                if (_innerValue129 === undefined) {
-                    _innerValue129 = _default0;
-                    _innerModified130 = true;
+                if (_refineBefore124 === _issue115) {
+                    if (!(_refine32(_changedKey116 as {
+                        "id": number;
+                    }))) {
+                        return false;
+                    }
+                }
+                if (_issue115 !== undefined) {
+                    return false;
+                }
+                let _innerIssue125: TreeNode | undefined;
+                let _innerValue126: unknown = _value112;
+                let _innerModified127 = false;
+                if (_innerValue126 === undefined) {
+                    _innerValue126 = _default0;
+                    _innerModified127 = true;
                 }
                 else {
-                    if (!(typeof _innerValue129 === "string")) {
-                        _innerIssue128 = addIssue(_innerIssue128, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" });
+                    if (!(typeof _innerValue126 === "string")) {
+                        return false;
                     }
                     else {
                     }
                 }
-                if (_innerIssue128 !== undefined) {
+                if (_innerIssue125 !== undefined) {
                     return false;
                 }
-                if (!(_refine33(_innerValue129 as string))) {
+                if (!(_refine33(_innerValue126 as string))) {
                     return false;
                 }
-                _seenKeys116.add(_changedKey119);
-                _count117++;
-                if (_seenKeys116.size !== _count117) {
+                _seenKeys113.add(_changedKey116);
+                _count114++;
+                if (_seenKeys113.size !== _count114) {
                     return false;
                 }
             }
         }
-        for (const _key131 in value) {
-            if (!(_key131 === "tags" || _key131 === "entries")) {
+        for (const _key128 in value) {
+            if (!(_key128 === "tags" || _key128 === "entries")) {
                 return false;
             }
         }
@@ -813,28 +806,20 @@ function _isCollectionRefineChangingItem(value: unknown, options?: {
     if (isPlainObject(value) && (value["tags"] instanceof Set && _shapeSet5(value["tags"])) && (value["entries"] instanceof Map && _shapeMap15(value["entries"])) && _extrasOk18(value as Record<PropertyKey, unknown>)) {
         const _value96 = (value as Record<PropertyKey, unknown>)["tags"];
         for (const _element97 of _value96 as Set<unknown>) {
-            let _issue98: TreeNode | undefined;
             if (!(_refine24(_element97 as string))) {
-                _issue98 = addIssue(_issue98, { type: "leaf", code: "empty" as CustomIssueCode });
-            }
-            if (_issue98 !== undefined) {
                 return false;
             }
         }
-        const _value99 = (value as Record<PropertyKey, unknown>)["entries"];
-        for (const _entry100 of _value99 as Map<unknown, unknown>) {
-            const _key101 = _entry100[0];
-            const _value102 = _entry100[1];
-            let _issue103: TreeNode | undefined;
-            if (!(_refine32(_key101 as {
+        const _value98 = (value as Record<PropertyKey, unknown>)["entries"];
+        for (const _entry99 of _value98 as Map<unknown, unknown>) {
+            const _key100 = _entry99[0];
+            const _value101 = _entry99[1];
+            if (!(_refine32(_key100 as {
                 "id": number;
             }))) {
-                _issue103 = addIssue(_issue103, { type: "leaf", code: "negative" as CustomIssueCode });
-            }
-            if (_issue103 !== undefined) {
                 return false;
             }
-            if (!(_refine33(_value102 as string))) {
+            if (!(_refine33(_value101 as string))) {
                 return false;
             }
         }

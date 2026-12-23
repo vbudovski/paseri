@@ -1,8 +1,8 @@
 import type { Infer } from '../infer.ts';
 import { addIssue, issueCodes, type LeafNode, type TreeNode } from '../issue.ts';
-import { type InternalParseResult, isParseSuccess } from '../result.ts';
+import { type InternalParseResult, isParseSuccess, type StopEarlyResult } from '../result.ts';
 import type { AnySchemaType } from './schema.ts';
-import { Schema } from './schema.ts';
+import { DefaultSchema, Schema } from './schema.ts';
 
 class MapSchema<
     ElementKeySchemaType extends AnySchemaType,
@@ -124,6 +124,71 @@ class MapSchema<
 
         return undefined;
     }
+    override _parseStopEarly(
+        value: unknown,
+        _depth: number,
+        _maxDepth: number,
+    ): StopEarlyResult<Infer<Map<ElementKeySchemaType, ElementValueSchemaType>>> {
+        if (!this._canChangeInput()) {
+            return this._is(value, _depth, _maxDepth) ? undefined : false;
+        }
+
+        if (!(value instanceof Map)) {
+            return false;
+        }
+
+        const size = value.size;
+
+        if (size > this._maxSize || size < this._minSize) {
+            return false;
+        }
+
+        const [elementKeySchema, elementValueSchema] = this._element;
+
+        let newMap: Map<unknown, unknown> | undefined;
+        let i = 0;
+        for (const [childKey, childValue] of value) {
+            const keyResult = elementKeySchema._parseStopEarly(childKey, _depth, _maxDepth);
+            if (keyResult === false) {
+                return false;
+            }
+            const valueResult = elementValueSchema._parseStopEarly(childValue, _depth, _maxDepth);
+            if (valueResult === false) {
+                return false;
+            }
+
+            if (keyResult === undefined && valueResult === undefined) {
+                newMap?.set(childKey, childValue);
+            } else {
+                if (!newMap) {
+                    newMap = new Map<unknown, unknown>();
+                    let j = 0;
+                    for (const [prevKey, prevValue] of value) {
+                        if (j >= i) {
+                            break;
+                        }
+                        newMap.set(prevKey, prevValue);
+                        j++;
+                    }
+                }
+                newMap.set(
+                    keyResult === undefined ? childKey : keyResult.value,
+                    valueResult === undefined ? childValue : valueResult.value,
+                );
+            }
+            i++;
+            // A changed key can duplicate another key. This check is in the loop, so the walk stops at the duplicate.
+            if (newMap !== undefined && newMap.size !== i) {
+                return false;
+            }
+        }
+
+        if (newMap) {
+            return { ok: true, value: newMap as Infer<Map<ElementKeySchemaType, ElementValueSchemaType>> };
+        }
+
+        return undefined;
+    }
     override _is(value: unknown, _depth: number, _maxDepth: number): boolean {
         if (!(value instanceof Map)) {
             return false;
@@ -157,8 +222,16 @@ class MapSchema<
             }
         }
 
+        if (!canChangeKey) {
+            return true;
+        }
+
+        if (elementKeySchema instanceof DefaultSchema && elementKeySchema._changesOnlyUndefined()) {
+            return !elementKeySchema._fillDuplicates(value);
+        }
+
         // Changed keys can duplicate each other, which only _parse can see.
-        return !canChangeKey || super._is(value, _depth, _maxDepth);
+        return super._is(value, _depth, _maxDepth);
     }
     // Changed keys can duplicate each other, so each key is judged by the value parsing changes it to.
     private _parsesWithoutDuplicateKeys(value: Map<unknown, unknown>, _depth: number, _maxDepth: number): boolean {
@@ -166,21 +239,16 @@ class MapSchema<
         const seenKeys = new Set<unknown>();
         let count = 0;
         for (const [childKey, childValue] of value) {
-            const issueOrSuccess = elementKeySchema._parse(childKey, _depth, _maxDepth);
-            let changedKey: unknown = childKey;
-            if (issueOrSuccess !== undefined) {
-                if (!isParseSuccess(issueOrSuccess)) {
-                    return false;
-                }
-
-                changedKey = issueOrSuccess.value;
+            const keyResult = elementKeySchema._parseStopEarly(childKey, _depth, _maxDepth);
+            if (keyResult === false) {
+                return false;
             }
 
             if (!elementValueSchema._is(childValue, _depth, _maxDepth)) {
                 return false;
             }
 
-            seenKeys.add(changedKey);
+            seenKeys.add(keyResult === undefined ? childKey : keyResult.value);
             count++;
             if (seenKeys.size !== count) {
                 return false;

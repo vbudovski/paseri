@@ -343,8 +343,47 @@ it('accepts nullable values', () => {
     );
 });
 
+it('accepts undefined elements whose default is undefined', () => {
+    const schema = p.set(p.unknown().optional().default(undefined));
+    const input = new Set([undefined, 1]);
+
+    expect(schema.safeParse(input).ok).toBe(true);
+    expect(schema.is(input)).toBe(true);
+});
+
 describe('refine over an element that changes', () => {
     const elements = fc.uniqueArray(fc.option(fc.constantFrom('x', 'y', 'z'), { nil: undefined }));
+
+    it('checks a set of defaulted elements, bare or under a refine, top-level or nested', () => {
+        // The refine needs every element to be a string, so its answer depends on the default.
+        const defaulted = p.set(p.string().optional().default('x'));
+        const refined = defaulted.refine((set) => [...set].every((value) => typeof value === 'string'), {
+            code: 'unfilled',
+        });
+
+        // Compiled safeParse also reports a duplicate after a failed element, and the runtime does not, so no input has
+        // both. The first source can duplicate the default. The second can hold an element of the wrong type.
+        const inputs = fc.oneof(
+            fc.uniqueArray(fc.constantFrom<unknown>('x', 'y', 'z', undefined)),
+            fc.uniqueArray(fc.constantFrom<unknown>('y', 'z', undefined, 1, 2)),
+        );
+        fc.assert(
+            fc.property(inputs, (values) => {
+                const input = new Set(values);
+                const filled = values.map((value) => value ?? 'x');
+                const expected =
+                    values.every((value) => value === undefined || typeof value === 'string') &&
+                    new Set(filled).size === filled.length;
+                for (const schema of [defaulted, refined]) {
+                    const nested = p.object({ items: schema });
+                    expect(schema.safeParse(input).ok).toBe(expected);
+                    expect(schema.is(input)).toBe(expected);
+                    expect(nested.safeParse({ items: input }).ok).toBe(expected);
+                    expect(nested.is({ items: input })).toBe(expected);
+                }
+            }),
+        );
+    });
 
     it('checks the defaulted element, top-level or nested', () => {
         // One predicate rejects the default and the other needs a string, so each answer depends on seeing the default.

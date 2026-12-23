@@ -142,67 +142,7 @@ function _isSlowSetDefault(value: unknown, options?: {
                 }
             }
         }
-        let _issue21: TreeNode | undefined;
-        if (!(value instanceof Set)) {
-            _issue21 = addIssue(_issue21, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Set" });
-        }
-        else {
-            let _issue22: TreeNode | undefined;
-            let _newSet23: Set<unknown> | undefined;
-            let _index24 = 0;
-            for (const _element25 of value) {
-                let _modifiedElement26: unknown = _element25;
-                let _elementModified27 = false;
-                let _beforeIssue28: TreeNode | undefined = _issue22;
-                if (_element25 === undefined) {
-                    _modifiedElement26 = _default0;
-                    _elementModified27 = true;
-                }
-                else {
-                    if (!(typeof _element25 === "string")) {
-                        _issue22 = addIssue(_issue22, { type: "nest", key: _index24, child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
-                    }
-                    else {
-                    }
-                }
-                if (_beforeIssue28 !== _issue22) {
-                    if (_newSet23 !== undefined) {
-                        _newSet23.add(_element25);
-                    }
-                }
-                else {
-                    if (_elementModified27) {
-                        if (_newSet23 === undefined) {
-                            _newSet23 = new Set();
-                            let _prevIndex30 = 0;
-                            for (const _prev29 of value) {
-                                if (_prevIndex30 >= _index24) {
-                                    break;
-                                }
-                                _newSet23.add(_prev29);
-                                _prevIndex30++;
-                            }
-                        }
-                        _newSet23.add(_modifiedElement26);
-                    }
-                    else {
-                        if (_newSet23 !== undefined) {
-                            _newSet23.add(_element25);
-                        }
-                    }
-                }
-                _index24++;
-            }
-            if (_issue22 !== undefined) {
-                _issue21 = addIssue(_issue21, _issue22);
-            }
-            if (_newSet23 !== undefined) {
-                if (_newSet23.size !== _index24) {
-                    _issue21 = addIssue(_issue21, { type: "leaf", code: issueCodes.DUPLICATE_KEY });
-                }
-            }
-        }
-        if (_issue21 !== undefined) {
+        if (value.has(undefined) && value.has(_default0)) {
             return false;
         }
     }

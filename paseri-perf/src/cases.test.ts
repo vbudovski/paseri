@@ -83,15 +83,17 @@ describe('expandDefinitions', () => {
             'string/email/compiled/safeParse/invalid',
         ]);
     });
-    it('adds is/valid and standard/valid on both targets for includeIsAndStandard', () => {
+    it('adds is/valid, is/invalid and standard/valid on both targets for includeIsAndStandard', () => {
         expect(ids([validatorDefinition({ includeIsAndStandard: true })])).toEqual([
             'string/email/runtime/safeParse/valid',
             'string/email/runtime/safeParse/invalid',
             'string/email/runtime/is/valid',
+            'string/email/runtime/is/invalid',
             'string/email/runtime/standard/valid',
             'string/email/compiled/safeParse/valid',
             'string/email/compiled/safeParse/invalid',
             'string/email/compiled/is/valid',
+            'string/email/compiled/is/invalid',
             'string/email/compiled/standard/valid',
         ]);
     });

@@ -49,6 +49,25 @@ const definitions: readonly SchemaDefinition[] = [
             ],
         },
     },
+    {
+        group: 'array',
+        name: 'refine-over-unchanging-items',
+        matrix: 'extra-keys',
+        schema: () =>
+            p
+                .object({ items: p.array(p.string()) })
+                .strip()
+                .refine((value) => value.items.length > 0, { code: 'empty' }),
+        inputs: {
+            valid: { items: Array.from({ length: 1_000 }, (_, index) => `item-${index}`) },
+            extraKeys: {
+                items: Array.from({ length: 1_000 }, (_, index) => `item-${index}`),
+                source: 'nightly-import',
+            },
+            invalid: { items: Array.from({ length: 1_000 }, (_, index) => (index === 999 ? 42 : `item-${index}`)) },
+        },
+        includeIsAndStandard: true,
+    },
 ];
 
 export { definitions };

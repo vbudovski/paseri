@@ -30,21 +30,23 @@ import {
 } from '../builders.ts';
 import { modifies } from '../can-modify.ts';
 import {
+    emitContainerIssue,
     emitFailureRouting,
     emitSuccessRouting,
     emitTypeCheckedBlock,
     leafExpression,
     successPayload,
+    withExit,
 } from '../issues.ts';
 import { containsCallback } from '../reject-support.ts';
 import { freshIdentifier, type RejectSink, type Sink, type State } from '../state.ts';
 import { emitValidation } from '../toSource.ts';
 import {
     boundCondition,
+    emitChangedDuplicateCheck,
     emitChangedValueDeclarations,
     emitChangedValueValidation,
     emitDuplicateKeyCheck,
-    emitFullValidationCheck,
     emitSeenCheck,
 } from './_collection-checks.ts';
 import { subtreeHasRef } from './object/outline.ts';
@@ -56,7 +58,7 @@ type SetIR = Extract<IR, { kind: 'set' }>;
 
 /**
  * Reject-sink set check: the size bounds, then each element under the same sink, building no output. Elements that
- * can change also need the full validation, as the runtime's `is` does. When they reach a refine, chain or ref each
+ * can change also need a check for duplicates, as in the runtime's `is`. When they reach a refine, chain or ref each
  * element is validated alone for the value it changes to, which must not repeat an earlier one, since checking first
  * would run their callbacks twice, or check each level of recursion once for every level above it.
  */
@@ -92,7 +94,9 @@ function emitSetReject(ir: SetIR, valueExpression: ts.Expression, sink: RejectSi
         );
         if (elementModifies) {
             bodyStatements.push(
-                ...emitFullValidationCheck(
+                ...emitChangedDuplicateCheck(
+                    ir.element,
+                    valueExpression,
                     (accumulateSink) => emitSet(ir, valueExpression, accumulateSink, state),
                     sink,
                     state,
@@ -134,9 +138,7 @@ function emitSet(ir: SetIR, valueExpression: ts.Expression, sink: Sink, state: S
         const condition = boundCondition(check, property(valueExpression, 'size'));
         const code = check.name === 'min' ? 'too_short' : 'too_long';
         bodyStatements.push(
-            ifStatement(not(condition), [
-                assign(issueIdentifier, call(identifier('addIssue'), [issueIdentifier, leafExpression(code)])),
-            ]),
+            ifStatement(not(condition), [emitContainerIssue(issueIdentifier, leafExpression(code), sink)]),
         );
     }
 
@@ -147,7 +149,8 @@ function emitSet(ir: SetIR, valueExpression: ts.Expression, sink: Sink, state: S
     const modifiedElementIdentifier = elementCanModify ? freshIdentifier(state, 'modifiedElement') : undefined;
     const elementIsModifiedIdentifier = elementCanModify ? freshIdentifier(state, 'elementModified') : undefined;
 
-    const elementSink: Sink =
+    const elementSink: Sink = withExit(
+        sink,
         elementCanModify && modifiedElementIdentifier !== undefined && elementIsModifiedIdentifier !== undefined
             ? {
                   kind: 'accumulate',
@@ -155,7 +158,8 @@ function emitSet(ir: SetIR, valueExpression: ts.Expression, sink: Sink, state: S
                   keyExpression: indexIdentifier,
                   outputSlot: { target: modifiedElementIdentifier, isModified: elementIsModifiedIdentifier },
               }
-            : { kind: 'accumulate', issueIdentifier, keyExpression: indexIdentifier };
+            : { kind: 'accumulate', issueIdentifier, keyExpression: indexIdentifier },
+    );
 
     const loopBody: ts.Statement[] = [];
     if (modifiedElementIdentifier !== undefined && elementIsModifiedIdentifier !== undefined) {
@@ -251,6 +255,11 @@ function emitSet(ir: SetIR, valueExpression: ts.Expression, sink: Sink, state: S
         );
     }
     loopBody.push(expressionStatement(postfixIncrement(indexIdentifier)));
+    // Under an exit, a duplicate fails at once, as in the runtime. The callbacks of later elements do not run.
+    const checksEachElement = sink.kind === 'accumulate' && sink.exit !== undefined;
+    if (newSetIdentifier !== undefined && checksEachElement) {
+        loopBody.push(...emitDuplicateKeyCheck(newSetIdentifier, indexIdentifier, sink));
+    }
 
     const elementLoop = factory.createForOfStatement(
         undefined,
@@ -273,7 +282,7 @@ function emitSet(ir: SetIR, valueExpression: ts.Expression, sink: Sink, state: S
         ifStatement(notEquals(issueIdentifier, undefinedExpression), [emitFailureRouting(issueIdentifier, sink)]),
     );
 
-    if (newSetIdentifier !== undefined) {
+    if (newSetIdentifier !== undefined && !checksEachElement) {
         bodyStatements.push(...emitDuplicateKeyCheck(newSetIdentifier, indexIdentifier, sink));
     }
 

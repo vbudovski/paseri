@@ -30,6 +30,7 @@ const EXPANSION_ORDER: readonly (readonly [EntryPoint, InputKind])[] = [
     ['parse', 'extra-keys'],
     ['is', 'valid'],
     ['is', 'invalid-early'],
+    ['is', 'invalid'],
     ['standard', 'valid'],
 ];
 
@@ -43,6 +44,7 @@ function includedKeys(definition: SchemaDefinition): ReadonlySet<EntryInput> {
     const keys = new Set<EntryInput>(MATRIX_KEYS[definition.matrix]);
     if (definition.includeIsAndStandard === true) {
         keys.add('is/valid');
+        keys.add('is/invalid');
         keys.add('standard/valid');
     }
     if (definition.inputs.invalidEarly !== undefined) {

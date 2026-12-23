@@ -5,13 +5,17 @@ import { assertSpyCalls, type Spy, spy } from '@std/testing/mock';
 import '@paseri/paseri/introspect';
 import { compileIsSync, compileSync, compileThrowingSync } from './aot-shadow.ts';
 
-// A spy can't be compiled, so the predicate calls the one its input carries. Each expected count follows from the
-// runtime: a refine runs once wherever its inner schema accepts the value, and `is` stops at the first failure.
+// The compiler cannot compile a spy, so the predicate calls the spy in its input. The runtime gives each expected
+// count: a refine runs once for each value that its inner schema accepts, and `is` calls no callback after a failure.
 type Tracked = { track: () => boolean };
 type Track = Spy<unknown, [], boolean>;
 
 function tracked(): p.Schema<unknown> {
     return p.object({ track: p.unknown() }).refine((value) => (value as Tracked).track(), { code: 'custom' });
+}
+
+function changing(shape: Record<string, p.Schema<unknown>>): p.Schema<unknown> {
+    return p.object({ ...shape, d: p.number().optional().default(0) });
 }
 
 interface CallCase {
@@ -23,6 +27,27 @@ interface CallCase {
 }
 
 const cases: readonly CallCase[] = [
+    {
+        name: 'a set element that needs no change, whose refines fail',
+        schema: () => p.set(changing({ a: tracked(), b: tracked() })),
+        input: (track) => new Set([{ a: { track }, b: { track }, d: 1 }]),
+        predicateAnswer: false,
+        calls: { is: 1, safeParse: 2, parse: 2 },
+    },
+    {
+        name: 'a map key that needs no change, whose refines fail',
+        schema: () => p.map(changing({ a: tracked(), b: tracked() }), p.number()),
+        input: (track) => new Map([[{ a: { track }, b: { track }, d: 1 }, 1]]),
+        predicateAnswer: false,
+        calls: { is: 1, safeParse: 2, parse: 2 },
+    },
+    {
+        name: 'a set of arrays that need no change, whose refines fail',
+        schema: () => p.set(p.array(changing({ a: tracked(), b: tracked() }))),
+        input: (track) => new Set([[{ a: { track }, b: { track }, d: 1 }]]),
+        predicateAnswer: false,
+        calls: { is: 1, safeParse: 2, parse: 2 },
+    },
     {
         name: 'a valid object',
         schema: () => p.object({ a: tracked(), b: p.number() }),
@@ -212,6 +237,209 @@ const cases: readonly CallCase[] = [
         input: (track) => ({ inner: { b: 1, a: { track } } }),
         calls: { is: 1, safeParse: 2, parse: 2 },
     },
+    {
+        name: 'a refine over a changing object whose field fails before a refined field',
+        schema: () => changing({ a: p.number(), b: tracked() }).refine(() => true, { code: 'custom' }),
+        input: (track) => ({ a: 'no', b: { track } }),
+        calls: { is: 0, safeParse: 1, parse: 1 },
+    },
+    {
+        name: 'a chain from a changing object whose field fails before a refined field',
+        schema: () => changing({ a: p.number(), b: tracked() }).chain(p.unknown(), (value) => p.ok(value)),
+        input: (track) => ({ a: 'no', b: { track } }),
+        calls: { is: 0, safeParse: 1, parse: 1 },
+    },
+    {
+        name: 'a set whose changing element fails before a later refined element',
+        schema: () => p.set(changing({ a: p.number(), b: tracked() })),
+        input: (track) =>
+            new Set([
+                { a: 'no', b: { track } },
+                { a: 1, b: { track } },
+            ]),
+        calls: { is: 0, safeParse: 2, parse: 2 },
+    },
+    {
+        name: 'a map whose changing key fails before a later refined key',
+        schema: () => p.map(changing({ a: p.number(), b: tracked() }), p.number()),
+        input: (track) =>
+            new Map([
+                [{ a: 'no', b: { track } }, 1],
+                [{ a: 1, b: { track } }, 2],
+            ]),
+        calls: { is: 0, safeParse: 2, parse: 2 },
+    },
+    {
+        name: 'a set whose changed element duplicates another before a later refined element',
+        schema: () => p.set(p.union(p.number().optional().default(0), tracked())),
+        input: (track) => new Set<unknown>([undefined, 0, { track }]),
+        calls: { is: 0, safeParse: 1, parse: 1 },
+    },
+    {
+        name: 'a refine over a set whose changed element duplicates another before a later refined element',
+        schema: () =>
+            p.set(p.union(p.number().optional().default(0), tracked())).refine(() => true, { code: 'custom' }),
+        input: (track) => new Set<unknown>([undefined, 0, { track }]),
+        calls: { is: 0, safeParse: 1, parse: 1 },
+    },
+    {
+        name: 'a map whose changed key duplicates another before a later refined key',
+        schema: () => p.map(p.union(p.number().optional().default(0), tracked()), p.string()),
+        input: (track) =>
+            new Map<unknown, string>([
+                [undefined, 'a'],
+                [0, 'a'],
+                [{ track }, 'a'],
+            ]),
+        calls: { is: 0, safeParse: 1, parse: 1 },
+    },
+    {
+        name: 'a refine over a map whose changed key duplicates another before a later refined key',
+        schema: () =>
+            p
+                .map(p.union(p.number().optional().default(0), tracked()), p.string())
+                .refine(() => true, { code: 'custom' }),
+        input: (track) =>
+            new Map<unknown, string>([
+                [undefined, 'a'],
+                [0, 'a'],
+                [{ track }, 'a'],
+            ]),
+        calls: { is: 0, safeParse: 1, parse: 1 },
+    },
+    {
+        name: 'a map whose value fails after its changing key, before a later refined key',
+        schema: () => p.map(changing({ a: p.number(), b: tracked() }), p.number()),
+        input: (track) =>
+            new Map<unknown, unknown>([
+                [{ a: 1, b: { track } }, 'no'],
+                [{ a: 1, b: { track } }, 2],
+            ]),
+        calls: { is: 1, safeParse: 2, parse: 2 },
+    },
+    {
+        name: 'a refine over a changing object whose union passes on its second member',
+        schema: () =>
+            changing({
+                u: p.union(p.object({ k: p.literal('x'), b: tracked() }), p.object({ k: p.string(), b: tracked() })),
+            }).refine(() => true, { code: 'custom' }),
+        input: (track) => ({ u: { k: 'y', b: { track } } }),
+        calls: { is: 1, safeParse: 2, parse: 2 },
+    },
+    {
+        name: 'a refine over a changing object whose discriminated variant fails before a refined field',
+        schema: () =>
+            changing({
+                u: p.union(
+                    p.object({ kind: p.literal('a'), n: p.number(), b: tracked() }),
+                    p.object({ kind: p.literal('b'), b: tracked() }),
+                ),
+            }).refine(() => true, { code: 'custom' }),
+        input: (track) => ({ u: { kind: 'a', n: 'no', b: { track } } }),
+        calls: { is: 0, safeParse: 1, parse: 1 },
+    },
+    {
+        name: 'a refine over an array whose changing element fails before a later refined element',
+        schema: () => p.array(changing({ a: p.number(), b: tracked() })).refine(() => true, { code: 'custom' }),
+        input: (track) => [
+            { a: 'no', b: { track } },
+            { a: 1, b: { track } },
+        ],
+        calls: { is: 0, safeParse: 2, parse: 2 },
+    },
+    {
+        name: 'a refine over a tuple whose changing slot fails before a later refined slot',
+        schema: () =>
+            p
+                .tuple(changing({ a: p.number(), b: tracked() }), changing({ a: p.number(), b: tracked() }))
+                .refine(() => true, { code: 'custom' }),
+        input: (track) => [
+            { a: 'no', b: { track } },
+            { a: 1, b: { track } },
+        ],
+        calls: { is: 0, safeParse: 2, parse: 2 },
+    },
+    {
+        name: 'a refine over a record whose changing value fails before a later refined value',
+        schema: () => p.record(changing({ a: p.number(), b: tracked() })).refine(() => true, { code: 'custom' }),
+        input: (track) => ({ x: { a: 'no', b: { track } }, y: { a: 1, b: { track } } }),
+        calls: { is: 0, safeParse: 2, parse: 2 },
+    },
+    {
+        name: 'a refine over a map whose changing value fails before a later refined value',
+        schema: () =>
+            p.map(p.string(), changing({ a: p.number(), b: tracked() })).refine(() => true, { code: 'custom' }),
+        input: (track) =>
+            new Map([
+                ['x', { a: 'no', b: { track } }],
+                ['y', { a: 1, b: { track } }],
+            ]),
+        calls: { is: 0, safeParse: 2, parse: 2 },
+    },
+    {
+        name: 'a refine over a set whose changing element fails before a later refined element',
+        schema: () => p.set(changing({ a: p.number(), b: tracked() })).refine(() => true, { code: 'custom' }),
+        input: (track) =>
+            new Set([
+                { a: 'no', b: { track } },
+                { a: 1, b: { track } },
+            ]),
+        calls: { is: 0, safeParse: 2, parse: 2 },
+    },
+    {
+        name: 'a refine over a changing object whose chain fails before a later refined field',
+        schema: () =>
+            changing({
+                c: changing({ a: p.number(), b: tracked() }).chain(p.unknown(), (value) => p.ok(value)),
+                e: tracked(),
+            }).refine(() => true, { code: 'custom' }),
+        input: (track) => ({ c: { a: 'no', b: { track } }, e: { track } }),
+        calls: { is: 0, safeParse: 2, parse: 2 },
+    },
+    {
+        name: 'a refine over a changing object whose changing union member fails before its refined field',
+        schema: () =>
+            changing({ u: p.union(changing({ k: p.literal('x'), b: tracked() }), p.number()) }).refine(() => true, {
+                code: 'custom',
+            }),
+        input: (track) => ({ u: { k: 'y', b: { track } } }),
+        calls: { is: 0, safeParse: 1, parse: 1 },
+    },
+    {
+        name: 'a refine over a strip object whose field fails before a refined field',
+        schema: () =>
+            p
+                .object({ a: p.number(), b: tracked() })
+                .strip()
+                .refine(() => true, { code: 'custom' }),
+        input: (track) => ({ a: 'no', b: { track }, extra: 1 }),
+        calls: { is: 0, safeParse: 1, parse: 1 },
+    },
+    {
+        name: 'a refine over a recursive changing schema whose child fails before its refined field',
+        schema: () => {
+            const node: p.Schema<unknown> = p.lazy(() =>
+                changing({ a: p.number(), b: tracked(), children: p.array(node) }),
+            );
+            return node.refine(() => true, { code: 'custom' });
+        },
+        input: (track) => ({ a: 1, b: { track }, children: [{ a: 'no', b: { track }, children: [] }] }),
+        calls: { is: 1, safeParse: 2, parse: 2 },
+    },
+    {
+        name: 'a refine over an object whose changing discriminated variant fails before its refined field',
+        schema: () =>
+            p
+                .object({
+                    u: p.union(
+                        changing({ kind: p.literal('a'), n: p.number(), b: tracked() }),
+                        changing({ kind: p.literal('b'), b: tracked() }),
+                    ),
+                })
+                .refine(() => true, { code: 'custom' }),
+        input: (track) => ({ u: { kind: 'a', n: 'no', b: { track } } }),
+        calls: { is: 0, safeParse: 1, parse: 1 },
+    },
 ];
 
 function compiled<T>(entry: T | null): T {
@@ -262,4 +490,17 @@ describe('compiled callback calls', () => {
             }
         }
     }
+});
+
+describe('compiled is past maxDepth inside a set whose elements change', () => {
+    it('answers false without throwing, like the runtime', () => {
+        const node: p.Schema<unknown> = p.lazy(() =>
+            p.object({ d: p.number().optional().default(0), children: p.set(node) }),
+        );
+        const input = { children: new Set([{ children: new Set([{ children: new Set() }]) }]) };
+        const is = compiled(compileIsSync(node));
+        expect(is(input, { maxDepth: 2 })).toBe(false);
+        expect(is(input)).toBe(true);
+        expect(node.is(input, { maxDepth: 2 })).toBe(false);
+    });
 });

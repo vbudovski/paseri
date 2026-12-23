@@ -1,5 +1,6 @@
 import { expect } from '@std/expect';
 import { describe, it } from '@std/testing/bdd';
+import { spy } from '@std/testing/mock';
 import fc from 'fast-check';
 import * as p from '../index.ts';
 
@@ -194,4 +195,48 @@ describe('is with a getter that throws on every read', () => {
             );
         });
     }
+});
+
+describe('is under a refine over a strip object with a hidden field', () => {
+    it('gives the refine the same value as safeParse', () => {
+        const describeValue = (value: object): string =>
+            Reflect.ownKeys(value)
+                .map((key) => {
+                    const hidden = Object.prototype.propertyIsEnumerable.call(value, key) ? '' : 'hidden ';
+                    return `${hidden}${String(key)}:${String(Reflect.get(value, key))}`;
+                })
+                .sort()
+                .join(',');
+        const predicate = spy((_value: object): boolean => true);
+        const schema = p
+            .object({ value: p.number().optional().default(0), hidden: p.number() })
+            .strip()
+            .refine(predicate, { code: 'value' });
+        const valuesReceived = (action: () => unknown): string[] => {
+            const before = predicate.calls.length;
+            action();
+            return predicate.calls.slice(before).map((call) => describeValue(call.args[0]));
+        };
+        const drawnInput = fc.record({
+            entries: fc.subarray<[string, unknown]>([
+                ['value', undefined],
+                ['value', 1],
+                ['extra', 1],
+            ]),
+            hidden: fc.option(fc.constantFrom(undefined, 0, 1, 'x'), { nil: null }),
+        });
+        fc.assert(
+            fc.property(drawnInput, ({ entries, hidden }) => {
+                const input: Record<string, unknown> = {};
+                for (const [key, entry] of entries) {
+                    input[key] = entry;
+                }
+                if (hidden !== null) {
+                    Object.defineProperty(input, 'hidden', { value: hidden, enumerable: false });
+                }
+                expect(schema.is(input)).toBe(schema.safeParse(input).ok);
+                expect(valuesReceived(() => schema.is(input))).toEqual(valuesReceived(() => schema.safeParse(input)));
+            }),
+        );
+    });
 });

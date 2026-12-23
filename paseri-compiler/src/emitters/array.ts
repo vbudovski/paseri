@@ -27,11 +27,13 @@ import {
 } from '../builders.ts';
 import { modifies } from '../can-modify.ts';
 import {
+    emitContainerIssue,
     emitFailureRouting,
     emitSuccessRouting,
     emitTypeCheckedBlock,
     leafExpression,
     successPayload,
+    withExit,
 } from '../issues.ts';
 import { freshIdentifier, type RejectSink, type Sink, type State } from '../state.ts';
 import { emitValidation } from '../toSource.ts';
@@ -91,9 +93,7 @@ function emitArray(ir: ArrayIR, valueExpression: ts.Expression, sink: Sink, stat
         const condition = boundCondition(check, property(valueExpression, 'length'));
         const code = check.name === 'min' ? 'too_short' : 'too_long';
         bodyStatements.push(
-            ifStatement(not(condition), [
-                assign(issueIdentifier, call(identifier('addIssue'), [issueIdentifier, leafExpression(code)])),
-            ]),
+            ifStatement(not(condition), [emitContainerIssue(issueIdentifier, leafExpression(code), sink)]),
         );
     }
 
@@ -108,7 +108,8 @@ function emitArray(ir: ArrayIR, valueExpression: ts.Expression, sink: Sink, stat
         loopBody.push(letStatement(elementIsModified, undefined, falseLiteral));
     }
 
-    const childSink: Sink =
+    const childSink: Sink = withExit(
+        sink,
         elementCanModify && elementIsModified !== undefined
             ? {
                   kind: 'accumulate',
@@ -116,7 +117,8 @@ function emitArray(ir: ArrayIR, valueExpression: ts.Expression, sink: Sink, stat
                   keyExpression: indexIdentifier,
                   outputSlot: { target: elementIdentifier, isModified: elementIsModified },
               }
-            : { kind: 'accumulate', issueIdentifier, keyExpression: indexIdentifier };
+            : { kind: 'accumulate', issueIdentifier, keyExpression: indexIdentifier },
+    );
 
     loopBody.push(...emitValidation(ir.element, elementIdentifier, childSink, state));
 

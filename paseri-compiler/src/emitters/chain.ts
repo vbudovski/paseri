@@ -22,7 +22,7 @@ import {
 } from '../builders.ts';
 import { modifies } from '../can-modify.ts';
 import { emitType } from '../emit-type.ts';
-import { emitFailureRouting, successPayload } from '../issues.ts';
+import { emitFailureRouting, successPayload, withExit } from '../issues.ts';
 import { freshIdentifier, type RejectSink, type Sink, type State } from '../state.ts';
 import { emitValidation } from '../toSource.ts';
 import { emitRejectCallbackInput, getOrCreateCallback } from './refine/index.ts';
@@ -89,14 +89,17 @@ function emitChain(ir: ChainIR, valueExpression: ts.Expression, sink: Sink, stat
     // identifier is defined iff its side can modify, so its presence alone gates
     // the output slot.
     const makeInnerSink = (valueIdentifier: ts.Identifier, modifiedIdentifier: ts.Identifier | undefined): Sink =>
-        modifiedIdentifier !== undefined
-            ? {
-                  kind: 'accumulate',
-                  issueIdentifier: innerIssueIdentifier,
-                  keyExpression: undefined,
-                  outputSlot: { target: valueIdentifier, isModified: modifiedIdentifier },
-              }
-            : { kind: 'accumulate', issueIdentifier: innerIssueIdentifier, keyExpression: undefined };
+        withExit(
+            sink,
+            modifiedIdentifier !== undefined
+                ? {
+                      kind: 'accumulate',
+                      issueIdentifier: innerIssueIdentifier,
+                      keyExpression: undefined,
+                      outputSlot: { target: valueIdentifier, isModified: modifiedIdentifier },
+                  }
+                : { kind: 'accumulate', issueIdentifier: innerIssueIdentifier, keyExpression: undefined },
+        );
     const fromSink = makeInnerSink(fromValueIdentifier, fromModifiedIdentifier);
     const toSink = makeInnerSink(toValueIdentifier, toModifiedIdentifier);
 

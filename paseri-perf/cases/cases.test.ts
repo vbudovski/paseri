@@ -12,7 +12,7 @@ import type { GroupName, SchemaDefinition } from './_definition.ts';
 import { ALL_GROUPS, findDefinition, moduleName } from './_definition.ts';
 import { definitions } from './index.ts';
 
-const EARLY_REJECTION_GROUPS: readonly GroupName[] = ['object', 'array', 'refine-chain'];
+const EARLY_REJECTION_GROUPS: readonly GroupName[] = ['object', 'array', 'refine-chain', 'set'];
 const CASE_NAME = /^[a-z]+(-[a-z]+)*$/;
 const VALIDATOR_KINDS: ReadonlySet<IR['kind']> = new Set(['string', 'number', 'bigint']);
 const CASE_FILE_IMPORTS: ReadonlySet<string> = new Set(['@paseri/paseri', './_definition.ts']);
@@ -346,16 +346,16 @@ describe('definitions', () => {
         const groups = definedGroups();
         expect(ALL_GROUPS.filter((group) => !groups.has(group))).toEqual([]);
     });
-    it('gives early-rejection input to exactly one definition in the object, array and refine-chain groups only', () => {
-        const counts = ALL_GROUPS.map((group) => ({
+    it('gives early-rejection input to one or two definitions in the object, array, refine-chain and set groups only', () => {
+        const wrongCount = ALL_GROUPS.map((group) => ({
             group,
             count: definitions.filter(
                 (definition) => definition.group === group && definition.inputs.invalidEarly !== undefined,
             ).length,
-        }));
-        expect(counts).toEqual(
-            ALL_GROUPS.map((group) => ({ group, count: EARLY_REJECTION_GROUPS.includes(group) ? 1 : 0 })),
+        })).filter(({ group, count }) =>
+            EARLY_REJECTION_GROUPS.includes(group) ? count < 1 || count > 2 : count !== 0,
         );
+        expect(wrongCount).toEqual([]);
     });
     it('gives every group with definitions two or three representative cases', () => {
         const cases = expandDefinitions(definitions);
@@ -367,7 +367,10 @@ describe('definitions', () => {
             .filter(({ count }) => count < 2 || count > 3);
         expect(outOfRange).toEqual([]);
     });
-    it('gives every group with definitions exactly one is and ~standard definition', () => {
+    it('gives every group with definitions one or two is and ~standard definitions, the map group up to four and the set group up to five', () => {
+        // `is` takes a different path for plain elements, elements with a callback, and elements that a default changes.
+        // For plain elements and for a default, the path also depends on whether there is a refine.
+        const most: Partial<Record<GroupName, number>> = { set: 5, map: 4 };
         const wrongCount = [...definedGroups()]
             .map((group) => ({
                 group,
@@ -375,7 +378,7 @@ describe('definitions', () => {
                     (definition) => definition.group === group && definition.includeIsAndStandard === true,
                 ).length,
             }))
-            .filter(({ count }) => count !== 1);
+            .filter(({ group, count }) => count < 1 || count > (most[group] ?? 2));
         expect(wrongCount).toEqual([]);
     });
     it('contains the control case', () => {

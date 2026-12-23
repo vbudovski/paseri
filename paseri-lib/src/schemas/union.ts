@@ -1,7 +1,7 @@
 import type { Primitive, TupleToUnion } from 'type-fest';
 import type { Infer } from '../infer.ts';
 import { addIssue, issueCodes, type LeafNode, type TreeNode } from '../issue.ts';
-import type { InternalParseResult } from '../result.ts';
+import type { InternalParseResult, StopEarlyResult } from '../result.ts';
 import { isParseSuccess } from '../result.ts';
 import { isPlainObject, primitiveToString } from '../utils.ts';
 import { LiteralSchema } from './literal.ts';
@@ -251,6 +251,41 @@ class UnionSchema<TupleType extends ValidTupleType> extends Schema<Infer<TupleTo
         }
 
         return this._parseLiteralSet(value);
+    }
+    override _parseStopEarly(
+        value: unknown,
+        _depth: number,
+        _maxDepth: number,
+    ): StopEarlyResult<Infer<TupleToUnion<TupleType>>> {
+        const strategy = this._strategy;
+        if (strategy === STRATEGY_REGULAR) {
+            const elements = this._elements;
+            for (let i = 0; i < elements.length; i++) {
+                const result = elements[i]._parseStopEarly(value, _depth, _maxDepth);
+                if (result !== false) {
+                    return result as StopEarlyResult<Infer<TupleToUnion<TupleType>>>;
+                }
+            }
+
+            return false;
+        }
+        if (strategy === STRATEGY_DISCRIMINATED) {
+            if (!isPlainObject(value)) {
+                return false;
+            }
+
+            const discriminator = this._discriminator as WithDiscriminatorResult;
+            const schema = discriminator.schemas.get(value[discriminator.key]);
+            if (schema) {
+                return schema._parseStopEarly(value, _depth, _maxDepth) as StopEarlyResult<
+                    Infer<TupleToUnion<TupleType>>
+                >;
+            }
+
+            return false;
+        }
+
+        return (this._literalValues as Set<unknown>).has(value) ? undefined : false;
     }
 }
 
