@@ -700,6 +700,20 @@ it('keeps a validated non-enumerable own field when stripping unrecognised keys'
     }
 });
 
+it('keeps a changed non-enumerable own field when stripping unrecognised keys inside a container', () => {
+    const element = p.object({ visible: p.string(), hidden: p.object({ foo: p.number() }).strip() }).strip();
+    const data: Record<string, unknown> = { visible: 'ok', extra: 'drop me' };
+    Object.defineProperty(data, 'hidden', { value: { foo: 1, extra: 'drop me' }, enumerable: false });
+    const expected = { visible: 'ok', hidden: { foo: 1 } };
+
+    const inArray = p.array(element).safeParse([data]);
+    expect(inArray.ok && inArray.value).toEqual([expected]);
+    const inSet = p.set(element).safeParse(new Set([data]));
+    expect(inSet.ok && inSet.value).toEqual(new Set([expected]));
+    const inField = p.object({ field: element }).safeParse({ field: data });
+    expect(inField.ok && inField.value).toEqual({ field: expected });
+});
+
 it('copies a validated non-enumerable own field into the strip output when there is nothing to strip', () => {
     const schema = p.object({ visible: p.string(), hidden: p.number() }).strip();
     const data: Record<string, unknown> = { visible: 'ok' };

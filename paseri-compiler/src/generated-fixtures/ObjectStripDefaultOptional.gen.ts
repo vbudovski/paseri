@@ -293,7 +293,7 @@ function _slowObjectStripDefaultOptional(value: unknown, options?: {
         }
         if (_hasModification9 && _modified8 !== undefined) {
             for (const _modifiedKey28 in _modified8) {
-                if (!(Object.hasOwn(value as Record<PropertyKey, unknown>, _modifiedKey28))) {
+                if (!(Object.hasOwn(_sanitized26, _modifiedKey28))) {
                     if (_modifiedKey28 === "__proto__") {
                         Object.defineProperty(_sanitized26, _modifiedKey28, { value: (_modified8 as Record<PropertyKey, unknown>)[_modifiedKey28], writable: true, enumerable: true, configurable: true });
                     }

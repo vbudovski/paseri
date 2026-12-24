@@ -80,7 +80,7 @@ const MATRIX: readonly MatrixEntry[] = [
             p.object({ kind: p.literal('b'), id: p.number(), tags: p.array(p.string()) }),
         ),
     },
-    // The shape check compares NaN with `===` and fails it, so `is` keeps the reject body.
+    // The shape check matches NaN with `Number.isNaN`, so `is` needs no slow body.
     { name: 'UnionNanLiteral', schema: p.union(p.literal(Number.NaN as never), p.literal('a')) },
     {
         // A refined member must not disable discriminator dispatch; type-checks the refine-in-dispatch emit.

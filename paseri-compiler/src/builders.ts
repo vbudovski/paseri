@@ -145,6 +145,12 @@ function ifStatement(condition: ts.Expression, then: ts.Statement[], elseBlock?:
     return factory.createIfStatement(condition, block(then), elseBlock !== undefined ? block(elseBlock) : undefined);
 }
 
+function conditional(condition: ts.Expression, whenTrue: ts.Expression, whenFalse: ts.Expression): ts.Expression {
+    return factory.createParenthesizedExpression(
+        factory.createConditionalExpression(condition, undefined, whenTrue, undefined, whenFalse),
+    );
+}
+
 function returnStatement(expression?: ts.Expression): ts.ReturnStatement {
     return factory.createReturnStatement(expression);
 }
@@ -386,6 +392,7 @@ export {
     call,
     caseClause,
     castTo,
+    conditional,
     constStatement,
     continueStatement,
     defaultClause,

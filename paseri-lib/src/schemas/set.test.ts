@@ -231,6 +231,22 @@ describe('size', () => {
     });
 });
 
+it('reports only the failed element when others become duplicates', () => {
+    const schema = p.set(p.string().optional().default('x'));
+    const input = new Set([1, undefined, 'x']);
+
+    const result = schema.safeParse(input);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+        expect(result.messages()).toEqual([{ path: [0], message: 'invalid_type' }]);
+    }
+    const nested = p.object({ items: schema }).safeParse({ items: input });
+    expect(nested.ok).toBe(false);
+    if (!nested.ok) {
+        expect(nested.messages()).toEqual([{ path: ['items', 0], message: 'invalid_type' }]);
+    }
+});
+
 it('rejects when transform produces duplicate keys', () => {
     const lower = p.string().chain(p.string(), (value) => p.ok(value.toLowerCase()));
     const schema = p.set(lower);
@@ -266,6 +282,17 @@ it('returns new value when child is modified', () => {
     const result = schema.safeParse(data);
     if (result.ok) {
         expect(result.value).toEqual(new Set([{ foo: 'bar' }]));
+    } else {
+        expect(result.ok).toBeTruthy();
+    }
+});
+
+it('strips an unknown key beside a filled default', () => {
+    const schema = p.set(p.object({ foo: p.number().optional().default(0) }).strip());
+
+    const result = schema.safeParse(new Set([{ extra: 1 }]));
+    if (result.ok) {
+        expect(result.value).toEqual(new Set([{ foo: 0 }]));
     } else {
         expect(result.ok).toBeTruthy();
     }
@@ -361,12 +388,7 @@ describe('refine over an element that changes', () => {
             code: 'unfilled',
         });
 
-        // Compiled safeParse also reports a duplicate after a failed element, and the runtime does not, so no input has
-        // both. The first source can duplicate the default. The second can hold an element of the wrong type.
-        const inputs = fc.oneof(
-            fc.uniqueArray(fc.constantFrom<unknown>('x', 'y', 'z', undefined)),
-            fc.uniqueArray(fc.constantFrom<unknown>('y', 'z', undefined, 1, 2)),
-        );
+        const inputs = fc.uniqueArray(fc.constantFrom<unknown>('x', 'y', 'z', undefined, 1, 2));
         fc.assert(
             fc.property(inputs, (values) => {
                 const input = new Set(values);

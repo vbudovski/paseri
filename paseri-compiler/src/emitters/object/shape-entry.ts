@@ -62,6 +62,7 @@ import {
     hasPlainConstructor,
     markShapeInexact,
     pushStrictLevel,
+    shapeHidesStrip,
     shapeMatchesUndefined,
     tryShape,
     tryShapeSelfContained,
@@ -193,6 +194,10 @@ function tryEmitUnionShapeEntryBody(
             break;
         }
         prefixPlans.push(plan);
+        if (member !== ir.members.at(-1) && shapeHidesStrip(member, state)) {
+            sawCutoff = true;
+            break;
+        }
     }
     if (prefixPlans.length === 0 || (!sawCutoff && prefixPlans.every((plan) => plan.strictLevels.length === 0))) {
         state.shapeInexactMarks = marksBefore;
@@ -1108,10 +1113,16 @@ function tryEmitInlineUnionStrip(
     const memberShapes: ts.Expression[] = [];
     for (const member of fieldIR.members) {
         const levels: StrictLevel[] = [];
+        const marksBefore = state.shapeInexactMarks;
         state.reconstructingStrip = true;
         const shape = tryShape(member, fieldLocal, levels, state);
         state.reconstructingStrip = false;
         if (shape === undefined || levels.length > 0) {
+            return undefined;
+        }
+        // If a shape fails a value that its member accepts, a later member can take the value.
+        const competes = fieldIR.discriminator === undefined && member !== fieldIR.members.at(-1);
+        if (competes && state.shapeInexactMarks !== marksBefore) {
             return undefined;
         }
         memberShapes.push(shape);

@@ -2159,7 +2159,7 @@ describe('is on refine and chain', () => {
             [
                 p.map(filled, p.string()),
                 fc
-                    .array(fc.tuple(fc.constantFrom(undefined, 0, 1), fc.constantFrom('a', 'b')), { maxLength: 3 })
+                    .array(fc.tuple(element, fc.constantFrom('a', 'b')), { maxLength: 3 })
                     .map((entries) => new Map(entries)),
             ],
             [
@@ -2168,10 +2168,7 @@ describe('is on refine and chain', () => {
                     .array(fc.tuple(fc.constantFrom('a', 'b'), element), { maxLength: 3 })
                     .map((entries) => new Map(entries)),
             ],
-            [
-                p.set(filled),
-                fc.array(fc.constantFrom(undefined, 0, 1), { maxLength: 4 }).map((entries) => new Set(entries)),
-            ],
+            [p.set(filled), fc.array(element, { maxLength: 4 }).map((entries) => new Set(entries))],
             [
                 p.union(
                     p.object({ kind: p.literal('a'), value: filled }),

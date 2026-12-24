@@ -212,7 +212,7 @@ function _slowUnionNestedObjects(value: unknown, options?: {
     if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
         throw new Error("maxDepth must be a positive integer.");
     }
-    if (isPlainObject(value) && (isPlainObject(value["a"]) && (Array.isArray(value["a"]["b"]) && _shapeArray6(value["a"]["b"]))) && _extrasOk18(value["a"] as Record<PropertyKey, unknown>) && _extrasOk21(value as Record<PropertyKey, unknown>) || isPlainObject(value) && typeof value["a"] === "string" && _extrasOk21(value as Record<PropertyKey, unknown>) || typeof value === "number" && !(Number.isNaN(value))) {
+    if (isPlainObject(value) && (isPlainObject(value["a"]) && (Array.isArray(value["a"]["b"]) && _shapeArray6(value["a"]["b"]))) && _extrasOk18(value["a"] as Record<PropertyKey, unknown>) && _extrasOk21(value as Record<PropertyKey, unknown>) || (isPlainObject(value) && typeof value["a"] === "string" ? _extrasOk21(value as Record<PropertyKey, unknown>) : typeof value === "number" && !(Number.isNaN(value)))) {
         return undefined;
     }
     {
@@ -411,7 +411,7 @@ function _isSlowUnionNestedObjects(value: unknown, options?: {
     if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
         throw new Error("maxDepth must be a positive integer.");
     }
-    if (!(isPlainObject(value) && (isPlainObject(value["a"]) && (Array.isArray(value["a"]["b"]) && _shapeArray6(value["a"]["b"]))) && _extrasOk18(value["a"] as Record<PropertyKey, unknown>) && _extrasOk21(value as Record<PropertyKey, unknown>) || isPlainObject(value) && typeof value["a"] === "string" && _extrasOk21(value as Record<PropertyKey, unknown>) || typeof value === "number" && !(Number.isNaN(value)))) {
+    if (!(isPlainObject(value) && (isPlainObject(value["a"]) && (Array.isArray(value["a"]["b"]) && _shapeArray6(value["a"]["b"]))) && _extrasOk18(value["a"] as Record<PropertyKey, unknown>) && _extrasOk21(value as Record<PropertyKey, unknown>) || (isPlainObject(value) && typeof value["a"] === "string" ? _extrasOk21(value as Record<PropertyKey, unknown>) : typeof value === "number" && !(Number.isNaN(value))))) {
         _union83: {
             _member84: {
                 if (!(_objectIs94(value))) {

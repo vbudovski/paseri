@@ -26,15 +26,13 @@ import { containsCallback } from '../../reject-support.ts';
 import { freshIdentifier, type RejectSink, type Sink, type State } from '../../state.ts';
 import { emitValidation } from '../../toSource.ts';
 import { emitEnum } from '../enum.ts';
-import { containsReachableDefault, tryShapeSelfContained, withShapeAttempt } from '../object/shape.ts';
+import { tryUnionShape } from '../object/shape.ts';
 import { emitDiscriminatedUnion, findDiscriminator } from './discriminator.ts';
 
 const { factory } = ts;
 
 type UnionIR = Extract<IR, { kind: 'union' }>;
 type LiteralIR = Extract<IR, { kind: 'literal' }>;
-
-const { BarBarToken } = ts.SyntaxKind;
 
 /**
  * All-literal unions compile to an enum-style `Set.has` test, converging with the runtime: a single
@@ -57,31 +55,9 @@ function tryEmitLiteralSet(
     return emitEnum({ kind: 'enum', values }, valueExpression, sink, state);
 }
 
-/**
- * Boolean OR over the leading run of exactly-shapeable members, bypassing the try-each form's per-member issue
- * allocation: an exact member's shape is false iff it doesn't match, so a match means first-match resolves to the
- * unmodified input. The run stops at the first unshapeable member and at the first with a reachable `.default()`
- * (its shape under-matches, so a later member must not accept the input in its place). Undefined if none are shapeable.
- */
+/** The shape of the leading members. If it matches, the slower form that allocates issues does not run. */
 function tryBuildShapePreCheck(ir: UnionIR, valueExpression: ts.Expression, state: State): ts.Expression | undefined {
-    if (containsCallback(ir, state)) {
-        return undefined;
-    }
-    const memberShapes: ts.Expression[] = [];
-    for (const member of ir.members) {
-        if (containsReachableDefault(member, state, new Set())) {
-            break;
-        }
-        const memberShape = withShapeAttempt(state, () => tryShapeSelfContained(member, valueExpression, state));
-        if (memberShape === undefined) {
-            break;
-        }
-        memberShapes.push(memberShape);
-    }
-    if (memberShapes.length === 0) {
-        return undefined;
-    }
-    return memberShapes.reduce((left, right) => factory.createBinaryExpression(left, BarBarToken, right));
+    return containsCallback(ir, state) ? undefined : tryUnionShape(ir, valueExpression, state)?.shape;
 }
 
 /**

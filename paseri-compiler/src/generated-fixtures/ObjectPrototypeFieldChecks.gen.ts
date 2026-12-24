@@ -903,7 +903,7 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
                                         }
                                         if (_hasModification31 && _modified30 !== undefined) {
                                             for (const _modifiedKey41 in _modified30) {
-                                                if (!(Object.hasOwn(_value27 as Record<PropertyKey, unknown>, _modifiedKey41))) {
+                                                if (!(Object.hasOwn(_sanitized39, _modifiedKey41))) {
                                                     if (_modifiedKey41 === "__proto__") {
                                                         Object.defineProperty(_sanitized39, _modifiedKey41, { value: (_modified30 as Record<PropertyKey, unknown>)[_modifiedKey41], writable: true, enumerable: true, configurable: true });
                                                     }
@@ -916,9 +916,11 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
                                         _value27 = _sanitized39;
                                         _elementModified28 = true;
                                     }
-                                    if (_hasModification31) {
-                                        _value27 = { ..._value27 as Record<PropertyKey, unknown>, ..._modified30 };
-                                        _elementModified28 = true;
+                                    else {
+                                        if (_hasModification31) {
+                                            _value27 = { ..._value27 as Record<PropertyKey, unknown>, ..._modified30 };
+                                            _elementModified28 = true;
+                                        }
                                     }
                                 }
                                 if (_elementModified28) {
@@ -1104,7 +1106,7 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
                                     }
                                     if (_hasModification80 && _modified79 !== undefined) {
                                         for (const _modifiedKey92 in _modified79) {
-                                            if (!(Object.hasOwn(_memberValue76 as Record<PropertyKey, unknown>, _modifiedKey92))) {
+                                            if (!(Object.hasOwn(_sanitized90, _modifiedKey92))) {
                                                 if (_modifiedKey92 === "__proto__") {
                                                     Object.defineProperty(_sanitized90, _modifiedKey92, { value: (_modified79 as Record<PropertyKey, unknown>)[_modifiedKey92], writable: true, enumerable: true, configurable: true });
                                                 }
@@ -1117,9 +1119,11 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
                                     _memberValue76 = _sanitized90;
                                     _memberModified77 = true;
                                 }
-                                if (_hasModification80) {
-                                    _memberValue76 = { ..._memberValue76 as Record<PropertyKey, unknown>, ..._modified79 };
-                                    _memberModified77 = true;
+                                else {
+                                    if (_hasModification80) {
+                                        _memberValue76 = { ..._memberValue76 as Record<PropertyKey, unknown>, ..._modified79 };
+                                        _memberModified77 = true;
+                                    }
                                 }
                             }
                             if (_memberIssue75 === undefined) {
@@ -1253,7 +1257,7 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
                                     }
                                     if (_hasModification98 && _modified97 !== undefined) {
                                         for (const _modifiedKey110 in _modified97) {
-                                            if (!(Object.hasOwn(_memberValue94 as Record<PropertyKey, unknown>, _modifiedKey110))) {
+                                            if (!(Object.hasOwn(_sanitized108, _modifiedKey110))) {
                                                 if (_modifiedKey110 === "__proto__") {
                                                     Object.defineProperty(_sanitized108, _modifiedKey110, { value: (_modified97 as Record<PropertyKey, unknown>)[_modifiedKey110], writable: true, enumerable: true, configurable: true });
                                                 }
@@ -1266,9 +1270,11 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
                                     _memberValue94 = _sanitized108;
                                     _memberModified95 = true;
                                 }
-                                if (_hasModification98) {
-                                    _memberValue94 = { ..._memberValue94 as Record<PropertyKey, unknown>, ..._modified97 };
-                                    _memberModified95 = true;
+                                else {
+                                    if (_hasModification98) {
+                                        _memberValue94 = { ..._memberValue94 as Record<PropertyKey, unknown>, ..._modified97 };
+                                        _memberModified95 = true;
+                                    }
                                 }
                             }
                             if (_memberIssue93 === undefined) {
@@ -1437,7 +1443,7 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
                                     }
                                     if (_hasModification31 && _modified30 !== undefined) {
                                         for (const _modifiedKey41 in _modified30) {
-                                            if (!(Object.hasOwn(_value27 as Record<PropertyKey, unknown>, _modifiedKey41))) {
+                                            if (!(Object.hasOwn(_sanitized39, _modifiedKey41))) {
                                                 if (_modifiedKey41 === "__proto__") {
                                                     Object.defineProperty(_sanitized39, _modifiedKey41, { value: (_modified30 as Record<PropertyKey, unknown>)[_modifiedKey41], writable: true, enumerable: true, configurable: true });
                                                 }
@@ -1450,9 +1456,11 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
                                     _value27 = _sanitized39;
                                     _elementModified28 = true;
                                 }
-                                if (_hasModification31) {
-                                    _value27 = { ..._value27 as Record<PropertyKey, unknown>, ..._modified30 };
-                                    _elementModified28 = true;
+                                else {
+                                    if (_hasModification31) {
+                                        _value27 = { ..._value27 as Record<PropertyKey, unknown>, ..._modified30 };
+                                        _elementModified28 = true;
+                                    }
                                 }
                             }
                             if (_elementModified28) {
@@ -1646,7 +1654,7 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
                                 }
                                 if (_hasModification80 && _modified79 !== undefined) {
                                     for (const _modifiedKey92 in _modified79) {
-                                        if (!(Object.hasOwn(_memberValue76 as Record<PropertyKey, unknown>, _modifiedKey92))) {
+                                        if (!(Object.hasOwn(_sanitized90, _modifiedKey92))) {
                                             if (_modifiedKey92 === "__proto__") {
                                                 Object.defineProperty(_sanitized90, _modifiedKey92, { value: (_modified79 as Record<PropertyKey, unknown>)[_modifiedKey92], writable: true, enumerable: true, configurable: true });
                                             }
@@ -1659,9 +1667,11 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
                                 _memberValue76 = _sanitized90;
                                 _memberModified77 = true;
                             }
-                            if (_hasModification80) {
-                                _memberValue76 = { ..._memberValue76 as Record<PropertyKey, unknown>, ..._modified79 };
-                                _memberModified77 = true;
+                            else {
+                                if (_hasModification80) {
+                                    _memberValue76 = { ..._memberValue76 as Record<PropertyKey, unknown>, ..._modified79 };
+                                    _memberModified77 = true;
+                                }
                             }
                         }
                         if (_memberIssue75 === undefined) {
@@ -1795,7 +1805,7 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
                                 }
                                 if (_hasModification98 && _modified97 !== undefined) {
                                     for (const _modifiedKey110 in _modified97) {
-                                        if (!(Object.hasOwn(_memberValue94 as Record<PropertyKey, unknown>, _modifiedKey110))) {
+                                        if (!(Object.hasOwn(_sanitized108, _modifiedKey110))) {
                                             if (_modifiedKey110 === "__proto__") {
                                                 Object.defineProperty(_sanitized108, _modifiedKey110, { value: (_modified97 as Record<PropertyKey, unknown>)[_modifiedKey110], writable: true, enumerable: true, configurable: true });
                                             }
@@ -1808,9 +1818,11 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
                                 _memberValue94 = _sanitized108;
                                 _memberModified95 = true;
                             }
-                            if (_hasModification98) {
-                                _memberValue94 = { ..._memberValue94 as Record<PropertyKey, unknown>, ..._modified97 };
-                                _memberModified95 = true;
+                            else {
+                                if (_hasModification98) {
+                                    _memberValue94 = { ..._memberValue94 as Record<PropertyKey, unknown>, ..._modified97 };
+                                    _memberModified95 = true;
+                                }
                             }
                         }
                         if (_memberIssue93 === undefined) {

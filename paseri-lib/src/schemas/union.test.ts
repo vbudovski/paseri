@@ -231,6 +231,58 @@ it("applies an earlier member's default rather than matching a later member", ()
     }
 });
 
+describe('strip member before one the input matches exactly', () => {
+    const exact = p.object({ b: p.number() });
+    const extras = { a: 1, x: 1 };
+    const stripped = { a: 1 };
+    const inner = p.object({ a: p.number() }).strip();
+    // Each first member matches after it removes the unknown keys, so the union uses it and not `exact`.
+    const cases: [string, p.Schema<unknown>, unknown, unknown][] = [
+        ['at its own level', p.object({ a: p.number().optional() }).strip(), { b: 1 }, {}],
+        ['in an object field', p.object({ b: p.number(), c: inner }), { b: 1, c: extras }, { b: 1, c: stripped }],
+        [
+            'in an optional field',
+            p.object({ b: p.number(), c: inner.optional() }),
+            { b: 1, c: extras },
+            { b: 1, c: stripped },
+        ],
+        ['in an array', p.object({ b: p.number(), c: p.array(inner) }), { b: 1, c: [extras] }, { b: 1, c: [stripped] }],
+        [
+            'beside a NaN literal',
+            p.object({ a: p.literal(Number.NaN as never) }).strip(),
+            { a: Number.NaN, b: 1 },
+            { a: Number.NaN },
+        ],
+        [
+            'under a refine that reads the stripped value',
+            p
+                .object({ a: p.number().optional() })
+                .strip()
+                .refine((value) => !('b' in value), { code: 'extra' }),
+            { b: 1 },
+            {},
+        ],
+    ];
+
+    for (const [name, member, input, expected] of cases) {
+        it(`strips unknown keys ${name}`, () => {
+            const union = p.union(member, exact.passthrough());
+            for (const [schema, wrap] of [
+                [union, (value: unknown) => value],
+                [p.object({ item: union }), (value: unknown) => ({ item: value })],
+                [p.object({ item: union }).strip(), (value: unknown) => ({ item: value })],
+                [p.array(union), (value: unknown) => [value]],
+            ] as const) {
+                const result = schema.safeParse(wrap(input));
+                expect(result.ok).toBe(true);
+                if (result.ok) {
+                    expect(result.value).toStrictEqual(wrap(expected));
+                }
+            }
+        });
+    }
+});
+
 it('rejects undersized union', () => {
     // @ts-expect-error Intentionally silence the type error to validate runtime check.
     expect(() => p.union()).toThrow('Union must contain at least two members.');

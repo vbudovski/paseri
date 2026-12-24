@@ -172,7 +172,7 @@ function _slowObjectStripNested(value: unknown, options?: {
         }
         if (_hasModification4 && _modified3 !== undefined) {
             for (const _modifiedKey18 in _modified3) {
-                if (!(Object.hasOwn(value as Record<PropertyKey, unknown>, _modifiedKey18))) {
+                if (!(Object.hasOwn(_sanitized16, _modifiedKey18))) {
                     if (_modifiedKey18 === "__proto__") {
                         Object.defineProperty(_sanitized16, _modifiedKey18, { value: (_modified3 as Record<PropertyKey, unknown>)[_modifiedKey18], writable: true, enumerable: true, configurable: true });
                     }

@@ -157,9 +157,11 @@ function _lazy_0(value: unknown, depth: number, maxDepth: number): InternalParse
                     if (_issue12 !== undefined) {
                         _issue1 = addIssue(_issue1, { type: "nest", key: "children", child: _issue12 });
                     }
-                    if (_newSet13 !== undefined) {
-                        if (_newSet13.size !== _index14) {
-                            _issue1 = addIssue(_issue1, { type: "nest", key: "children", child: { type: "leaf", code: issueCodes.DUPLICATE_KEY } });
+                    else {
+                        if (_newSet13 !== undefined) {
+                            if (_newSet13.size !== _index14) {
+                                _issue1 = addIssue(_issue1, { type: "nest", key: "children", child: { type: "leaf", code: issueCodes.DUPLICATE_KEY } });
+                            }
                         }
                     }
                     if (_newSet13 !== undefined) {
@@ -271,9 +273,11 @@ function _lazy_0(value: unknown, depth: number, maxDepth: number): InternalParse
                 if (_issue12 !== undefined) {
                     _issue1 = addIssue(_issue1, { type: "nest", key: "children", child: _issue12 });
                 }
-                if (_newSet13 !== undefined) {
-                    if (_newSet13.size !== _index14) {
-                        _issue1 = addIssue(_issue1, { type: "nest", key: "children", child: { type: "leaf", code: issueCodes.DUPLICATE_KEY } });
+                else {
+                    if (_newSet13 !== undefined) {
+                        if (_newSet13.size !== _index14) {
+                            _issue1 = addIssue(_issue1, { type: "nest", key: "children", child: { type: "leaf", code: issueCodes.DUPLICATE_KEY } });
+                        }
                     }
                 }
                 if (_newSet13 !== undefined) {

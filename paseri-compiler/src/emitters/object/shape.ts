@@ -6,6 +6,7 @@ import {
     booleanType,
     call,
     castTo,
+    conditional,
     constStatement,
     elementAccess,
     equals,
@@ -257,6 +258,49 @@ function isRefShapeHelperExact(name: string, state: State, visited: Set<string>)
     return helper.exact && helper.references.every((reference) => isRefShapeHelperExact(reference, state, visited));
 }
 
+/** Whether `matches` is true for `ir`, or for any schema that `ir` passes a value to. */
+function containsReachable(ir: IR, matches: (node: IR) => boolean, state: State, visited: Set<string>): boolean {
+    if (matches(ir)) {
+        return true;
+    }
+    switch (ir.kind) {
+        case 'default':
+        case 'optional':
+        case 'nullable':
+        case 'refine':
+            return containsReachable(ir.inner, matches, state, visited);
+        case 'array':
+        case 'set':
+        case 'record':
+            return containsReachable(ir.element, matches, state, visited);
+        case 'map':
+            return (
+                containsReachable(ir.key, matches, state, visited) ||
+                containsReachable(ir.value, matches, state, visited)
+            );
+        case 'tuple':
+            return ir.elements.some((element) => containsReachable(element, matches, state, visited));
+        case 'object':
+            return Object.values(ir.fields).some((field) => containsReachable(field, matches, state, visited));
+        case 'union':
+            return ir.members.some((member) => containsReachable(member, matches, state, visited));
+        case 'chain':
+            return (
+                containsReachable(ir.from, matches, state, visited) || containsReachable(ir.to, matches, state, visited)
+            );
+        case 'ref': {
+            if (visited.has(ir.name)) {
+                return false;
+            }
+            visited.add(ir.name);
+            const target = state.namedIRs[ir.name];
+            return target !== undefined && containsReachable(target, matches, state, visited);
+        }
+        default:
+            return false;
+    }
+}
+
 /**
  * Whether validating `ir` can apply a `.default()` anywhere — including through named (lazy) targets. A default
  * makes a shape under-matching (false while the runtime MATCHES, with modification), which is sound when shape
@@ -265,40 +309,22 @@ function isRefShapeHelperExact(name: string, state: State, visited: Set<string>)
  * forms with member-to-member fallthrough must therefore cut off at the first default-containing member.
  */
 function containsReachableDefault(ir: IR, state: State, visited: Set<string>): boolean {
-    switch (ir.kind) {
-        case 'default':
-            return true;
-        case 'optional':
-        case 'nullable':
-        case 'refine':
-            return containsReachableDefault(ir.inner, state, visited);
-        case 'array':
-        case 'set':
-        case 'record':
-            return containsReachableDefault(ir.element, state, visited);
-        case 'map':
-            return (
-                containsReachableDefault(ir.key, state, visited) || containsReachableDefault(ir.value, state, visited)
-            );
-        case 'tuple':
-            return ir.elements.some((element) => containsReachableDefault(element, state, visited));
-        case 'object':
-            return Object.values(ir.fields).some((field) => containsReachableDefault(field, state, visited));
-        case 'union':
-            return ir.members.some((member) => containsReachableDefault(member, state, visited));
-        case 'chain':
-            return containsReachableDefault(ir.from, state, visited) || containsReachableDefault(ir.to, state, visited);
-        case 'ref': {
-            if (visited.has(ir.name)) {
-                return false;
-            }
-            visited.add(ir.name);
-            const target = state.namedIRs[ir.name];
-            return target !== undefined && containsReachableDefault(target, state, visited);
-        }
-        default:
-            return false;
+    return containsReachable(ir, (node) => node.kind === 'default', state, visited);
+}
+
+function containsReachableStrip(ir: IR, state: State): boolean {
+    return containsReachable(ir, (node) => node.kind === 'object' && node.mode === 'strip', state, new Set());
+}
+
+/**
+ * Whether the shape contains the extras check of a strip object. If not, that check is in the strict levels.
+ * Such a shape is false for some input that the validator accepts after it removes the extras.
+ */
+function shapeHidesStrip(ir: IR, state: State): boolean {
+    if (ir.kind === 'object') {
+        return Object.values(ir.fields).some((field) => shapeHidesStrip(field, state));
     }
+    return containsReachableStrip(ir, state);
 }
 
 /**
@@ -355,20 +381,78 @@ function withShapeAttempt<T>(state: State, generate: () => T | undefined): T | u
  */
 function tryShapeSelfContained(ir: IR, valueExpression: ts.Expression, state: State): ts.Expression | undefined {
     const strictLevels: StrictLevel[] = [];
-    let result = tryShape(ir, valueExpression, strictLevels, state);
-    if (result === undefined) {
+    const shape = tryShape(ir, valueExpression, strictLevels, state);
+    return shape === undefined ? undefined : allOf([shape, ...extrasConditions(strictLevels, state)]);
+}
+
+function extrasConditions(strictLevels: readonly StrictLevel[], state: State): ts.Expression[] {
+    return strictLevels.map((level) => {
+        const extrasCheck = call(emitExtrasHelper(state, level), [recordCast(level.valueExpression)]);
+        return state.noteExtrasFailure ? noteFailedExtras(extrasCheck, state) : extrasCheck;
+    });
+}
+
+type UnionShape = { readonly shape: ts.Expression; readonly coversEveryMember: boolean };
+
+/**
+ * One shape for the leading members, in order. It is true only if the first member that matches does not change the
+ * value. It stops at a member whose shape can fail a value that the runtime accepts and changes. Such a member fills a
+ * default, or has its extras check inside the shape. If a strip member has a separate extras check, extras fail the
+ * whole shape. Undefined if the first member has no shape.
+ */
+function tryUnionShape(
+    ir: Extract<IR, { kind: 'union' }>,
+    valueExpression: ts.Expression,
+    state: State,
+): UnionShape | undefined {
+    const alternatives: { readonly shape: ts.Expression; readonly extras: ts.Expression | undefined }[] = [];
+    let coversEveryMember = true;
+    for (const [index, member] of ir.members.entries()) {
+        if (containsReachableDefault(member, state, new Set())) {
+            coversEveryMember = false;
+            break;
+        }
+        // Members with distinct tags never compete for a value.
+        const competes = ir.discriminator === undefined && index < ir.members.length - 1;
+        const dropsExtras = competes && containsReachableStrip(member, state);
+        const hidesStrip = dropsExtras && shapeHidesStrip(member, state);
+        const alternative = withShapeAttempt(state, () => {
+            if (!dropsExtras || hidesStrip) {
+                const shape = tryShapeSelfContained(member, valueExpression, state);
+                return shape === undefined ? undefined : { shape, extras: undefined };
+            }
+            const strictLevels: StrictLevel[] = [];
+            const shape = tryShape(member, valueExpression, strictLevels, state);
+            return shape === undefined ? undefined : { shape, extras: allOf(extrasConditions(strictLevels, state)) };
+        });
+        if (alternative === undefined) {
+            coversEveryMember = false;
+            break;
+        }
+        alternatives.push(alternative);
+        if (hidesStrip) {
+            markShapeInexact(state);
+            break;
+        }
+    }
+    const last = alternatives.pop();
+    if (last === undefined) {
         return undefined;
     }
-    for (const level of strictLevels) {
-        const helperName = emitExtrasHelper(state, level);
-        const extrasCheck = call(helperName, [recordCast(level.valueExpression)]);
-        result = binary(
-            result,
-            ts.SyntaxKind.AmpersandAmpersandToken,
-            state.noteExtrasFailure ? noteFailedExtras(extrasCheck, state) : extrasCheck,
-        );
+    const lastShape = last.extras === undefined ? last.shape : allOf([last.shape, last.extras]);
+    let untilExtras = [lastShape];
+    for (const { shape, extras } of alternatives.reverse()) {
+        untilExtras = extras === undefined ? [shape, ...untilExtras] : [conditional(shape, extras, anyOf(untilExtras))];
     }
-    return result;
+    return { shape: anyOf(untilExtras), coversEveryMember };
+}
+
+function allOf(conditions: readonly ts.Expression[]): ts.Expression {
+    return conditions.reduce((left, right) => binary(left, ts.SyntaxKind.AmpersandAmpersandToken, right));
+}
+
+function anyOf(conditions: readonly ts.Expression[]): ts.Expression {
+    return conditions.reduce((left, right) => binary(left, ts.SyntaxKind.BarBarToken, right));
 }
 
 function extrasFailedFlag(state: State): ts.Identifier {
@@ -752,8 +836,7 @@ function tryShape(
             return falseLiteral;
         case 'literal':
             if (typeof ir.value === 'number' && Number.isNaN(ir.value)) {
-                // `===` never matches NaN, while the validator compares with `Number.isNaN`.
-                markShapeInexact(state);
+                return call(property(identifier('Number'), 'isNaN'), [valueExpression]);
             }
             return equals(valueExpression, literalExpression(ir.value));
         case 'date': {
@@ -894,34 +977,13 @@ function tryShape(
             return call(property(setIdentifier, 'has'), [valueExpression]);
         }
         case 'union': {
-            // A member containing a reachable default has an under-matching shape: false while the runtime would
-            // match it (applying the default). In an OR-chain that lets a LATER member accept the input unmodified
-            // when the runtime returns the earlier member's defaulted value — so bail the whole union.
-            if (ir.members.some((member) => containsReachableDefault(member, state, new Set()))) {
-                return undefined;
-            }
             // With predicates left out, a refined member's shape can pass a value its predicate rejects. A later
             // member that changes the value would then match, and the pass has nowhere to put the changed value.
             if (state.shapeDefersCallbacks && callbackPrecedesChange(ir, state)) {
                 return undefined;
             }
-            // Members get fresh strictLevels, folded into each member's own expression: we don't know which member
-            // will match at codegen time, so member-specific extras checks can't aggregate with the parent's. A
-            // member whose extras check fails simply doesn't match, and the next member (or the slow path) runs —
-            // the same first-match semantics as the runtime's try-each.
-            const memberShapes: ts.Expression[] = [];
-            for (const member of ir.members) {
-                const memberShape = tryShapeSelfContained(member, valueExpression, state);
-                if (memberShape === undefined) {
-                    return undefined;
-                }
-                memberShapes.push(memberShape);
-            }
-            let result: ts.Expression = memberShapes[0];
-            for (let index = 1; index < memberShapes.length; index++) {
-                result = binary(result, ts.SyntaxKind.BarBarToken, memberShapes[index]);
-            }
-            return result;
+            const unionShape = tryUnionShape(ir, valueExpression, state);
+            return unionShape?.coversEveryMember ? unionShape.shape : undefined;
         }
         case 'record': {
             const elementParameter = freshIdentifier(state, 'el');
@@ -1358,10 +1420,12 @@ export {
     normalizeShapeHelper,
     plainObjectCondition,
     pushStrictLevel,
+    shapeHidesStrip,
     shapeMatchesUndefined,
     tryShape,
     tryShapeSelfContained,
     tryShapeStoringResults,
     tryShapeWithoutCallbacks,
+    tryUnionShape,
     withShapeAttempt,
 };

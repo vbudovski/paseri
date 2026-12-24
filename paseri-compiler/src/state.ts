@@ -183,10 +183,10 @@ interface State {
      */
     refShapeUses: number;
     /**
-     * Count of the places, built so far, where a shape check can fail a value the validator accepts: the slow path
-     * would fill a default, compare a NaN literal with `Number.isNaN`, drop a strip object's extras, or try a later
-     * union member. A compiled `is` whose shape check added none can answer false itself. Shape attempts restore it
-     * when they fail.
+     * Number of places so far where a shape check can fail a value that the validator accepts. For such a value, the
+     * slow path fills a default, removes extras from a strip object, or tries a later union member. If the shape check
+     * of a compiled `is` adds no such place, `is` can return false immediately. A failed shape attempt restores the
+     * count.
      */
     shapeInexactMarks: number;
     /**

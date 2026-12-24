@@ -373,7 +373,7 @@ function emitObjectSlowPath(
             ]),
         ];
         if (hasModifications && modifiedIdentifier) {
-            // Default fills target keys absent from the input, so the loop above never copies them.
+            // The loop above does not copy a filled default or a non-enumerable field.
             const modifiedKey = freshIdentifier(state, 'modifiedKey');
             statements.push(
                 ifStatement(
@@ -385,12 +385,7 @@ function emitObjectSlowPath(
                     [
                         forIn(modifiedKey, modifiedIdentifier, [
                             ifStatement(
-                                not(
-                                    call(property(identifier('Object'), 'hasOwn'), [
-                                        recordCast(valueExpression),
-                                        modifiedKey,
-                                    ]),
-                                ),
+                                not(call(property(identifier('Object'), 'hasOwn'), [sanitizedIdentifier, modifiedKey])),
                                 [
                                     assignOwnPropertyDynamic(
                                         sanitizedIdentifier,
@@ -433,23 +428,28 @@ function emitObjectSlowPath(
     } else if (sink.outputSlot !== undefined) {
         const slot = sink.outputSlot;
         // Nested with slot: write the final value to the slot when modified.
+        const writeModified =
+            hasModifications && modifiedIdentifier
+                ? ifStatement(hasModifications, [
+                      assign(slot.target, finalModified(modifiedIdentifier)),
+                      assign(slot.isModified, trueLiteral),
+                  ])
+                : undefined;
         if (mode === 'strip' && unrecognizedIdentifier) {
             const innerKey = freshIdentifier(state, 'sanitizedKey');
             successStatements.push(
-                ifStatement(notEquals(unrecognizedIdentifier, undefinedExpression), [
-                    ...buildSanitized(innerKey, unrecognizedIdentifier),
-                    assign(slot.target, sanitizedIdentifier),
-                    assign(slot.isModified, trueLiteral),
-                ]),
+                ifStatement(
+                    notEquals(unrecognizedIdentifier, undefinedExpression),
+                    [
+                        ...buildSanitized(innerKey, unrecognizedIdentifier),
+                        assign(slot.target, sanitizedIdentifier),
+                        assign(slot.isModified, trueLiteral),
+                    ],
+                    writeModified === undefined ? undefined : [writeModified],
+                ),
             );
-        }
-        if (hasModifications && modifiedIdentifier) {
-            successStatements.push(
-                ifStatement(hasModifications, [
-                    assign(slot.target, finalModified(modifiedIdentifier)),
-                    assign(slot.isModified, trueLiteral),
-                ]),
-            );
+        } else if (writeModified !== undefined) {
+            successStatements.push(writeModified);
         }
     }
 

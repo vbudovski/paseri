@@ -163,9 +163,11 @@ function _slowCollectionRefineChangingItem(value: unknown, options?: {
                     if (_issue43 !== undefined) {
                         _issue34 = addIssue(_issue34, { type: "nest", key: "tags", child: _issue43 });
                     }
-                    if (_newSet44 !== undefined) {
-                        if (_newSet44.size !== _index45) {
-                            _issue34 = addIssue(_issue34, { type: "nest", key: "tags", child: { type: "leaf", code: issueCodes.DUPLICATE_KEY } });
+                    else {
+                        if (_newSet44 !== undefined) {
+                            if (_newSet44.size !== _index45) {
+                                _issue34 = addIssue(_issue34, { type: "nest", key: "tags", child: { type: "leaf", code: issueCodes.DUPLICATE_KEY } });
+                            }
                         }
                     }
                     if (_newSet44 !== undefined) {
@@ -291,9 +293,11 @@ function _slowCollectionRefineChangingItem(value: unknown, options?: {
                     if (_issue55 !== undefined) {
                         _issue34 = addIssue(_issue34, { type: "nest", key: "entries", child: _issue55 });
                     }
-                    if (_newMap56 !== undefined) {
-                        if (_newMap56.size !== _index57) {
-                            _issue34 = addIssue(_issue34, { type: "nest", key: "entries", child: { type: "leaf", code: issueCodes.DUPLICATE_KEY } });
+                    else {
+                        if (_newMap56 !== undefined) {
+                            if (_newMap56.size !== _index57) {
+                                _issue34 = addIssue(_issue34, { type: "nest", key: "entries", child: { type: "leaf", code: issueCodes.DUPLICATE_KEY } });
+                            }
                         }
                     }
                     if (_newMap56 !== undefined) {
@@ -379,9 +383,11 @@ function _slowCollectionRefineChangingItem(value: unknown, options?: {
                 if (_issue43 !== undefined) {
                     _issue34 = addIssue(_issue34, { type: "nest", key: "tags", child: _issue43 });
                 }
-                if (_newSet44 !== undefined) {
-                    if (_newSet44.size !== _index45) {
-                        _issue34 = addIssue(_issue34, { type: "nest", key: "tags", child: { type: "leaf", code: issueCodes.DUPLICATE_KEY } });
+                else {
+                    if (_newSet44 !== undefined) {
+                        if (_newSet44.size !== _index45) {
+                            _issue34 = addIssue(_issue34, { type: "nest", key: "tags", child: { type: "leaf", code: issueCodes.DUPLICATE_KEY } });
+                        }
                     }
                 }
                 if (_newSet44 !== undefined) {
@@ -511,9 +517,11 @@ function _slowCollectionRefineChangingItem(value: unknown, options?: {
                 if (_issue55 !== undefined) {
                     _issue34 = addIssue(_issue34, { type: "nest", key: "entries", child: _issue55 });
                 }
-                if (_newMap56 !== undefined) {
-                    if (_newMap56.size !== _index57) {
-                        _issue34 = addIssue(_issue34, { type: "nest", key: "entries", child: { type: "leaf", code: issueCodes.DUPLICATE_KEY } });
+                else {
+                    if (_newMap56 !== undefined) {
+                        if (_newMap56.size !== _index57) {
+                            _issue34 = addIssue(_issue34, { type: "nest", key: "entries", child: { type: "leaf", code: issueCodes.DUPLICATE_KEY } });
+                        }
                     }
                 }
                 if (_newMap56 !== undefined) {
