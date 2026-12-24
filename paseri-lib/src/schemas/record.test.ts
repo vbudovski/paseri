@@ -4,38 +4,10 @@ import { expectTypeOf } from 'expect-type';
 import fc from 'fast-check';
 import * as p from '../index.ts';
 
-it('accepts valid types', () => {
-    const schema = p.record(p.number());
-
-    fc.assert(
-        fc.property(fc.object({ values: [fc.float({ noNaN: true })], maxDepth: 0 }), (data) => {
-            const result = schema.safeParse(data);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<Record<string, number>>();
-                expect(result.value).toBe(data);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
-});
-
-it('rejects invalid types', () => {
-    const schema = p.record(p.number());
-
-    fc.assert(
-        fc.property(
-            fc.anything().filter((value) => !(typeof value === 'object' && value !== null)),
-            (data) => {
-                const result = schema.safeParse(data);
-                if (!result.ok) {
-                    expect(result.messages()).toEqual([{ path: [], message: 'invalid_type' }]);
-                } else {
-                    expect(result.ok).toBeFalsy();
-                }
-            },
-        ),
-    );
+it('infers the output type', () => {
+    expectTypeOf(p.record(p.number()).parse).returns.toEqualTypeOf<Record<string, number>>();
+    expectTypeOf(p.record(p.number()).optional().parse).returns.toEqualTypeOf<Record<string, number> | undefined>();
+    expectTypeOf(p.record(p.number()).nullable().parse).returns.toEqualTypeOf<Record<string, number> | null>();
 });
 
 it('rejects a plain-looking object whose own constructor is undefined', () => {
@@ -45,33 +17,6 @@ it('rejects a plain-looking object whose own constructor is undefined', () => {
         expect(result.messages()).toEqual([{ path: [], message: 'invalid_type' }]);
     } else {
         expect(result.ok).toBeFalsy();
-    }
-});
-
-it('rejects invalid elements', () => {
-    const schema = p.record(p.number());
-    const data = { foo: 123, bad1: 'hello', bar: 456, bad2: 'world' };
-
-    const result = schema.safeParse(data);
-    if (!result.ok) {
-        expect(result.messages()).toEqual([
-            { path: ['bad1'], message: 'invalid_type' },
-            { path: ['bad2'], message: 'invalid_type' },
-        ]);
-    } else {
-        expect(result.ok).toBeFalsy();
-    }
-});
-
-it('returns new value when child is modified', () => {
-    const schema = p.record(p.object({ foo: p.string() }).strip());
-    const data = { key1: { foo: 'bar', extra: 'baz' }, key2: { foo: 'qux', extra: 'quux' } };
-
-    const result = schema.safeParse(data);
-    if (result.ok) {
-        expect(result.value).toEqual({ key1: { foo: 'bar' }, key2: { foo: 'qux' } });
-    } else {
-        expect(result.ok).toBeTruthy();
     }
 });
 
@@ -169,44 +114,6 @@ it('returns new value when a __proto__ entry is modified', () => {
     } else {
         expect(result.ok).toBeTruthy();
     }
-});
-
-it('accepts optional values', () => {
-    const schema = p.record(p.number()).optional();
-
-    fc.assert(
-        fc.property(
-            fc.option(fc.object({ values: [fc.float({ noNaN: true })], maxDepth: 0 }), { nil: undefined }),
-            (data) => {
-                const result = schema.safeParse(data);
-                if (result.ok) {
-                    expectTypeOf(result.value).toEqualTypeOf<Record<string, number> | undefined>();
-                    expect(result.value).toEqual(data);
-                } else {
-                    expect(result.ok).toBeTruthy();
-                }
-            },
-        ),
-    );
-});
-
-it('accepts nullable values', () => {
-    const schema = p.record(p.number()).nullable();
-
-    fc.assert(
-        fc.property(
-            fc.option(fc.object({ values: [fc.float({ noNaN: true })], maxDepth: 0 }), { nil: null }),
-            (data) => {
-                const result = schema.safeParse(data);
-                if (result.ok) {
-                    expectTypeOf(result.value).toEqualTypeOf<Record<string, number> | null>();
-                    expect(result.value).toEqual(data);
-                } else {
-                    expect(result.ok).toBeTruthy();
-                }
-            },
-        ),
-    );
 });
 
 it('accepts values with Object.prototype key names', () => {

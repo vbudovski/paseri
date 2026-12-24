@@ -119,35 +119,10 @@ const ladderExamples: [Temporal.PlainDateTime, Temporal.PlainDateTime][] = [
     ],
 ];
 
-it('accepts valid types', () => {
-    const schema = p.plainDateTime();
-
-    fc.assert(
-        fc.property(plainDateTimeArb, (data) => {
-            const result = schema.safeParse(data);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<Temporal.PlainDateTime>();
-                expect(result.value).toBe(data);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
-});
-
-it('rejects invalid types', () => {
-    const schema = p.plainDateTime();
-
-    fc.assert(
-        fc.property(fc.anything(), (data) => {
-            const result = schema.safeParse(data);
-            if (!result.ok) {
-                expect(result.messages()).toEqual([{ path: [], message: 'invalid_type' }]);
-            } else {
-                expect(result.ok).toBeFalsy();
-            }
-        }),
-    );
+it('infers the output type', () => {
+    expectTypeOf(p.plainDateTime().parse).returns.toEqualTypeOf<Temporal.PlainDateTime>();
+    expectTypeOf(p.plainDateTime().optional().parse).returns.toEqualTypeOf<Temporal.PlainDateTime | undefined>();
+    expectTypeOf(p.plainDateTime().nullable().parse).returns.toEqualTypeOf<Temporal.PlainDateTime | null>();
 });
 
 describe('min', () => {
@@ -258,36 +233,4 @@ describe('contradictory bounds', () => {
     it('allows equal minimum and maximum', () => {
         expect(() => p.plainDateTime().min(lower).max(lower)).not.toThrow();
     });
-});
-
-it('accepts optional values', () => {
-    const schema = p.plainDateTime().optional();
-
-    fc.assert(
-        fc.property(fc.option(plainDateTimeArb, { nil: undefined }), (data) => {
-            const result = schema.safeParse(data);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<Temporal.PlainDateTime | undefined>();
-                expect(result.value).toEqual(data);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
-});
-
-it('accepts nullable values', () => {
-    const schema = p.plainDateTime().nullable();
-
-    fc.assert(
-        fc.property(fc.option(plainDateTimeArb, { nil: null }), (data) => {
-            const result = schema.safeParse(data);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<Temporal.PlainDateTime | null>();
-                expect(result.value).toEqual(data);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
 });

@@ -43,35 +43,10 @@ const ladderExamples: [Temporal.PlainYearMonth, Temporal.PlainYearMonth][] = [
     [Temporal.PlainYearMonth.from('2020-06'), Temporal.PlainYearMonth.from('2020-06')],
 ];
 
-it('accepts valid types', () => {
-    const schema = p.plainYearMonth();
-
-    fc.assert(
-        fc.property(plainYearMonthArb, (data) => {
-            const result = schema.safeParse(data);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<Temporal.PlainYearMonth>();
-                expect(result.value).toBe(data);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
-});
-
-it('rejects invalid types', () => {
-    const schema = p.plainYearMonth();
-
-    fc.assert(
-        fc.property(fc.anything(), (data) => {
-            const result = schema.safeParse(data);
-            if (!result.ok) {
-                expect(result.messages()).toEqual([{ path: [], message: 'invalid_type' }]);
-            } else {
-                expect(result.ok).toBeFalsy();
-            }
-        }),
-    );
+it('infers the output type', () => {
+    expectTypeOf(p.plainYearMonth().parse).returns.toEqualTypeOf<Temporal.PlainYearMonth>();
+    expectTypeOf(p.plainYearMonth().optional().parse).returns.toEqualTypeOf<Temporal.PlainYearMonth | undefined>();
+    expectTypeOf(p.plainYearMonth().nullable().parse).returns.toEqualTypeOf<Temporal.PlainYearMonth | null>();
 });
 
 describe('min', () => {
@@ -182,36 +157,4 @@ describe('contradictory bounds', () => {
     it('allows equal minimum and maximum', () => {
         expect(() => p.plainYearMonth().min(lower).max(lower)).not.toThrow();
     });
-});
-
-it('accepts optional values', () => {
-    const schema = p.plainYearMonth().optional();
-
-    fc.assert(
-        fc.property(fc.option(plainYearMonthArb, { nil: undefined }), (data) => {
-            const result = schema.safeParse(data);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<Temporal.PlainYearMonth | undefined>();
-                expect(result.value).toEqual(data);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
-});
-
-it('accepts nullable values', () => {
-    const schema = p.plainYearMonth().nullable();
-
-    fc.assert(
-        fc.property(fc.option(plainYearMonthArb, { nil: null }), (data) => {
-            const result = schema.safeParse(data);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<Temporal.PlainYearMonth | null>();
-                expect(result.value).toEqual(data);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
 });

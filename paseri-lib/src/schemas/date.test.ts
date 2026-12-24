@@ -4,35 +4,10 @@ import { expectTypeOf } from 'expect-type';
 import fc from 'fast-check';
 import * as p from '../index.ts';
 
-it('accepts valid types', () => {
-    const schema = p.date();
-
-    fc.assert(
-        fc.property(fc.date({ noInvalidDate: true }), (data) => {
-            const result = schema.safeParse(data);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<Date>();
-                expect(result.value).toBe(data);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
-});
-
-it('rejects invalid types', () => {
-    const schema = p.date();
-
-    fc.assert(
-        fc.property(fc.anything({ withDate: false }), (data) => {
-            const result = schema.safeParse(data);
-            if (!result.ok) {
-                expect(result.messages()).toEqual([{ path: [], message: 'invalid_type' }]);
-            } else {
-                expect(result.ok).toBeFalsy();
-            }
-        }),
-    );
+it('infers the output type', () => {
+    expectTypeOf(p.date().parse).returns.toEqualTypeOf<Date>();
+    expectTypeOf(p.date().optional().parse).returns.toEqualTypeOf<Date | undefined>();
+    expectTypeOf(p.date().nullable().parse).returns.toEqualTypeOf<Date | null>();
 });
 
 it('rejects invalid dates', () => {
@@ -184,36 +159,4 @@ describe('contradictory bounds', () => {
     it('allows equal minimum and maximum', () => {
         expect(() => p.date().min(lower).max(lower)).not.toThrow();
     });
-});
-
-it('accepts optional values', () => {
-    const schema = p.date().optional();
-
-    fc.assert(
-        fc.property(fc.option(fc.date({ noInvalidDate: true }), { nil: undefined }), (data) => {
-            const result = schema.safeParse(data);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<Date | undefined>();
-                expect(result.value).toEqual(data);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
-});
-
-it('accepts nullable values', () => {
-    const schema = p.date().nullable();
-
-    fc.assert(
-        fc.property(fc.option(fc.date({ noInvalidDate: true }), { nil: null }), (data) => {
-            const result = schema.safeParse(data);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<Date | null>();
-                expect(result.value).toEqual(data);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
 });

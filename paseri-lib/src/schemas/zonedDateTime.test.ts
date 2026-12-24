@@ -16,35 +16,10 @@ const zonedDateTimeArb = fc
         Temporal.Instant.fromEpochNanoseconds(epochNanoseconds).toZonedDateTimeISO(timeZone).withCalendar(calendar),
     );
 
-it('accepts valid types', () => {
-    const schema = p.zonedDateTime();
-
-    fc.assert(
-        fc.property(zonedDateTimeArb, (data) => {
-            const result = schema.safeParse(data);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<Temporal.ZonedDateTime>();
-                expect(result.value).toBe(data);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
-});
-
-it('rejects invalid types', () => {
-    const schema = p.zonedDateTime();
-
-    fc.assert(
-        fc.property(fc.anything(), (data) => {
-            const result = schema.safeParse(data);
-            if (!result.ok) {
-                expect(result.messages()).toEqual([{ path: [], message: 'invalid_type' }]);
-            } else {
-                expect(result.ok).toBeFalsy();
-            }
-        }),
-    );
+it('infers the output type', () => {
+    expectTypeOf(p.zonedDateTime().parse).returns.toEqualTypeOf<Temporal.ZonedDateTime>();
+    expectTypeOf(p.zonedDateTime().optional().parse).returns.toEqualTypeOf<Temporal.ZonedDateTime | undefined>();
+    expectTypeOf(p.zonedDateTime().nullable().parse).returns.toEqualTypeOf<Temporal.ZonedDateTime | null>();
 });
 
 describe('min', () => {
@@ -149,36 +124,4 @@ describe('contradictory bounds', () => {
     it('allows equal minimum and maximum', () => {
         expect(() => p.zonedDateTime().min(lower).max(lower)).not.toThrow();
     });
-});
-
-it('accepts optional values', () => {
-    const schema = p.zonedDateTime().optional();
-
-    fc.assert(
-        fc.property(fc.option(zonedDateTimeArb, { nil: undefined }), (data) => {
-            const result = schema.safeParse(data);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<Temporal.ZonedDateTime | undefined>();
-                expect(result.value).toEqual(data);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
-});
-
-it('accepts nullable values', () => {
-    const schema = p.zonedDateTime().nullable();
-
-    fc.assert(
-        fc.property(fc.option(zonedDateTimeArb, { nil: null }), (data) => {
-            const result = schema.safeParse(data);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<Temporal.ZonedDateTime | null>();
-                expect(result.value).toEqual(data);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
 });

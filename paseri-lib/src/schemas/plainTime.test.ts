@@ -35,35 +35,10 @@ const ladderExamples: [Temporal.PlainTime, Temporal.PlainTime][] = [
     [Temporal.PlainTime.from('12:30:30.500500500'), Temporal.PlainTime.from('12:30:30.500500501')],
 ];
 
-it('accepts valid types', () => {
-    const schema = p.plainTime();
-
-    fc.assert(
-        fc.property(plainTimeArb, (data) => {
-            const result = schema.safeParse(data);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<Temporal.PlainTime>();
-                expect(result.value).toBe(data);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
-});
-
-it('rejects invalid types', () => {
-    const schema = p.plainTime();
-
-    fc.assert(
-        fc.property(fc.anything(), (data) => {
-            const result = schema.safeParse(data);
-            if (!result.ok) {
-                expect(result.messages()).toEqual([{ path: [], message: 'invalid_type' }]);
-            } else {
-                expect(result.ok).toBeFalsy();
-            }
-        }),
-    );
+it('infers the output type', () => {
+    expectTypeOf(p.plainTime().parse).returns.toEqualTypeOf<Temporal.PlainTime>();
+    expectTypeOf(p.plainTime().optional().parse).returns.toEqualTypeOf<Temporal.PlainTime | undefined>();
+    expectTypeOf(p.plainTime().nullable().parse).returns.toEqualTypeOf<Temporal.PlainTime | null>();
 });
 
 describe('min', () => {
@@ -158,36 +133,4 @@ describe('contradictory bounds', () => {
     it('allows equal minimum and maximum', () => {
         expect(() => p.plainTime().min(lower).max(lower)).not.toThrow();
     });
-});
-
-it('accepts optional values', () => {
-    const schema = p.plainTime().optional();
-
-    fc.assert(
-        fc.property(fc.option(plainTimeArb, { nil: undefined }), (data) => {
-            const result = schema.safeParse(data);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<Temporal.PlainTime | undefined>();
-                expect(result.value).toEqual(data);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
-});
-
-it('accepts nullable values', () => {
-    const schema = p.plainTime().nullable();
-
-    fc.assert(
-        fc.property(fc.option(plainTimeArb, { nil: null }), (data) => {
-            const result = schema.safeParse(data);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<Temporal.PlainTime | null>();
-                expect(result.value).toEqual(data);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
 });

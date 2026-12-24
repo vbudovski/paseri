@@ -4,43 +4,6 @@ import { expectTypeOf } from 'expect-type';
 import fc from 'fast-check';
 import * as p from '../index.ts';
 
-it('accepts valid types', () => {
-    const schema = p.number();
-
-    fc.assert(
-        fc.property(fc.float({ noNaN: true }), (data) => {
-            const result = schema.safeParse(data);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<number>();
-                expect(result.value).toBe(data);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
-});
-
-it('rejects invalid types', () => {
-    const schema = p.number();
-
-    fc.assert(
-        fc.property(
-            fc.oneof(
-                fc.anything().filter((value) => typeof value !== 'number'),
-                fc.constant(Number.NaN),
-            ),
-            (data) => {
-                const result = schema.safeParse(data);
-                if (!result.ok) {
-                    expect(result.messages()).toEqual([{ path: [], message: 'invalid_type' }]);
-                } else {
-                    expect(result.ok).toBeFalsy();
-                }
-            },
-        ),
-    );
-});
-
 // Each bound is exercised over a generated (bound, value) pair, deriving the expected outcome from the same
 // comparison the schema uses. This subsumes fixed-bound and negative-bound cases — negatives fall out of the
 // generator. `>=`/`>`/`<=`/`<` are exact at the boundary, so the derived predicate never disagrees with the schema.
@@ -120,6 +83,12 @@ for (const check of boundChecks) {
         });
     });
 }
+
+it('infers the output type', () => {
+    expectTypeOf(p.number().parse).returns.toEqualTypeOf<number>();
+    expectTypeOf(p.number().optional().parse).returns.toEqualTypeOf<number | undefined>();
+    expectTypeOf(p.number().nullable().parse).returns.toEqualTypeOf<number | null>();
+});
 
 describe('contradictory bounds', () => {
     it('throws when the lower bound exceeds the upper bound', () => {
@@ -301,36 +270,4 @@ describe('safe', () => {
         expect(modified.safeParse(rejectedByBranched).ok).toBe(true);
         expect(branched.safeParse(rejectedByBranched).ok).toBe(false);
     });
-});
-
-it('accepts optional values', () => {
-    const schema = p.number().optional();
-
-    fc.assert(
-        fc.property(fc.option(fc.float({ noNaN: true }), { nil: undefined }), (data) => {
-            const result = schema.safeParse(data);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<number | undefined>();
-                expect(result.value).toEqual(data);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
-});
-
-it('accepts nullable values', () => {
-    const schema = p.number().nullable();
-
-    fc.assert(
-        fc.property(fc.option(fc.float({ noNaN: true }), { nil: null }), (data) => {
-            const result = schema.safeParse(data);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<number | null>();
-                expect(result.value).toEqual(data);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
 });

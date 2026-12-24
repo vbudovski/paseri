@@ -1,13 +1,14 @@
-// Wraps Schema.prototype.safeParse and Schema.prototype.is so every call also runs the AOT-compiled entry and asserts
+// Wraps `safeParse`, `parse` and `is` of Schema.prototype so every call also runs the AOT-compiled entry and asserts
 // the two results match. Skips schemas that can't AOT-compile (no validator means no parity check); other compile/eval
 // failures surface as test errors.
 
-import { Schema } from '@paseri/paseri';
+import { PaseriError, Schema } from '@paseri/paseri';
 import type { IR, IRGraph } from '@paseri/paseri/introspect';
 import '@paseri/paseri/introspect';
 import ts from '@typescript/typescript6';
 import { blankSourceFile } from 'ts-blank-space';
 import { ResolutionError } from './resolver.ts';
+import { durationUnits } from './state.ts';
 import { toSource } from './toSource.ts';
 
 // Pre-warmed module cache populated at aot-shadow load time via top-level `await`, so subsequent compiles look up
@@ -185,14 +186,22 @@ function stripModuleSyntax(source: string, sourceFile: ts.SourceFile): string {
 /**
  * Structural cache key for a graph. `toSource` is a pure function of the graph, so equal keys mean byte-identical
  * modules that can share one compile — and `JSON.stringify` is far cheaper than deriving the key from `toSource`
- * output. bigint and the numbers JSON can't hold (NaN, ±Infinity, -0) get a tagged encoding. Returns `null` when the
- * graph holds a value JSON can't represent faithfully (symbol/function/`undefined`, or a `Set`/`Map`/`RegExp` default
- * that stringifies to `{}` and so collides with any other of its kind) so the caller compiles per instance rather
- * than risk a key collision.
+ * output. bigint, dates, Temporal values and the numbers JSON can't hold (NaN, ±Infinity, -0) get a tagged encoding.
+ * Returns `null` when the graph holds a value JSON can't represent faithfully (symbol/function/`undefined`, or a
+ * `Set`/`Map`/`RegExp` default that stringifies to `{}` and so collides with any other of its kind) so the caller
+ * compiles per instance rather than risk a key collision.
  */
 function irCacheKey(graph: IRGraph): string | null {
     let faithful = true;
-    const key = JSON.stringify(graph, (_key, value) => {
+    const key = JSON.stringify(graph, function (this: Record<string, unknown>, name, value) {
+        // `value` is already the text of a date or Temporal value.
+        const original = this[name];
+        if (original instanceof Temporal.Duration) {
+            return `duration@:${durationUnits.map((unit) => original[unit])}`;
+        }
+        if (typeof value === 'string' && typeof original === 'object') {
+            return `${Object.prototype.toString.call(original)}@:${value}`;
+        }
         if (typeof value === 'bigint') {
             return `bigint@:${value}`;
         }
@@ -363,6 +372,18 @@ function deepEqual(a: unknown, b: unknown): boolean {
             return deepEqual(key, otherKey) && deepEqual(value, otherValue);
         });
     }
+    // Dates and Temporal values hold their content in internal slots, not in keys.
+    if (a instanceof Date || b instanceof Date) {
+        return a instanceof Date && b instanceof Date && Object.is(a.getTime(), b.getTime());
+    }
+    const [aTag, bTag] = [Object.prototype.toString.call(a), Object.prototype.toString.call(b)];
+    if (aTag.startsWith('[object Temporal.') || bTag.startsWith('[object Temporal.')) {
+        if (a instanceof Temporal.Duration && b instanceof Temporal.Duration) {
+            // 1000 milliseconds and 1 second have the same text.
+            return durationUnits.every((unit) => a[unit] === b[unit]);
+        }
+        return aTag === bTag && String(a) === String(b);
+    }
     const aRecord = a as Record<string, unknown>;
     const bRecord = b as Record<string, unknown>;
     const aKeys = Object.keys(aRecord);
@@ -370,7 +391,7 @@ function deepEqual(a: unknown, b: unknown): boolean {
     if (aKeys.length !== bKeys.length) {
         return false;
     }
-    return aKeys.every((key) => deepEqual(aRecord[key], bRecord[key]));
+    return aKeys.every((key) => Object.hasOwn(bRecord, key) && deepEqual(aRecord[key], bRecord[key]));
 }
 
 // Sibling error order is NOT part of paseri's contract: the issue tree's `join` shape only reflects the order issues
@@ -472,61 +493,51 @@ function assertParity(
     }
 }
 
-function withParity(
-    schema: Schema<unknown>,
-    value: unknown,
-    options: Parameters<Schema<unknown>['safeParse']>[1],
-    runtimeResult: ReturnType<Schema<unknown>['safeParse']>,
-): ReturnType<Schema<unknown>['safeParse']> {
+type ParseOptions = Parameters<Schema<unknown>['safeParse']>[1];
+type Entry = (value: unknown, options?: ParseOptions) => unknown;
+/** Runs the runtime entry and the compiled one, and throws if they differ. */
+type Shadow = (schema: Schema<unknown>, runtime: Entry, value: unknown, options?: ParseOptions) => unknown;
+
+const shadowSafeParse: Shadow = (schema, runtime, value, options) => {
+    const runtimeResult = runtime(value, options);
     const compiled = compileSync(schema);
     if (compiled !== null) {
-        const aotResult = compiled(value, options);
-        assertParity(schema, runtimeResult as ParityParseResult, aotResult, value);
+        assertParity(schema, runtimeResult as ParityParseResult, compiled(value, options), value);
     }
     return runtimeResult;
-}
-
-// `safeParse` is a getter returning a function bound to its schema, so the wrapper replaces the getter. Wrappers are
-// cached per schema, so the patched getter keeps returning the same function, as the runtime one does. Read from
-// anything but a schema (the prototype, a spy library's descriptor), the runtime getter returns one function that
-// takes `this` at call time, and the wrapper does the same.
-const runtimeSafeParseGetter = Object.getOwnPropertyDescriptor(Schema.prototype, 'safeParse')?.get;
-if (runtimeSafeParseGetter === undefined) {
-    throw new Error('aot-shadow expects Schema.prototype.safeParse to be a getter');
-}
-const unboundRuntimeSafeParse: Schema<unknown>['safeParse'] = runtimeSafeParseGetter.call(Schema.prototype);
-const unboundShadowedSafeParse = function (
-    this: Schema<unknown>,
-    value: unknown,
-    options?: Parameters<Schema<unknown>['safeParse']>[1],
-): ReturnType<Schema<unknown>['safeParse']> {
-    return withParity(this, value, options, unboundRuntimeSafeParse.call(this, value, options));
 };
-const shadowedSafeParse = new WeakMap<object, Schema<unknown>['safeParse']>();
-Object.defineProperty(Schema.prototype, 'safeParse', {
-    configurable: true,
-    get(this: Schema<unknown>): Schema<unknown>['safeParse'] {
-        const cached = shadowedSafeParse.get(this);
-        if (cached !== undefined) {
-            return cached;
-        }
-        const runtimeSafeParse: Schema<unknown>['safeParse'] = runtimeSafeParseGetter.call(this);
-        if (runtimeSafeParse === unboundRuntimeSafeParse) {
-            return unboundShadowedSafeParse;
-        }
-        const shadowed: Schema<unknown>['safeParse'] = (value, options) =>
-            withParity(this, value, options, runtimeSafeParse(value, options));
-        shadowedSafeParse.set(this, shadowed);
-        return shadowed;
-    },
-});
 
-function withIsParity(
-    schema: Schema<unknown>,
+/** Calls a throwing `parse`. An error that is not about the value, such as a bad `maxDepth`, is still thrown. */
+function parseResult(
+    parse: Entry,
     value: unknown,
-    options: Parameters<Schema<unknown>['is']>[1],
-    runtimeResult: boolean,
-): boolean {
+    options?: ParseOptions,
+): ParityParseResult & { error?: PaseriError } {
+    try {
+        return { ok: true, value: parse(value, options) };
+    } catch (error) {
+        if (error instanceof PaseriError) {
+            // `_issue` is private. The messages do not have every property of an issue.
+            return { ok: false, issue: (error as unknown as { _issue: unknown })._issue, error };
+        }
+        throw error;
+    }
+}
+
+const shadowParse: Shadow = (schema, runtime, value, options) => {
+    const runtimeResult = parseResult(runtime, value, options);
+    const compiled = compileThrowingSync(schema);
+    if (compiled !== null) {
+        assertParity(schema, runtimeResult, parseResult(compiled, value, options), value);
+    }
+    if (runtimeResult.ok) {
+        return runtimeResult.value;
+    }
+    throw runtimeResult.error;
+};
+
+const shadowIs: Shadow = (schema, runtime, value, options) => {
+    const runtimeResult = runtime(value, options);
     const compiled = compileIsSync(schema);
     if (compiled !== null) {
         const aotResult = compiled(value, options);
@@ -535,40 +546,44 @@ function withIsParity(
         }
     }
     return runtimeResult;
+};
+
+// Each entry is a getter returning a function bound to its schema, so the wrapper replaces the getter. Wrappers are
+// cached per schema, so the patched getter keeps returning the same function, as the runtime one does. Read from
+// anything but a schema (the prototype, a spy library's descriptor), the runtime getter returns one function that
+// takes `this` at call time, and the wrapper does the same.
+function shadowEntry(name: 'safeParse' | 'parse' | 'is', shadow: Shadow): void {
+    const descriptor = Object.getOwnPropertyDescriptor(Schema.prototype, name);
+    const runtimeGetter = descriptor?.get;
+    if (runtimeGetter === undefined) {
+        throw new Error(`aot-shadow expects Schema.prototype.${name} to be a getter`);
+    }
+    const unboundRuntime: Entry = runtimeGetter.call(Schema.prototype);
+    const unboundShadowed = function (this: Schema<unknown>, value: unknown, options?: ParseOptions): unknown {
+        return shadow(this, unboundRuntime.bind(this), value, options);
+    };
+    const shadowedEntries = new WeakMap<object, Entry>();
+    Object.defineProperty(Schema.prototype, name, {
+        ...descriptor,
+        get(this: Schema<unknown>): Entry {
+            const cached = shadowedEntries.get(this);
+            if (cached !== undefined) {
+                return cached;
+            }
+            const runtime: Entry = runtimeGetter.call(this);
+            if (runtime === unboundRuntime) {
+                return unboundShadowed;
+            }
+            const shadowed: Entry = (value, options) => shadow(this, runtime, value, options);
+            shadowedEntries.set(this, shadowed);
+            return shadowed;
+        },
+    });
 }
 
-// Patched like `safeParse` above: one cached wrapper per schema, and one wrapper taking `this` at call time for any
-// other receiver.
-const runtimeIsGetter = Object.getOwnPropertyDescriptor(Schema.prototype, 'is')?.get;
-if (runtimeIsGetter === undefined) {
-    throw new Error('aot-shadow expects Schema.prototype.is to be a getter');
-}
-const unboundRuntimeIs: Schema<unknown>['is'] = runtimeIsGetter.call(Schema.prototype);
-const unboundShadowedIs = function (
-    this: Schema<unknown>,
-    value: unknown,
-    options?: Parameters<Schema<unknown>['is']>[1],
-): boolean {
-    return withIsParity(this, value, options, unboundRuntimeIs.call(this, value, options));
-};
-const shadowedIs = new WeakMap<object, Schema<unknown>['is']>();
-Object.defineProperty(Schema.prototype, 'is', {
-    configurable: true,
-    get(this: Schema<unknown>): Schema<unknown>['is'] {
-        const cached = shadowedIs.get(this);
-        if (cached !== undefined) {
-            return cached;
-        }
-        const runtimeIs: Schema<unknown>['is'] = runtimeIsGetter.call(this);
-        if (runtimeIs === unboundRuntimeIs) {
-            return unboundShadowedIs;
-        }
-        const shadowed: Schema<unknown>['is'] = (value, options) =>
-            withIsParity(this, value, options, runtimeIs(value, options));
-        shadowedIs.set(this, shadowed);
-        return shadowed;
-    },
-});
+shadowEntry('safeParse', shadowSafeParse);
+shadowEntry('parse', shadowParse);
+shadowEntry('is', shadowIs);
 
 // Exposed for tests that must invoke the AOT validator directly — e.g. asserting it throws on an invalid maxDepth,
 // which the patched safeParse above can't show because the runtime call throws first.
