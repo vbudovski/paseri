@@ -1,5 +1,32 @@
 # @paseri/compiler
 
+## 0.9.1
+
+### Patch Changes
+
+- 8d62450: Compiled `.strip()` objects with a union of `.strip()` and strict objects as a field are about 4 to 8 times faster on input with unrecognised keys.
+- f1e9f99: Compiled schemas no longer run a `refine` or `chain` callback twice for one value. It happened mostly on invalid input, and in `is` on a union. For schemas with callbacks, invalid input is about 10-50% faster, and valid input runs from about 6% faster to 7% slower.
+- 6812051: In compiled schemas, `is` is faster on schemas that can change the value, for example a schema with a default or a `.strip()` object. On valid input, it is:
+  - up to about 2 times faster under `refine` or `chain`
+  - about 19 times faster for a set whose elements have a default
+  - about 5 times faster for a map whose keys have a default
+
+  Under `refine` or `chain`, a large collection is slower if a default changes an item and only the last items are invalid. An array or a map takes about 4.5 times as long, and a set 12 times.
+- 8d62450: These schemas now compile to valid code that passes type checking:
+  - a number with a negative bound inside an object, array or other container, for example `p.number().gte(-90)`. Before, the compiler threw `Debug Failure`.
+  - `p.enum()` and `p.literal()` with `Infinity` or `-Infinity`
+  - a union with `p.unknown()`, for example `p.union(p.object({ a: p.string() }), p.unknown())`
+  - a union inside `.optional()` inside another union, if a member can change the value
+  - an object or tuple with a required `p.never()`, inside a union or beside a `.default()`
+  - a union whose members differ by a field named `constructor`, `toString` or `valueOf`
+- 9471949: Compiled schemas now parse `.strip()` objects in arrays, tuples, records, sets, maps and unions faster. Input with unrecognised keys is about 10-80% faster, depending on the container; input without them is about 5-20% faster in arrays, tuples and unions.
+- 8d62450: Compiled schemas now give the right result in these cases:
+  - Sets and maps no longer keep the unrecognised keys of a `.strip()` object when a default fills one of its fields.
+  - Sets and maps no longer report an extra `duplicate_key` issue after an element or entry fails.
+  - Sets and maps no longer reject valid items of a union of tagged objects, if an object has a `.refine()` and either `.strip()` or a default.
+  - Unions no longer skip a matching `.strip()` object if the input has unrecognised keys.
+  - A `p.duration()` default keeps its units. Before, 1000 milliseconds became 1 second.
+
 ## 0.9.0
 
 ### Minor Changes
