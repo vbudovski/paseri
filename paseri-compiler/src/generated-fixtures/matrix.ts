@@ -83,6 +83,16 @@ const MATRIX: readonly MatrixEntry[] = [
     // The shape check matches NaN with `Number.isNaN`, so `is` needs no slow body.
     { name: 'UnionNanLiteral', schema: p.union(p.literal(Number.NaN as never), p.literal('a')) },
     {
+        name: 'UnionStripContainers',
+        schema: p.union(p.array(p.object({ id: p.number() }).strip()), p.array(p.string())),
+    },
+    {
+        name: 'ObjectUnionStripContainers',
+        schema: p.object({
+            items: p.union(p.array(p.object({ id: p.number() }).strip()), p.array(p.string())),
+        }),
+    },
+    {
         // A refined member must not disable discriminator dispatch; type-checks the refine-in-dispatch emit.
         name: 'UnionDiscriminatedRefine',
         schema: p.union(
@@ -187,6 +197,17 @@ const MATRIX: readonly MatrixEntry[] = [
                     p.object({ code: p.string(), active: p.boolean() }).strip(),
                 ),
                 total: p.number(),
+            })
+            .strip(),
+    },
+    {
+        name: 'ObjectStripMixedUnion',
+        schema: p
+            .object({
+                choice: p.union(
+                    p.object({ id: p.number() }).strip(),
+                    p.object({ code: p.string(), nested: p.object({ active: p.boolean() }) }),
+                ),
             })
             .strip(),
     },

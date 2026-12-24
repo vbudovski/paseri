@@ -64,7 +64,7 @@ What it measures:
 
 ### Groups
 
-There are 616 cases. A target is `runtime` (the schema's own methods) or `compiled` (the module `@paseri/compiler`
+There are 686 cases. A target is `runtime` (the schema's own methods) or `compiled` (the module `@paseri/compiler`
 generates). Entry points are `safeParse`, `parse`, `is` and `standard` (`~standard.validate`). The scenario of the
 retired `standard-schema.bench.ts` runs as the `standard` entry point on `object/strict-flat`, with that case's
 `{ id, name, active }` schema.
@@ -77,9 +77,9 @@ retired `standard-schema.bench.ts` runs as the `standard` entry point on `object
 | `record`       | 12    | a record of numbers                                                                                                 |
 | `set`          | 66    | strings, bare or in a refined strip object; objects with a default and a refine; defaulted numbers, bare or refined |
 | `map`          | 52    | strings to numbers, bare or in a refined strip object; defaulted keys, bare or refined                              |
-| `union`        | 24    | a discriminated union, a regular union of objects and a union of ten string literals                                |
+| `union`        | 74    | discriminated, regular and all-literal unions; five unions with strip members                                       |
 | `lazy`         | 18    | a tree nested 200 deep; a category tree                                                                             |
-| `strip`        | 116   | strip objects inside arrays, tuples, records, sets, maps, a union and a lazy tree                                   |
+| `strip`        | 136   | strip objects inside arrays, tuples, records, sets, maps, unions and a lazy tree                                    |
 | `string`       | 74    | one per string validator (17)                                                                                       |
 | `number`       | 34    | `finite`, `gt`, `gte`, `int`, `lt`, `lte`, `safe`                                                                   |
 | `bigint`       | 22    | `gt`, `gte`, `lt`, `lte`                                                                                            |

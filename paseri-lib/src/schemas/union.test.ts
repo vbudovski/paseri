@@ -231,6 +231,78 @@ it("applies an earlier member's default rather than matching a later member", ()
     }
 });
 
+it('strips inside the first matching container when a later one also accepts the unrecognised keys', () => {
+    const union = p.union(p.array(p.object({ foo: p.number() }).strip()), p.array(p.record(p.number())));
+    const cases = [
+        [[{ foo: 1, bar: 2 }], [{ foo: 1 }]],
+        [
+            [{ foo: 1 }, { foo: 1, bar: 2 }],
+            [{ foo: 1 }, { foo: 1 }],
+        ],
+        [[{ bar: 2 }], [{ bar: 2 }]],
+        [
+            [{ foo: 1, bar: 2 }, { bar: 2 }],
+            [{ foo: 1, bar: 2 }, { bar: 2 }],
+        ],
+    ];
+    for (const [input, expected] of cases) {
+        const result = union.safeParse(input);
+        expect(result.ok && result.value).toEqual(expected);
+        const nested = p.object({ field: union }).safeParse({ field: input });
+        expect(nested.ok && nested.value).toEqual({ field: expected });
+    }
+});
+
+it('strips with a later member when an earlier strict one rejects the unknown keys', () => {
+    const strict = p.object({ a: p.number(), nested: p.object({ b: p.number() }) });
+    const strip = p.object({ a: p.number() }).strip();
+    const schema = p.object({ item: p.union(strict, strip) }).strip();
+
+    for (const [item, expected] of [
+        [
+            { a: 1, nested: { b: 1 } },
+            { a: 1, nested: { b: 1 } },
+        ],
+        [{ a: 1, nested: { b: 1 }, x: 1 }, { a: 1 }],
+        [{ a: 1, nested: { b: 1, x: 1 } }, { a: 1 }],
+    ]) {
+        const result = schema.safeParse({ item, y: 1 });
+        expect(result.ok).toBe(true);
+        if (result.ok) {
+            expect(result.value).toStrictEqual({ item: expected });
+        }
+    }
+});
+
+describe('strip object inside a container, before a member of another kind that also matches', () => {
+    const inner = p.object({ a: p.number() }).strip();
+    const extras = { a: 1, x: 1 };
+    const stripped = { a: 1 };
+
+    for (const [name, first, later, input, expected] of [
+        ['record', p.record(inner), p.object({ k: p.unknown() }), { k: extras }, { k: stripped }],
+        ['tuple', p.tuple(inner), p.array(p.unknown()), [extras], [stripped]],
+        ['array', p.array(inner), p.tuple(p.unknown()), [extras], [stripped]],
+        ['array before unknown', p.array(inner), p.unknown(), [extras], [stripped]],
+        ['union before unknown', p.union(inner, p.string()), p.unknown(), extras, stripped],
+    ] as const) {
+        it(`strips the unknown keys: ${name}`, () => {
+            const schema = p.union(first, later);
+            for (const [wrapped, value, output] of [
+                [schema, input, expected],
+                [p.object({ item: schema }), { item: input }, { item: expected }],
+                [p.object({ item: schema }).strip(), { item: input }, { item: expected }],
+            ] as const) {
+                const result = wrapped.safeParse(value);
+                expect(result.ok).toBe(true);
+                if (result.ok) {
+                    expect(result.value).toStrictEqual(output);
+                }
+            }
+        });
+    }
+});
+
 describe('strip member before one the input matches exactly', () => {
     const exact = p.object({ b: p.number() });
     const extras = { a: 1, x: 1 };
@@ -280,6 +352,48 @@ describe('strip member before one the input matches exactly', () => {
                 }
             }
         });
+    }
+});
+
+describe('strip member that accepts a container subclass, before one that drops a field', () => {
+    class TaggedSet<T> extends Set<T> {}
+    class TaggedMap<K, V> extends Map<K, V> {}
+    class TaggedArray<T> extends Array<T> {}
+    const inner = p.object({ x: p.string() }).strip();
+    const cases: [string, p.Schema<unknown>, unknown][] = [
+        ['set', p.set(inner), new TaggedSet([{ x: 'a' }])],
+        ['map', p.map(p.string(), inner), new TaggedMap([['key', { x: 'a' }]])],
+        ['tuple', p.tuple(inner), TaggedArray.of({ x: 'a' })],
+    ];
+
+    for (const [name, container, input] of cases) {
+        it(`keeps the fields of the first member: ${name}`, () => {
+            const first = p.object({ items: container, count: p.number() }).strip();
+            const later = p.object({ items: p.unknown() }).strip();
+            for (const union of [p.union(first, later), p.union(first, later, p.object({ other: p.number() }))]) {
+                const result = p
+                    .object({ field: union })
+                    .strip()
+                    .safeParse({ field: { items: input, count: 1 } });
+                expect(result.ok).toBe(true);
+                if (result.ok) {
+                    expect(result.value.field).toHaveProperty('count', 1);
+                }
+            }
+        });
+    }
+});
+
+it('keeps a non-enumerable field when a member after a nested union matches', () => {
+    const nested = p.union(p.object({ radius: p.number() }).strip(), p.object({ side: p.number() }).strip());
+    const label = p.object({ text: p.unknown().optional(), note: p.null().optional() }).strip();
+    const schema = p.object({ item: p.union(nested, label) }).strip();
+    const item = Object.defineProperty({ note: null }, 'text', { value: 'a', enumerable: false });
+
+    const result = schema.safeParse({ item });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+        expect(result.value.item).toHaveProperty('text', 'a');
     }
 });
 

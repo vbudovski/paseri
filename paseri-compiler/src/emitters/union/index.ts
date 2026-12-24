@@ -26,7 +26,7 @@ import { containsCallback } from '../../reject-support.ts';
 import { freshIdentifier, type RejectSink, type Sink, type State } from '../../state.ts';
 import { emitValidation } from '../../toSource.ts';
 import { emitEnum } from '../enum.ts';
-import { tryUnionShape } from '../object/shape.ts';
+import { competesWithLaterMember, containsReachable, shapeHidesStrip, tryUnionShape } from '../object/shape.ts';
 import { emitDiscriminatedUnion, findDiscriminator } from './discriminator.ts';
 
 const { factory } = ts;
@@ -57,7 +57,18 @@ function tryEmitLiteralSet(
 
 /** The shape of the leading members. If it matches, the slower form that allocates issues does not run. */
 function tryBuildShapePreCheck(ir: UnionIR, valueExpression: ts.Expression, state: State): ts.Expression | undefined {
-    return containsCallback(ir, state) ? undefined : tryUnionShape(ir, valueExpression, state)?.shape;
+    if (containsCallback(ir, state)) {
+        return undefined;
+    }
+    // The check of a recursive member visits the full value below it, and this code runs again at each level.
+    const isRecursive = (node: IR) => node.kind === 'ref' && state.cyclicNames.has(node.name);
+    const repeatsPerLevel = ir.members.some(
+        (member, index) =>
+            shapeHidesStrip(member, state) &&
+            competesWithLaterMember(ir, index, state) &&
+            containsReachable(member, isRecursive, state, new Set()),
+    );
+    return repeatsPerLevel ? undefined : tryUnionShape(ir, valueExpression, state)?.shape;
 }
 
 /**

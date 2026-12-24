@@ -54,6 +54,9 @@ import {
     type StrictLevel,
 } from './common.ts';
 import {
+    anyOf,
+    competesWithLaterMember,
+    containsReachable,
     containsReachableDefault,
     emitExtrasHelper,
     emitShapeHelper,
@@ -66,6 +69,7 @@ import {
     shapeMatchesUndefined,
     tryShape,
     tryShapeSelfContained,
+    tryVerdictShape,
     withShapeAttempt,
 } from './shape.ts';
 
@@ -172,47 +176,68 @@ function tryEmitUnionShapeEntryBody(
         }
     }
     const marksBefore = state.shapeInexactMarks;
-    const prefixPlans: MemberPlan[] = [];
+    const prefixPlans: (MemberPlan & { readonly tellsExtrasApart: boolean })[] = [];
     let sawCutoff = false;
-    for (const member of ir.members) {
+    let sawHiddenStrip = false;
+    for (const [index, member] of ir.members.entries()) {
         // Check for defaults BEFORE generating the member's shape: a default-containing member never participates
         // in the sequential form, and generating its shape first would hoist helpers that go dead when it's cut.
         if (containsReachableDefault(member, state, new Set())) {
             sawCutoff = true;
             break;
         }
+        const hidesStrip = shapeHidesStrip(member, state) && competesWithLaterMember(ir, index, state);
         const plan = withShapeAttempt(state, () => {
+            const verdict = hidesStrip ? tryVerdictShape(member, valueExpression, state) : undefined;
+            if (verdict !== undefined) {
+                return { shape: verdict, strictLevels: [], tellsExtrasApart: true };
+            }
             const memberStrictLevels: StrictLevel[] = [];
             const memberShape = tryShape(member, valueExpression, memberStrictLevels, state);
             if (memberShape === undefined) {
                 return undefined;
             }
-            return { shape: memberShape, strictLevels: memberStrictLevels };
+            return { shape: memberShape, strictLevels: memberStrictLevels, tellsExtrasApart: false };
         });
         if (plan === undefined) {
             sawCutoff = true;
             break;
         }
         prefixPlans.push(plan);
-        if (member !== ir.members.at(-1) && shapeHidesStrip(member, state)) {
-            sawCutoff = true;
-            break;
+        if (hidesStrip) {
+            sawHiddenStrip = true;
+            if (!plan.tellsExtrasApart) {
+                sawCutoff = true;
+                break;
+            }
         }
     }
-    if (prefixPlans.length === 0 || (!sawCutoff && prefixPlans.every((plan) => plan.strictLevels.length === 0))) {
+    if (
+        prefixPlans.length === 0 ||
+        (!sawCutoff && !sawHiddenStrip && prefixPlans.every((plan) => plan.strictLevels.length === 0))
+    ) {
         state.shapeInexactMarks = marksBefore;
         return undefined;
     }
     // Members past a cutoff are left to the slow call, and a member whose shape matches but whose extras check fails
     // goes to the slow call without trying the later members the validator would still try.
-    if (sawCutoff || prefixPlans.slice(0, -1).some((plan) => plan.strictLevels.length > 0)) {
+    if (sawCutoff || sawHiddenStrip || prefixPlans.slice(0, -1).some((plan) => plan.strictLevels.length > 0)) {
         markShapeInexact(state);
     }
     const successReturn = unchangedSuccessReturn(success, valueExpression);
     const memberBlocks: ts.Statement[] = [];
     for (const plan of prefixPlans) {
         const successStatements = buildSuccessWithExtrasCheck(plan.strictLevels, successReturn, slowCall, state);
-        memberBlocks.push(ifStatement(plan.shape, successStatements));
+        if (!plan.tellsExtrasApart) {
+            memberBlocks.push(ifStatement(plan.shape, successStatements));
+            continue;
+        }
+        const verdict = freshIdentifier(state, 'verdict');
+        memberBlocks.push(
+            constStatement(verdict, undefined, plan.shape),
+            ifStatement(verdict, successStatements),
+            ifStatement(equals(verdict, undefinedExpression), [slowCall]),
+        );
     }
     return [...memberBlocks, slowCall];
 }
@@ -1091,6 +1116,44 @@ function tryEmitInlineArrayStrip(
     };
 }
 
+interface StripMemberShape {
+    /** True if the member accepts the value and it can be rebuilt here. */
+    readonly shape: ts.Expression;
+    /** Whether `shape` is undefined for a value that the member accepts but that cannot be rebuilt here. */
+    readonly tellsExtrasApart: boolean;
+}
+
+/** Whether a rebuild of `ir` reaches a container that a subclass can stand in for (see `hasPlainConstructor`). */
+function rebuildsPlainContainer(ir: IR, state: State): boolean {
+    const matches = (node: IR) => node.kind === 'set' || node.kind === 'map' || node.kind === 'tuple';
+    return needsStripReconstruct(ir) && containsReachable(ir, matches, state, new Set());
+}
+
+/** The shapes of each member. Undefined if a member has none. */
+function stripUnionMemberShapes(
+    ir: Extract<FieldIR, { kind: 'union' }>,
+    valueExpression: ts.Expression,
+    state: State,
+): StripMemberShape[] | undefined {
+    const memberShapes: StripMemberShape[] = [];
+    for (const [index, member] of ir.members.entries()) {
+        const marksBefore = state.shapeInexactMarks;
+        state.reconstructingStrip = true;
+        const verdict = tryVerdictShape(member, valueExpression, state);
+        state.reconstructingStrip = true;
+        const shape = verdict ?? tryShapeSelfContained(member, valueExpression, state);
+        state.reconstructingStrip = false;
+        const inexact = state.shapeInexactMarks !== marksBefore || rebuildsPlainContainer(member, state);
+        const tellsExtrasApart = inexact && competesWithLaterMember(ir, index, state);
+        if (shape === undefined || (tellsExtrasApart && verdict === undefined)) {
+            return undefined;
+        }
+        memberShapes.push({ shape, tellsExtrasApart });
+    }
+
+    return memberShapes;
+}
+
 /**
  * Statement-form union validation and stripping for a required union field with reconstructable members. Members are
  * tested in order with reconstruction active, so strip members accept extras and the first matching member is rebuilt.
@@ -1110,38 +1173,33 @@ function tryEmitInlineUnionStrip(
     if (fieldIR.members.some((member) => containsReachableDefault(member, state, new Set()))) {
         return undefined;
     }
-    const memberShapes: ts.Expression[] = [];
-    for (const member of fieldIR.members) {
-        const levels: StrictLevel[] = [];
-        const marksBefore = state.shapeInexactMarks;
-        state.reconstructingStrip = true;
-        const shape = tryShape(member, fieldLocal, levels, state);
-        state.reconstructingStrip = false;
-        if (shape === undefined || levels.length > 0) {
-            return undefined;
-        }
-        // If a shape fails a value that its member accepts, a later member can take the value.
-        const competes = fieldIR.discriminator === undefined && member !== fieldIR.members.at(-1);
-        if (competes && state.shapeInexactMarks !== marksBefore) {
-            return undefined;
-        }
-        memberShapes.push(shape);
+    const memberShapes = withShapeAttempt(state, () => stripUnionMemberShapes(fieldIR, fieldLocal, state));
+    if (memberShapes === undefined) {
+        return undefined;
     }
-    if (success === 'boolean') {
-        let test: ts.Expression = memberShapes[0];
-        for (let index = 1; index < memberShapes.length; index++) {
-            test = binary(test, ts.SyntaxKind.BarBarToken, memberShapes[index]);
-        }
-        return { statements: [ifStatement(not(test), [slowCall])] };
+    if (success === 'boolean' && !memberShapes.some(({ tellsExtrasApart }) => tellsExtrasApart)) {
+        return { statements: [ifStatement(not(anyOf(memberShapes.map(({ shape }) => shape))), [slowCall])] };
     }
     const outputLocal = freshIdentifier(state, 'fieldOut');
     let chain: ts.Statement = slowCall;
-    for (let index = fieldIR.members.length - 1; index >= 0; index--) {
-        chain = ts.factory.createIfStatement(
-            memberShapes[index],
-            block([assign(outputLocal, reconstructStripValue(fieldIR.members[index], fieldLocal, state))]),
-            chain,
-        );
+    for (const [index, { shape, tellsExtrasApart }] of [...memberShapes.entries()].reverse()) {
+        const onMatch =
+            success === 'boolean'
+                ? []
+                : [assign(outputLocal, reconstructStripValue(fieldIR.members[index], fieldLocal, state))];
+        if (!tellsExtrasApart) {
+            chain = ts.factory.createIfStatement(shape, block(onMatch), chain);
+            continue;
+        }
+        const verdict = freshIdentifier(state, 'verdict');
+        const onMismatch = ts.factory.createIfStatement(equals(verdict, undefinedExpression), block([slowCall]), chain);
+        chain = block([
+            constStatement(verdict, undefined, shape),
+            ts.factory.createIfStatement(verdict, block(onMatch), onMismatch),
+        ]);
+    }
+    if (success === 'boolean') {
+        return { statements: [chain] };
     }
     return {
         statements: [

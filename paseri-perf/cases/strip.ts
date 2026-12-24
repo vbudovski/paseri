@@ -132,17 +132,19 @@ function stripOrder(contents: p.Schema<unknown>): p.Schema<unknown> {
         .strip();
 }
 
+function setting<OutputType>(value: p.Schema<OutputType>) {
+    return p.object({
+        key: p.string(),
+        label: p.string(),
+        description: p.string(),
+        editable: p.boolean(),
+        updatedAt: p.string(),
+        value,
+    });
+}
+
 function stripSetting(value: p.Schema<unknown>): p.Schema<unknown> {
-    return p
-        .object({
-            key: p.string(),
-            label: p.string(),
-            description: p.string(),
-            editable: p.boolean(),
-            updatedAt: p.string(),
-            value,
-        })
-        .strip();
+    return setting(value).strip();
 }
 
 const definitions: readonly SchemaDefinition[] = [
@@ -604,6 +606,72 @@ const definitions: readonly SchemaDefinition[] = [
                     value: null,
                 },
             },
+        },
+    },
+    {
+        group: 'strip',
+        name: 'mixed-union',
+        matrix: 'extra-keys',
+        schema: () => stripOrder(p.union(stripSetting(p.boolean()), setting(p.string()))),
+        inputs: {
+            valid: {
+                id: 1042,
+                reference: 'ORD-1042',
+                currency: 'AUD',
+                total: 821.15,
+                paid: true,
+                contents: {
+                    key: 'notifications',
+                    label: 'Notifications',
+                    description: 'Send email when an order ships',
+                    editable: true,
+                    updatedAt: '2026-12-17T09:30:00Z',
+                    value: true,
+                },
+            },
+            extraKeys: {
+                id: 1042,
+                reference: 'ORD-1042',
+                currency: 'AUD',
+                total: 821.15,
+                paid: true,
+                contents: {
+                    key: 'notifications',
+                    label: 'Notifications',
+                    description: 'Send email when an order ships',
+                    editable: true,
+                    updatedAt: '2026-12-17T09:30:00Z',
+                    value: true,
+                    channel: 'email',
+                },
+            },
+            invalid: {
+                id: 1042,
+                reference: 'ORD-1042',
+                currency: 'AUD',
+                total: 821.15,
+                paid: true,
+                contents: {
+                    key: 'notifications',
+                    label: 'Notifications',
+                    description: 'Send email when an order ships',
+                    editable: true,
+                    updatedAt: '2026-12-17T09:30:00Z',
+                    value: null,
+                },
+            },
+        },
+    },
+    {
+        group: 'strip',
+        name: 'array-or-string',
+        matrix: 'extra-keys',
+        schema: () =>
+            p.object({ id: p.number(), contents: p.union(p.array(p.object(PERSON_SHAPE).strip()), p.string()) }),
+        inputs: {
+            valid: { id: 1042, contents: 'Send email when an order ships' },
+            extraKeys: { id: 1042, contents: [ADA, GRACE, ALAN, KATHERINE, EDSGER, BARBARA_EXTRA_KEY] },
+            invalid: { id: 1042, contents: null },
         },
     },
     {

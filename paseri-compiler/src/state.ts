@@ -190,6 +190,11 @@ interface State {
      */
     shapeInexactMarks: number;
     /**
+     * Whether the shape being built is undefined, and not false, if it fails because of extras that a strip object drops.
+     * False then means that the validator rejects the value, so a later union member can be tried.
+     */
+    tellsExtrasApart: boolean;
+    /**
      * Whether the object about to be shaped sits where the strip entry rebuilds its value from validated fields. When
      * set, a reconstructable strip object suppresses its extras check (the rebuild drops unknown keys anyway).
      * `tryShape` clears it on entry and the `object` arm re-sets it only for fields it reconstructs, so it never leaks
@@ -255,6 +260,7 @@ function makeState(trustedBareSpecifiers: ReadonlySet<string> = new Set()): Stat
         refShapeReferences: undefined,
         refShapeUses: 0,
         shapeInexactMarks: 0,
+        tellsExtrasApart: false,
         reconstructingStrip: false,
         rebuildingStripValue: false,
         noteExtrasFailure: false,
