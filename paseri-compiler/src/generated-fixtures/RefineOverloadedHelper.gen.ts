@@ -34,9 +34,10 @@ function _validateRefineOverloadedHelper(value: unknown, options?: {
         if (!(_refine1(_refineValue3 as number))) {
             return { type: "leaf", code: "minor" as CustomIssueCode };
         }
-        else {
+        if (_refineModified4) {
             return { ok: true as const, value: _refineValue3 as number };
         }
+        return undefined;
     }
     return undefined;
 }

@@ -187,9 +187,11 @@ function _slowObjectStripSet(value: unknown, options?: {
                     if (_issue24 !== undefined) {
                         _issue15 = addIssue(_issue15, { type: "nest", key: "values", child: _issue24 });
                     }
-                    if (_newSet25 !== undefined) {
-                        if (_newSet25.size !== _index26) {
-                            _issue15 = addIssue(_issue15, { type: "nest", key: "values", child: { type: "leaf", code: issueCodes.DUPLICATE_KEY } });
+                    else {
+                        if (_newSet25 !== undefined) {
+                            if (_newSet25.size !== _index26) {
+                                _issue15 = addIssue(_issue15, { type: "nest", key: "values", child: { type: "leaf", code: issueCodes.DUPLICATE_KEY } });
+                            }
                         }
                     }
                     if (_newSet25 !== undefined) {
@@ -319,9 +321,11 @@ function _slowObjectStripSet(value: unknown, options?: {
                 if (_issue24 !== undefined) {
                     _issue15 = addIssue(_issue15, { type: "nest", key: "values", child: _issue24 });
                 }
-                if (_newSet25 !== undefined) {
-                    if (_newSet25.size !== _index26) {
-                        _issue15 = addIssue(_issue15, { type: "nest", key: "values", child: { type: "leaf", code: issueCodes.DUPLICATE_KEY } });
+                else {
+                    if (_newSet25 !== undefined) {
+                        if (_newSet25.size !== _index26) {
+                            _issue15 = addIssue(_issue15, { type: "nest", key: "values", child: { type: "leaf", code: issueCodes.DUPLICATE_KEY } });
+                        }
                     }
                 }
                 if (_newSet25 !== undefined) {
@@ -372,7 +376,7 @@ function _slowObjectStripSet(value: unknown, options?: {
         }
         if (_hasModification17 && _modified16 !== undefined) {
             for (const _modifiedKey44 in _modified16) {
-                if (!(Object.hasOwn(value as Record<PropertyKey, unknown>, _modifiedKey44))) {
+                if (!(Object.hasOwn(_sanitized42, _modifiedKey44))) {
                     if (_modifiedKey44 === "__proto__") {
                         Object.defineProperty(_sanitized42, _modifiedKey44, { value: (_modified16 as Record<PropertyKey, unknown>)[_modifiedKey44], writable: true, enumerable: true, configurable: true });
                     }

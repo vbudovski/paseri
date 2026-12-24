@@ -352,13 +352,20 @@ function emitMap(ir: MapIR, valueExpression: ts.Expression, sink: Sink, state: S
         bodyStatements.push(entryValidationLoop);
     }
 
+    const duplicateCheck =
+        newMapIdentifier === undefined || checksEachEntry
+            ? []
+            : emitDuplicateKeyCheck(newMapIdentifier, indexIdentifier, sink);
+    // Only a return sink leaves the function after a failure. Other sinks need the duplicate check in the else branch.
+    const checksInElse = sink.kind !== 'return' && duplicateCheck.length > 0;
     bodyStatements.push(
-        ifStatement(notEquals(issueIdentifier, undefinedExpression), [emitFailureRouting(issueIdentifier, sink)]),
+        ifStatement(
+            notEquals(issueIdentifier, undefinedExpression),
+            [emitFailureRouting(issueIdentifier, sink)],
+            checksInElse ? duplicateCheck : undefined,
+        ),
+        ...(checksInElse ? [] : duplicateCheck),
     );
-
-    if (newMapIdentifier !== undefined && !checksEachEntry) {
-        bodyStatements.push(...emitDuplicateKeyCheck(newMapIdentifier, indexIdentifier, sink));
-    }
 
     if (sink.kind === 'return') {
         if (newMapIdentifier !== undefined) {

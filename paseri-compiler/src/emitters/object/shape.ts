@@ -6,6 +6,7 @@ import {
     booleanType,
     call,
     castTo,
+    conditional,
     constStatement,
     elementAccess,
     equals,
@@ -38,6 +39,7 @@ import { modifies } from '../../can-modify.ts';
 import { emitType } from '../../emit-type.ts';
 import { containsCallback } from '../../reject-support.ts';
 import { ResolutionError } from '../../resolver.ts';
+import { acceptsEverything } from '../../simplify-unions.ts';
 import { freshIdentifier, hoistEnum, hoistRegex, type RefShapeHelper, type State } from '../../state.ts';
 import { getOrCreateCallback } from '../refine/index.ts';
 import { regexTestExpression } from '../string.ts';
@@ -131,12 +133,17 @@ function boundNameRenamer(placeholders: ReadonlyMap<string, string>): ts.Transfo
     };
 }
 
+const verdictType = factory.createUnionTypeNode([
+    factory.createKeywordTypeNode(ts.SyntaxKind.BooleanKeyword),
+    factory.createKeywordTypeNode(ts.SyntaxKind.UndefinedKeyword),
+]);
+
 const numberType = factory.createKeywordTypeNode(ts.SyntaxKind.NumberKeyword);
 
 type HelperParameter = { readonly name: ts.Identifier; readonly type: ts.TypeNode };
 
 /**
- * Hoists a module-scope `function <namePrefix>N(...parameters): boolean` with the given body. Returns the helper's
+ * Hoists a module-scope `function <namePrefix>N(...parameters)` with the given body. Returns the helper's
  * name. Used by container shape-checks (array/record/set/map) to outline a tight per-element check that V8 can
  * inline at the call site, and by the strict-extras check. Deduplicated by normalized body, so
  * structurally-identical helpers share one declaration. While a ref-shape transaction is open the declaration is
@@ -189,22 +196,34 @@ function extrasCheckStatements(
 }
 
 /**
- * Hoists `function _extrasOkN(obj): boolean` returning whether `obj` has no enumerable key outside the level's fields,
- * by the same check `buildSuccessWithExtrasCheck` emits in statement form. Used where a strict/strip level can't
- * propagate to the entry's statement-form pass (container elements, union members, recursive ref targets): a `false`
- * routes the value to the slow path, which re-validates and reports the unrecognised keys exactly.
+ * Hoists `function _extrasOkN(obj): boolean | undefined` returning whether `obj` has no enumerable key outside the
+ * level's fields, by the same check `buildSuccessWithExtrasCheck` emits in statement form. Used where a strict/strip
+ * level can't propagate to the entry's statement-form pass (container elements, union members, recursive ref targets):
+ * a `false` routes the value to the slow path, which re-validates and reports the unrecognised keys exactly. If
+ * `tellsApart` is set, an unknown key gives `undefined`, not `false`, so that a union does not try its next member.
  */
-function emitExtrasHelper(state: State, level: StrictLevel): ts.Identifier {
+function emitExtrasHelper(state: State, level: Omit<StrictLevel, 'mode'>, tellsApart = false): ts.Identifier {
     const objectParameter = freshIdentifier(state, 'obj');
     const statements: ts.Statement[] = [
-        ...extrasCheckStatements(level.fieldNames, objectParameter, returnStatement(falseLiteral), state),
+        ...extrasCheckStatements(
+            level.fieldNames,
+            objectParameter,
+            returnStatement(tellsApart ? undefinedExpression : falseLiteral),
+            state,
+        ),
         returnStatement(trueLiteral),
     ];
     const parameterType = factory.createTypeReferenceNode('Record', [
         factory.createKeywordTypeNode(ts.SyntaxKind.StringKeyword),
         unknownType,
     ]);
-    return emitShapeHelper(state, 'extrasOk', [{ name: objectParameter, type: parameterType }], statements);
+    return emitShapeHelper(
+        state,
+        'extrasOk',
+        [{ name: objectParameter, type: parameterType }],
+        statements,
+        tellsApart ? verdictType : undefined,
+    );
 }
 
 /** Records that the shape check being built can fail a value the validator accepts (see `State.shapeInexactMarks`). */
@@ -222,6 +241,28 @@ function hasPlainConstructor(valueExpression: ts.Expression, constructorName: 'A
     return equals(property(valueExpression, 'constructor'), identifier(constructorName));
 }
 
+/** `hasPlainConstructor`. If the shape tells extras apart, a subclass gets the same verdict as extras. */
+function plainConstructorCondition(
+    valueExpression: ts.Expression,
+    constructorName: 'Array' | 'Map' | 'Set',
+    state: State,
+): ts.Expression {
+    const condition = hasPlainConstructor(valueExpression, constructorName);
+    if (!state.tellsExtrasApart) {
+        return condition;
+    }
+    return factory.createParenthesizedExpression(binary(condition, ts.SyntaxKind.BarBarToken, undefinedExpression));
+}
+
+/** Statements for a loop that return the verdict of an element that does not match. */
+function returnUnlessMatch(shape: ts.Expression, state: State): ts.Statement[] {
+    if (!state.tellsExtrasApart) {
+        return [ifStatement(not(shape), [returnStatement(falseLiteral)])];
+    }
+    const verdict = freshIdentifier(state, 'verdict');
+    return [constStatement(verdict, undefined, shape), ifStatement(not(verdict), [returnStatement(verdict)])];
+}
+
 /**
  * Adds a level for the caller's extras pass. A strip level fails on extras the slow path drops, so it makes the check
  * inexact. A strict level fails only on a key the validator rejects too.
@@ -229,13 +270,13 @@ function hasPlainConstructor(valueExpression: ts.Expression, constructorName: 'A
 function pushStrictLevel(
     strictLevels: StrictLevel[],
     mode: 'strict' | 'strip',
-    level: StrictLevel,
+    level: Omit<StrictLevel, 'mode'>,
     state: State,
 ): void {
     if (mode === 'strip') {
         markShapeInexact(state);
     }
-    strictLevels.push(level);
+    strictLevels.push({ ...level, mode });
 }
 
 /**
@@ -257,48 +298,73 @@ function isRefShapeHelperExact(name: string, state: State, visited: Set<string>)
     return helper.exact && helper.references.every((reference) => isRefShapeHelperExact(reference, state, visited));
 }
 
-/**
- * Whether validating `ir` can apply a `.default()` anywhere — including through named (lazy) targets. A default
- * makes a shape under-matching (false while the runtime MATCHES, with modification), which is sound when shape
- * failure routes to the slow path but unsound when it falls through to a sibling union member: the sibling would
- * fast-accept the input unmodified while the runtime returns the earlier member's defaulted value. Union shape
- * forms with member-to-member fallthrough must therefore cut off at the first default-containing member.
- */
-function containsReachableDefault(ir: IR, state: State, visited: Set<string>): boolean {
+/** Whether `matches` is true for `ir`, or for any schema that `ir` passes a value to. */
+function containsReachable(ir: IR, matches: (node: IR) => boolean, state: State, visited: Set<string>): boolean {
+    if (matches(ir)) {
+        return true;
+    }
     switch (ir.kind) {
         case 'default':
-            return true;
         case 'optional':
         case 'nullable':
         case 'refine':
-            return containsReachableDefault(ir.inner, state, visited);
+            return containsReachable(ir.inner, matches, state, visited);
         case 'array':
         case 'set':
         case 'record':
-            return containsReachableDefault(ir.element, state, visited);
+            return containsReachable(ir.element, matches, state, visited);
         case 'map':
             return (
-                containsReachableDefault(ir.key, state, visited) || containsReachableDefault(ir.value, state, visited)
+                containsReachable(ir.key, matches, state, visited) ||
+                containsReachable(ir.value, matches, state, visited)
             );
         case 'tuple':
-            return ir.elements.some((element) => containsReachableDefault(element, state, visited));
+            return ir.elements.some((element) => containsReachable(element, matches, state, visited));
         case 'object':
-            return Object.values(ir.fields).some((field) => containsReachableDefault(field, state, visited));
+            return Object.values(ir.fields).some((field) => containsReachable(field, matches, state, visited));
         case 'union':
-            return ir.members.some((member) => containsReachableDefault(member, state, visited));
+            return ir.members.some((member) => containsReachable(member, matches, state, visited));
         case 'chain':
-            return containsReachableDefault(ir.from, state, visited) || containsReachableDefault(ir.to, state, visited);
+            return (
+                containsReachable(ir.from, matches, state, visited) || containsReachable(ir.to, matches, state, visited)
+            );
         case 'ref': {
             if (visited.has(ir.name)) {
                 return false;
             }
             visited.add(ir.name);
             const target = state.namedIRs[ir.name];
-            return target !== undefined && containsReachableDefault(target, state, visited);
+            return target !== undefined && containsReachable(target, matches, state, visited);
         }
         default:
             return false;
     }
+}
+
+/**
+ * Whether validating `ir` can apply a `.default()` anywhere, including through named (lazy) targets. A default
+ * makes a shape under-matching (false while the runtime MATCHES, with modification), which is sound when shape
+ * failure routes to the slow path but unsound when it falls through to a sibling union member: the sibling would
+ * fast-accept the input unmodified while the runtime returns the earlier member's defaulted value. Union shape
+ * forms with member-to-member fallthrough must therefore cut off at the first default-containing member.
+ */
+function containsReachableDefault(ir: IR, state: State, visited: Set<string>): boolean {
+    return containsReachable(ir, (node) => node.kind === 'default', state, visited);
+}
+
+function containsReachableStrip(ir: IR, state: State): boolean {
+    return containsReachable(ir, (node) => node.kind === 'object' && node.mode === 'strip', state, new Set());
+}
+
+/**
+ * Whether the shape contains the extras check of a strip object. If not, that check is in the strict levels.
+ * Such a shape is false for some input that the validator accepts after it removes the extras.
+ */
+function shapeHidesStrip(ir: IR, state: State): boolean {
+    if (ir.kind === 'object') {
+        return Object.values(ir.fields).some((field) => shapeHidesStrip(field, state));
+    }
+    return containsReachableStrip(ir, state);
 }
 
 /**
@@ -355,20 +421,227 @@ function withShapeAttempt<T>(state: State, generate: () => T | undefined): T | u
  */
 function tryShapeSelfContained(ir: IR, valueExpression: ts.Expression, state: State): ts.Expression | undefined {
     const strictLevels: StrictLevel[] = [];
-    let result = tryShape(ir, valueExpression, strictLevels, state);
-    if (result === undefined) {
+    const shape = tryShape(ir, valueExpression, strictLevels, state);
+    return shape === undefined ? undefined : allOf([shape, ...extrasConditions(strictLevels, state)]);
+}
+
+function extrasConditions(strictLevels: readonly StrictLevel[], state: State): ts.Expression[] {
+    return strictLevels.map((level) => {
+        const tellsApart = state.tellsExtrasApart && level.mode === 'strip';
+        const extrasCheck = call(emitExtrasHelper(state, level, tellsApart), [recordCast(level.valueExpression)]);
+        const notes = state.noteExtrasFailure && !(state.tellsExtrasApart && level.mode === 'strict');
+        return notes ? noteFailedExtras(extrasCheck, state) : extrasCheck;
+    });
+}
+
+/** The types of value that `ir` can accept, or undefined if they are not known. */
+function acceptedTypes(ir: IR, state: State, visited: Set<string>): ReadonlySet<string> | undefined {
+    const allOfThem = (nodes: readonly IR[], extra: readonly string[] = []): ReadonlySet<string> | undefined => {
+        const types = new Set(extra);
+        for (const node of nodes) {
+            const nodeTypes = acceptedTypes(node, state, visited);
+            if (nodeTypes === undefined) {
+                return undefined;
+            }
+            for (const type of nodeTypes) {
+                types.add(type);
+            }
+        }
+        return types;
+    };
+    switch (ir.kind) {
+        case 'unknown':
+        case 'unsupported':
+            return undefined;
+        case 'never':
+            return new Set();
+        case 'literal':
+            return new Set([typeof ir.value]);
+        case 'enum':
+            return new Set(ir.values.map((value) => typeof value));
+        case 'record':
+            return new Set(['object']);
+        case 'tuple':
+            return new Set(['array']);
+        case 'nullable':
+            return allOfThem([ir.inner], ['null']);
+        case 'optional':
+        case 'default':
+            return allOfThem([ir.inner], ['undefined']);
+        case 'refine':
+            return allOfThem([ir.inner]);
+        case 'chain':
+            return allOfThem([ir.from]);
+        case 'union':
+            return allOfThem(ir.members);
+        case 'ref': {
+            const target = state.namedIRs[ir.name];
+            if (target === undefined || visited.has(ir.name)) {
+                return undefined;
+            }
+            visited.add(ir.name);
+            const types = allOfThem([target]);
+            visited.delete(ir.name);
+            return types;
+        }
+        case 'map':
+        case 'set':
+        case 'date':
+        case 'duration':
+        case 'instant':
+        case 'plainDate':
+        case 'plainDateTime':
+        case 'plainMonthDay':
+        case 'plainTime':
+        case 'plainYearMonth':
+        case 'zonedDateTime':
+            // `isPlainObject` accepts one of these if its own `constructor` is `Object`.
+            return new Set([ir.kind, 'object']);
+        default:
+            return new Set([ir.kind]);
+    }
+}
+
+/** Whether a later member can accept a value that this member accepts. If so, the order of the members matters. */
+function competesWithLaterMember(ir: Extract<IR, { kind: 'union' }>, index: number, state: State): boolean {
+    // Members with distinct tags never compete for a value.
+    if (ir.discriminator !== undefined) {
+        return false;
+    }
+    const types = acceptedTypes(ir.members[index], state, new Set());
+    return ir.members.slice(index + 1).some((later) => {
+        const laterTypes = acceptedTypes(later, state, new Set());
+        return types === undefined || laterTypes === undefined || !types.isDisjointFrom(laterTypes);
+    });
+}
+
+type UnionShape = { readonly shape: ts.Expression; readonly coversEveryMember: boolean };
+
+/**
+ * One shape for the leading members, in order. It is true only if the first member that matches does not change the
+ * value. It stops at a member whose shape can fail a value that the runtime accepts and changes, unless the shape tells
+ * extras apart (see `State.tellsExtrasApart`). Undefined if the first member has no shape.
+ */
+function tryUnionShape(
+    ir: Extract<IR, { kind: 'union' }>,
+    valueExpression: ts.Expression,
+    state: State,
+): UnionShape | undefined {
+    if (acceptsEverything(ir) && !containsCallback(ir, state) && !modifies(ir, state)) {
+        return { shape: trueLiteral, coversEveryMember: true };
+    }
+    const dropsExtras = (member: IR, index: number) =>
+        containsReachableStrip(member, state) && competesWithLaterMember(ir, index, state);
+    // `||` turns the undefined of an earlier member into the false of a later one.
+    const needsVerdicts = ir.members.some((member, index) =>
+        state.tellsExtrasApart
+            ? index < ir.members.length - 1 && containsReachableStrip(member, state)
+            : dropsExtras(member, index) && shapeHidesStrip(member, state),
+    );
+    if (needsVerdicts) {
+        return tryUnionVerdicts(ir, valueExpression, state);
+    }
+    const alternatives: { readonly shape: ts.Expression; readonly extras: ts.Expression | undefined }[] = [];
+    let coversEveryMember = true;
+    for (const [index, member] of ir.members.entries()) {
+        if (containsReachableDefault(member, state, new Set())) {
+            coversEveryMember = false;
+            break;
+        }
+        const alternative = withShapeAttempt(state, () => {
+            if (!dropsExtras(member, index)) {
+                const shape = tryShapeSelfContained(member, valueExpression, state);
+                return shape === undefined ? undefined : { shape, extras: undefined };
+            }
+            const strictLevels: StrictLevel[] = [];
+            const shape = tryShape(member, valueExpression, strictLevels, state);
+            if (shape === undefined) {
+                return undefined;
+            }
+            return { shape, extras: shape === falseLiteral ? undefined : allOf(extrasConditions(strictLevels, state)) };
+        });
+        if (alternative === undefined) {
+            coversEveryMember = false;
+            break;
+        }
+        alternatives.push(alternative);
+    }
+    const last = alternatives.pop();
+    if (last === undefined) {
         return undefined;
     }
-    for (const level of strictLevels) {
-        const helperName = emitExtrasHelper(state, level);
-        const extrasCheck = call(helperName, [recordCast(level.valueExpression)]);
-        result = binary(
-            result,
-            ts.SyntaxKind.AmpersandAmpersandToken,
-            state.noteExtrasFailure ? noteFailedExtras(extrasCheck, state) : extrasCheck,
-        );
+    const lastShape = last.extras === undefined ? last.shape : allOf([last.shape, last.extras]);
+    let untilExtras = [lastShape];
+    for (const { shape, extras } of alternatives.reverse()) {
+        untilExtras = extras === undefined ? [shape, ...untilExtras] : [conditional(shape, extras, anyOf(untilExtras))];
     }
-    return result;
+    return { shape: anyOf(untilExtras), coversEveryMember };
+}
+
+/** `tryShapeSelfContained` that tells extras apart. Undefined if a callback or default can also fail the shape. */
+function tryVerdictShape(ir: IR, valueExpression: ts.Expression, state: State): ts.Expression | undefined {
+    if (containsCallback(ir, state) || containsReachableDefault(ir, state, new Set())) {
+        return undefined;
+    }
+    const tellsAlready = state.tellsExtrasApart;
+    state.tellsExtrasApart = true;
+    const shape = tryShapeSelfContained(ir, valueExpression, state);
+    state.tellsExtrasApart = tellsAlready;
+    return shape;
+}
+
+/** The union as a helper that returns the verdict of the first member that does not reject the value. */
+function tryUnionVerdicts(
+    ir: Extract<IR, { kind: 'union' }>,
+    valueExpression: ts.Expression,
+    state: State,
+): UnionShape | undefined {
+    const valueParameter = freshIdentifier(state, 'val');
+    let coversEveryMember = true;
+    const scoped = withScopedDepth(state, () => {
+        const verdicts: ts.Expression[] = [];
+        for (const member of ir.members) {
+            const verdict = withShapeAttempt(state, () => tryVerdictShape(member, valueParameter, state));
+            if (verdict === undefined) {
+                coversEveryMember = false;
+                break;
+            }
+            verdicts.push(verdict);
+        }
+        return verdicts.length === 0 ? undefined : verdicts;
+    });
+    const threading = scoped === undefined ? undefined : depthThreading(scoped, state);
+    if (scoped === undefined || threading === undefined) {
+        return undefined;
+    }
+    markShapeInexact(state);
+    const statements = scoped.result.flatMap((verdict, index): ts.Statement[] => {
+        if (index === scoped.result.length - 1) {
+            return [returnStatement(verdict)];
+        }
+        const local = freshIdentifier(state, 'verdict');
+        return [
+            constStatement(local, undefined, verdict),
+            ifStatement(notEquals(local, falseLiteral), [returnStatement(local)]),
+        ];
+    });
+    const helperName = emitShapeHelper(
+        state,
+        'shapeUnion',
+        [{ name: valueParameter, type: unknownType }, ...threading.parameters],
+        statements,
+        verdictType,
+    );
+    const verdict = call(helperName, [valueExpression, ...threading.callArguments]);
+    return { shape: state.tellsExtrasApart ? verdict : equals(verdict, trueLiteral), coversEveryMember };
+}
+
+function allOf(conditions: readonly ts.Expression[]): ts.Expression {
+    return conditions.reduce((left, right) => binary(left, ts.SyntaxKind.AmpersandAmpersandToken, right));
+}
+
+function anyOf(conditions: readonly ts.Expression[]): ts.Expression {
+    return conditions.reduce((left, right) => binary(left, ts.SyntaxKind.BarBarToken, right));
 }
 
 function extrasFailedFlag(state: State): ts.Identifier {
@@ -380,11 +653,16 @@ function extrasFailedFlag(state: State): ts.Identifier {
     return state.extrasFailedFlag;
 }
 
-/** `(check || (flag = true, false))`: the check's own result, recording a failure in the module-level flag. */
+/**
+ * `(check || (flag = true, false))`: the check's own result, recording a failure in the module-level flag. Gives
+ * `undefined`, not `false`, if the shape tells extras apart.
+ */
 function noteFailedExtras(check: ts.Expression, state: State): ts.Expression {
     state.notedExtrasChecks += 1;
     const setFlag = binary(extrasFailedFlag(state), ts.SyntaxKind.EqualsToken, trueLiteral);
-    const noted = ts.factory.createParenthesizedExpression(binary(setFlag, ts.SyntaxKind.CommaToken, falseLiteral));
+    const noted = ts.factory.createParenthesizedExpression(
+        binary(setFlag, ts.SyntaxKind.CommaToken, state.tellsExtrasApart ? undefinedExpression : falseLiteral),
+    );
     return ts.factory.createParenthesizedExpression(binary(check, ts.SyntaxKind.BarBarToken, noted));
 }
 
@@ -445,22 +723,24 @@ function depthThreading(
 }
 
 /**
- * Returns the recursive boolean shape helper `_shapeLazyN(value, depth, maxDepth)` for a named (lazy) graph entry,
+ * Returns the recursive shape helper `_shapeLazyN(value, depth, maxDepth)` for a named (lazy) graph entry,
  * generating and hoisting it on first use. The helper mirrors the named function's depth accounting exactly — the
  * same entry check and the same `depth + 1` at nested ref calls — so it returns false for every input the runtime
- * rejects with `too_deep`, and the slow path reproduces the issue.
+ * rejects with `too_deep`, and the slow path reproduces the issue. A shape that tells extras apart has its own helper,
+ * which can also return `undefined`.
  *
  * Generation runs inside `withShapeAttempt`; on failure the attempt's declarations roll back and the name is cached
  * as `'failed'` (structural unshapeability is permanent) so later references bail immediately.
  */
 function getOrCreateRefShapeHelper(name: string, state: State): ts.Identifier | undefined {
-    const cached = state.refShapeCache.get(name);
+    const key = state.tellsExtrasApart ? `${name} verdict` : name;
+    const cached = state.refShapeCache.get(key);
     if (cached === 'failed') {
         return undefined;
     }
-    state.refShapeReferences?.push(name);
+    state.refShapeReferences?.push(key);
     if (cached !== undefined) {
-        if (!isRefShapeHelperExact(name, state, new Set())) {
+        if (!isRefShapeHelperExact(key, state, new Set())) {
             markShapeInexact(state);
         }
         return cached.identifier;
@@ -478,8 +758,8 @@ function getOrCreateRefShapeHelper(name: string, state: State): ts.Identifier | 
         const helper: RefShapeHelper = { identifier: helperName, exact: undefined, references: [] };
         // Cache before generating the body: a recursive reference to `name` mid-generation resolves to this
         // identifier. The attempt records the name, so a failure rolls the cache entry back.
-        state.refShapeCache.set(name, helper);
-        session.names.push(name);
+        state.refShapeCache.set(key, helper);
+        session.names.push(key);
 
         const valueParameter = identifier('value');
         const depthParameter = identifier('depth');
@@ -510,7 +790,7 @@ function getOrCreateRefShapeHelper(name: string, state: State): ts.Identifier | 
                 factory.createParameterDeclaration(undefined, undefined, depthParameter, undefined, numberType),
                 factory.createParameterDeclaration(undefined, undefined, maxDepthParameter, undefined, numberType),
             ],
-            factory.createKeywordTypeNode(ts.SyntaxKind.BooleanKeyword),
+            state.tellsExtrasApart ? verdictType : booleanType,
             block([
                 ifStatement(binary(depthParameter, ts.SyntaxKind.GreaterThanEqualsToken, maxDepthParameter), [
                     returnStatement(falseLiteral),
@@ -522,7 +802,7 @@ function getOrCreateRefShapeHelper(name: string, state: State): ts.Identifier | 
         return helperName;
     });
     if (result === undefined) {
-        state.refShapeCache.set(name, 'failed');
+        state.refShapeCache.set(key, 'failed');
     }
     return result;
 }
@@ -616,6 +896,13 @@ function tryShape(
     // Reconstruction context is for this one node; capture and clear so it can't leak into nested positions. The
     // `object` arm re-sets it only for fields it reconstructs.
     const reconstructing = state.reconstructingStrip;
+    // Without a strip object there are no extras to tell apart, and a plain boolean check is faster.
+    if (state.tellsExtrasApart && !containsReachableStrip(ir, state)) {
+        state.tellsExtrasApart = false;
+        const shape = tryShape(ir, valueExpression, strictLevels, state);
+        state.tellsExtrasApart = true;
+        return shape;
+    }
     state.reconstructingStrip = false;
     switch (ir.kind) {
         case 'string': {
@@ -679,23 +966,27 @@ function tryShape(
                 let clause: ts.Expression;
                 switch (check.name) {
                     case 'gt':
-                        clause = binary(valueExpression, ts.SyntaxKind.GreaterThanToken, numericLiteral(check.value));
+                        clause = binary(
+                            valueExpression,
+                            ts.SyntaxKind.GreaterThanToken,
+                            literalExpression(check.value),
+                        );
                         break;
                     case 'gte':
                         clause = binary(
                             valueExpression,
                             ts.SyntaxKind.GreaterThanEqualsToken,
-                            numericLiteral(check.value),
+                            literalExpression(check.value),
                         );
                         break;
                     case 'lt':
-                        clause = binary(valueExpression, ts.SyntaxKind.LessThanToken, numericLiteral(check.value));
+                        clause = binary(valueExpression, ts.SyntaxKind.LessThanToken, literalExpression(check.value));
                         break;
                     case 'lte':
                         clause = binary(
                             valueExpression,
                             ts.SyntaxKind.LessThanEqualsToken,
-                            numericLiteral(check.value),
+                            literalExpression(check.value),
                         );
                         break;
                     case 'int':
@@ -752,8 +1043,7 @@ function tryShape(
             return falseLiteral;
         case 'literal':
             if (typeof ir.value === 'number' && Number.isNaN(ir.value)) {
-                // `===` never matches NaN, while the validator compares with `Number.isNaN`.
-                markShapeInexact(state);
+                return call(property(identifier('Number'), 'isNaN'), [valueExpression]);
             }
             return equals(valueExpression, literalExpression(ir.value));
         case 'date': {
@@ -894,34 +1184,13 @@ function tryShape(
             return call(property(setIdentifier, 'has'), [valueExpression]);
         }
         case 'union': {
-            // A member containing a reachable default has an under-matching shape: false while the runtime would
-            // match it (applying the default). In an OR-chain that lets a LATER member accept the input unmodified
-            // when the runtime returns the earlier member's defaulted value — so bail the whole union.
-            if (ir.members.some((member) => containsReachableDefault(member, state, new Set()))) {
-                return undefined;
-            }
             // With predicates left out, a refined member's shape can pass a value its predicate rejects. A later
             // member that changes the value would then match, and the pass has nowhere to put the changed value.
             if (state.shapeDefersCallbacks && callbackPrecedesChange(ir, state)) {
                 return undefined;
             }
-            // Members get fresh strictLevels, folded into each member's own expression: we don't know which member
-            // will match at codegen time, so member-specific extras checks can't aggregate with the parent's. A
-            // member whose extras check fails simply doesn't match, and the next member (or the slow path) runs —
-            // the same first-match semantics as the runtime's try-each.
-            const memberShapes: ts.Expression[] = [];
-            for (const member of ir.members) {
-                const memberShape = tryShapeSelfContained(member, valueExpression, state);
-                if (memberShape === undefined) {
-                    return undefined;
-                }
-                memberShapes.push(memberShape);
-            }
-            let result: ts.Expression = memberShapes[0];
-            for (let index = 1; index < memberShapes.length; index++) {
-                result = binary(result, ts.SyntaxKind.BarBarToken, memberShapes[index]);
-            }
-            return result;
+            const unionShape = tryUnionShape(ir, valueExpression, state);
+            return unionShape?.coversEveryMember ? unionShape.shape : undefined;
         }
         case 'record': {
             const elementParameter = freshIdentifier(state, 'el');
@@ -942,7 +1211,7 @@ function tryShape(
             const keyIdentifier = freshIdentifier(state, 'k');
             const forInLoop = forIn(keyIdentifier, objectParameter, [
                 constStatement(elementParameter, undefined, elementAccess(objectParameter, keyIdentifier)),
-                ifStatement(not(scoped.result), [returnStatement(falseLiteral)]),
+                ...returnUnlessMatch(scoped.result, state),
             ]);
             const helperName = emitShapeHelper(
                 state,
@@ -958,6 +1227,7 @@ function tryShape(
                     ...threading.parameters,
                 ],
                 [forInLoop, returnStatement(trueLiteral)],
+                state.tellsExtrasApart ? verdictType : undefined,
             );
             // `isPlainObject` (always spliced for record schemas) gates the shape; the hoisted helper iterates the
             // unknown-key set. Call the spliced predicate so it stays in lockstep with paseri-lib's check.
@@ -984,9 +1254,7 @@ function tryShape(
                 return undefined;
             }
             const setParameter = freshIdentifier(state, 'set');
-            const forOfLoop = forOf(elementParameter, setParameter, [
-                ifStatement(not(scoped.result), [returnStatement(falseLiteral)]),
-            ]);
+            const forOfLoop = forOf(elementParameter, setParameter, [...returnUnlessMatch(scoped.result, state)]);
             const helperName = emitShapeHelper(
                 state,
                 'shapeSet',
@@ -995,13 +1263,14 @@ function tryShape(
                     ...threading.parameters,
                 ],
                 [forOfLoop, returnStatement(trueLiteral)],
+                state.tellsExtrasApart ? verdictType : undefined,
             );
             let result: ts.Expression = instanceOf(valueExpression, identifier('Set'));
             if (reconstructing && state.rebuildingStripValue && needsStripReconstruct(ir)) {
                 result = binary(
                     result,
                     ts.SyntaxKind.AmpersandAmpersandToken,
-                    hasPlainConstructor(valueExpression, 'Set'),
+                    plainConstructorCondition(valueExpression, 'Set', state),
                 );
             }
             for (const check of ir.checks) {
@@ -1053,8 +1322,8 @@ function tryShape(
             const forOfLoop = forOf(entryParameter, mapParameter, [
                 constStatement(keyParameter, undefined, elementAccess(entryParameter, numericLiteral(0))),
                 constStatement(valueElementParameter, undefined, elementAccess(entryParameter, numericLiteral(1))),
-                ifStatement(not(scoped.result.keyShape), [returnStatement(falseLiteral)]),
-                ifStatement(not(scoped.result.valueShape), [returnStatement(falseLiteral)]),
+                ...returnUnlessMatch(scoped.result.keyShape, state),
+                ...returnUnlessMatch(scoped.result.valueShape, state),
             ]);
             const helperName = emitShapeHelper(
                 state,
@@ -1064,13 +1333,14 @@ function tryShape(
                     ...threading.parameters,
                 ],
                 [forOfLoop, returnStatement(trueLiteral)],
+                state.tellsExtrasApart ? verdictType : undefined,
             );
             let result: ts.Expression = instanceOf(valueExpression, identifier('Map'));
             if (reconstructing && state.rebuildingStripValue && needsStripReconstruct(ir)) {
                 result = binary(
                     result,
                     ts.SyntaxKind.AmpersandAmpersandToken,
-                    hasPlainConstructor(valueExpression, 'Map'),
+                    plainConstructorCondition(valueExpression, 'Map', state),
                 );
             }
             for (const check of ir.checks) {
@@ -1125,7 +1395,7 @@ function tryShape(
             const indexIdentifier = freshIdentifier(state, 'i');
             const loopBody = block([
                 constStatement(elementParameter, undefined, elementAccess(arrayParameter, indexIdentifier)),
-                ifStatement(not(scoped.result), [returnStatement(falseLiteral)]),
+                ...returnUnlessMatch(scoped.result, state),
             ]);
             const forLoop = factory.createForStatement(
                 factory.createVariableDeclarationList(
@@ -1141,6 +1411,7 @@ function tryShape(
                 'shapeArray',
                 [{ name: arrayParameter, type: factory.createArrayTypeNode(unknownType) }, ...threading.parameters],
                 [forLoop, returnStatement(trueLiteral)],
+                state.tellsExtrasApart ? verdictType : undefined,
             );
             result = binary(
                 result,
@@ -1155,7 +1426,7 @@ function tryShape(
                 result = binary(
                     result,
                     ts.SyntaxKind.AmpersandAmpersandToken,
-                    hasPlainConstructor(valueExpression, 'Array'),
+                    plainConstructorCondition(valueExpression, 'Array', state),
                 );
             }
             result = binary(
@@ -1167,11 +1438,16 @@ function tryShape(
                     numericLiteral(ir.elements.length),
                 ),
             );
+            const outerLevels = strictLevels.length;
             for (let index = 0; index < ir.elements.length; index++) {
                 const elementExpression = elementAccess(valueExpression, numericLiteral(index));
                 state.reconstructingStrip = reconstructing;
                 const elementShape = tryShape(ir.elements[index], elementExpression, strictLevels, state);
                 state.reconstructingStrip = false;
+                if (elementShape === falseLiteral) {
+                    strictLevels.length = outerLevels;
+                    return falseLiteral;
+                }
                 if (elementShape === undefined) {
                     return undefined;
                 }
@@ -1200,12 +1476,18 @@ function tryShape(
             // Call the spliced predicate so it stays in lockstep with paseri-lib (the constructor / Array.isArray
             // cases are easy to miss when re-inlined).
             let result: ts.Expression = plainObjectCondition(valueExpression, state);
+            const outerLevels = strictLevels.length;
             for (const [fieldName, fieldIR] of fields) {
                 // A plain read, not a cast: `isPlainObject` above narrows the value, and the read stays a reference
                 // that the field's own checks narrow in turn. A cast would leave nested fields typed `unknown`.
                 const fieldExpression = elementAccess(valueExpression, stringLiteral(fieldName));
                 state.reconstructingStrip = thisReconstructed;
                 const fieldShape = tryShape(fieldIR, fieldExpression, strictLevels, state);
+                // TypeScript does not narrow the reads that follow a literal `false`, in later fields or extras checks.
+                if (fieldShape === falseLiteral) {
+                    strictLevels.length = outerLevels;
+                    return falseLiteral;
+                }
                 if (fieldShape === undefined) {
                     return undefined;
                 }
@@ -1309,7 +1591,9 @@ function tryShapeWithoutCallbacks(ir: IR, valueExpression: ts.Expression, state:
     const defersBefore = state.shapeDefersCallbacks;
     state.shapeDefersCallbacks = true;
     try {
-        return withShapeAttempt(state, () => tryShapeSelfContained(ir, valueExpression, state));
+        const shape = withShapeAttempt(state, () => tryShapeSelfContained(ir, valueExpression, state));
+        // A pass behind `if (false)` never runs, and TypeScript does not narrow inside it.
+        return shape === falseLiteral ? undefined : shape;
     } finally {
         state.shapeDefersCallbacks = defersBefore;
     }
@@ -1348,6 +1632,9 @@ function plainObjectCondition(valueExpression: ts.Expression, state: State): ts.
 }
 
 export {
+    anyOf,
+    competesWithLaterMember,
+    containsReachable,
     containsReachableDefault,
     emitExtrasHelper,
     emitShapeHelper,
@@ -1358,10 +1645,13 @@ export {
     normalizeShapeHelper,
     plainObjectCondition,
     pushStrictLevel,
+    shapeHidesStrip,
     shapeMatchesUndefined,
     tryShape,
     tryShapeSelfContained,
     tryShapeStoringResults,
     tryShapeWithoutCallbacks,
+    tryUnionShape,
+    tryVerdictShape,
     withShapeAttempt,
 };

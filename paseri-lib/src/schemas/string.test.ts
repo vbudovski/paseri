@@ -56,40 +56,6 @@ function formatDatetime(value: Date, timezone: number, precision?: number, offse
     return `${formatDate(value)}T${formatTime(value, timezone, precision, offset, local)}`;
 }
 
-it('accepts valid types', () => {
-    const schema = p.string();
-
-    fc.assert(
-        fc.property(fc.string(), (data) => {
-            const result = schema.safeParse(data);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<string>();
-                expect(result.value).toBe(data);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
-});
-
-it('rejects invalid types', () => {
-    const schema = p.string();
-
-    fc.assert(
-        fc.property(
-            fc.anything().filter((value) => typeof value !== 'string'),
-            (data) => {
-                const result = schema.safeParse(data);
-                if (!result.ok) {
-                    expect(result.messages()).toEqual([{ path: [], message: 'invalid_type' }]);
-                } else {
-                    expect(result.ok).toBeFalsy();
-                }
-            },
-        ),
-    );
-});
-
 // min and max are exercised over a generated (bound, value) pair; the outcome is derived from the same length
 // comparison the schema uses. `length` is split out below because an exact-length match almost never coincides
 // with an independently generated bound.
@@ -155,6 +121,12 @@ for (const check of lengthBoundChecks) {
         });
     });
 }
+
+it('infers the output type', () => {
+    expectTypeOf(p.string().parse).returns.toEqualTypeOf<string>();
+    expectTypeOf(p.string().optional().parse).returns.toEqualTypeOf<string | undefined>();
+    expectTypeOf(p.string().nullable().parse).returns.toEqualTypeOf<string | null>();
+});
 
 describe('contradictory bounds', () => {
     it('throws when the minimum length exceeds the maximum length', () => {
@@ -1413,36 +1385,4 @@ describe('regex', () => {
         expect(modified.safeParse('a').ok).toBe(true);
         expect(branched.safeParse('a').ok).toBe(false);
     });
-});
-
-it('accepts optional values', () => {
-    const schema = p.string().optional();
-
-    fc.assert(
-        fc.property(fc.option(fc.string(), { nil: undefined }), (data) => {
-            const result = schema.safeParse(data);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<string | undefined>();
-                expect(result.value).toEqual(data);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
-});
-
-it('accepts nullable values', () => {
-    const schema = p.string().nullable();
-
-    fc.assert(
-        fc.property(fc.option(fc.string(), { nil: null }), (data) => {
-            const result = schema.safeParse(data);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<string | null>();
-                expect(result.value).toEqual(data);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
 });

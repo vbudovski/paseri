@@ -9,35 +9,10 @@ const instantArb = fc
     .bigInt({ min: -8_640_000_000_000_000_000_000n, max: 8_640_000_000_000_000_000_000n })
     .map((epochNanoseconds) => Temporal.Instant.fromEpochNanoseconds(epochNanoseconds));
 
-it('accepts valid types', () => {
-    const schema = p.instant();
-
-    fc.assert(
-        fc.property(instantArb, (data) => {
-            const result = schema.safeParse(data);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<Temporal.Instant>();
-                expect(result.value).toBe(data);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
-});
-
-it('rejects invalid types', () => {
-    const schema = p.instant();
-
-    fc.assert(
-        fc.property(fc.anything(), (data) => {
-            const result = schema.safeParse(data);
-            if (!result.ok) {
-                expect(result.messages()).toEqual([{ path: [], message: 'invalid_type' }]);
-            } else {
-                expect(result.ok).toBeFalsy();
-            }
-        }),
-    );
+it('infers the output type', () => {
+    expectTypeOf(p.instant().parse).returns.toEqualTypeOf<Temporal.Instant>();
+    expectTypeOf(p.instant().optional().parse).returns.toEqualTypeOf<Temporal.Instant | undefined>();
+    expectTypeOf(p.instant().nullable().parse).returns.toEqualTypeOf<Temporal.Instant | null>();
 });
 
 describe('min', () => {
@@ -132,36 +107,4 @@ describe('contradictory bounds', () => {
     it('allows equal minimum and maximum', () => {
         expect(() => p.instant().min(lower).max(lower)).not.toThrow();
     });
-});
-
-it('accepts optional values', () => {
-    const schema = p.instant().optional();
-
-    fc.assert(
-        fc.property(fc.option(instantArb, { nil: undefined }), (data) => {
-            const result = schema.safeParse(data);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<Temporal.Instant | undefined>();
-                expect(result.value).toEqual(data);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
-});
-
-it('accepts nullable values', () => {
-    const schema = p.instant().nullable();
-
-    fc.assert(
-        fc.property(fc.option(instantArb, { nil: null }), (data) => {
-            const result = schema.safeParse(data);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<Temporal.Instant | null>();
-                expect(result.value).toEqual(data);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
 });

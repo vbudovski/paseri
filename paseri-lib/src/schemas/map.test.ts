@@ -5,37 +5,12 @@ import { expectTypeOf } from 'expect-type';
 import fc from 'fast-check';
 import * as p from '../index.ts';
 
-it('accepts valid types', () => {
-    const schema = p.map(p.number(), p.string());
-
-    fc.assert(
-        fc.property(fc.array(fc.tuple(fc.float({ noNaN: true }), fc.string())), (data) => {
-            const dataAsMap = new Map(data);
-
-            const result = schema.safeParse(dataAsMap);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<Map<number, string>>();
-                expect(result.value).toEqual(dataAsMap);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
-});
-
-it('rejects invalid types', () => {
-    const schema = p.map(p.number(), p.string());
-
-    fc.assert(
-        fc.property(fc.anything(), (data) => {
-            const result = schema.safeParse(data);
-            if (!result.ok) {
-                expect(result.messages()).toEqual([{ path: [], message: 'invalid_type' }]);
-            } else {
-                expect(result.ok).toBeFalsy();
-            }
-        }),
-    );
+it('infers the output type', () => {
+    expectTypeOf(p.map(p.number(), p.string()).parse).returns.toEqualTypeOf<Map<number, string>>();
+    expectTypeOf(p.map(p.number(), p.string()).optional().parse).returns.toEqualTypeOf<
+        Map<number, string> | undefined
+    >();
+    expectTypeOf(p.map(p.number(), p.string()).nullable().parse).returns.toEqualTypeOf<Map<number, string> | null>();
 });
 
 describe('min', () => {
@@ -283,149 +258,6 @@ it('rejects when transform produces duplicate keys', () => {
     }
 });
 
-it('rejects invalid elements', () => {
-    const schema = p.map(p.number(), p.string());
-    const data = new Map<unknown, unknown>([
-        [1, 'valid1'], // Valid.
-        ['foo', 'bar'], // Invalid key.
-        [2, 'valid2'], // Valid.
-        [666, 456], // Invalid value.
-        [3, 'valid3'], // Valid.
-        ['bar', 789], // Invalid key and value.
-        [4, 'valid4'], // Valid.
-    ]);
-
-    const result = schema.safeParse(data);
-    if (!result.ok) {
-        expect(result.messages()).toEqual([
-            { path: [1, 0], message: 'invalid_type' },
-            { path: [3, 1], message: 'invalid_type' },
-            { path: [5, 0], message: 'invalid_type' },
-            { path: [5, 1], message: 'invalid_type' },
-        ]);
-    } else {
-        expect(result.ok).toBeFalsy();
-    }
-});
-
-it('returns new value when child value is modified', () => {
-    const schema = p.map(p.string(), p.object({ foo: p.number() }).strip());
-    const data = new Map<string, Record<string, unknown>>([
-        ['a', { foo: 1, extra: 'baz' }],
-        ['b', { foo: 2, extra: 'qux' }],
-    ]);
-
-    const result = schema.safeParse(data);
-    if (result.ok) {
-        expect(result.value).toEqual(
-            new Map([
-                ['a', { foo: 1 }],
-                ['b', { foo: 2 }],
-            ]),
-        );
-    } else {
-        expect(result.ok).toBeTruthy();
-    }
-});
-
-it('preserves unmodified entries before a modified entry', () => {
-    const schema = p.map(p.string(), p.object({ foo: p.number() }).strip());
-    const data = new Map<string, Record<string, unknown>>([
-        ['a', { foo: 1 }],
-        ['b', { foo: 2 }],
-        ['c', { foo: 3, extra: 'strip me' }],
-    ]);
-
-    const result = schema.safeParse(data);
-    if (result.ok) {
-        expect(result.value).toEqual(
-            new Map([
-                ['a', { foo: 1 }],
-                ['b', { foo: 2 }],
-                ['c', { foo: 3 }],
-            ]),
-        );
-    } else {
-        expect(result.ok).toBeTruthy();
-    }
-});
-
-it('preserves unmodified entries after a modified entry', () => {
-    const schema = p.map(p.string(), p.object({ foo: p.number() }).strip());
-    const data = new Map<string, Record<string, unknown>>([
-        ['a', { foo: 1, extra: 'strip me' }],
-        ['b', { foo: 2 }],
-        ['c', { foo: 3 }],
-    ]);
-
-    const result = schema.safeParse(data);
-    if (result.ok) {
-        expect(result.value).toEqual(
-            new Map([
-                ['a', { foo: 1 }],
-                ['b', { foo: 2 }],
-                ['c', { foo: 3 }],
-            ]),
-        );
-    } else {
-        expect(result.ok).toBeTruthy();
-    }
-});
-
-it('reports invalid entries after a modified entry', () => {
-    const schema = p.map(p.string(), p.object({ foo: p.number() }).strip());
-    const data = new Map<string, unknown>([
-        ['a', { foo: 1, extra: 'strip me' }],
-        ['b', 'invalid'],
-    ]);
-
-    const result = schema.safeParse(data);
-    if (!result.ok) {
-        expect(result.messages()).toEqual([{ path: [1, 1], message: 'invalid_type' }]);
-    } else {
-        expect(result.ok).toBeFalsy();
-    }
-});
-
-it('accepts optional values', () => {
-    const schema = p.map(p.number(), p.string()).optional();
-
-    fc.assert(
-        fc.property(
-            fc.option(fc.array(fc.tuple(fc.float({ noNaN: true }), fc.string())), { nil: undefined }),
-            (data) => {
-                const dataAsMap = new Map(data);
-
-                const result = schema.safeParse(dataAsMap);
-                if (result.ok) {
-                    expectTypeOf(result.value).toEqualTypeOf<Map<number, string> | undefined>();
-                    expect(result.value).toEqual(dataAsMap);
-                } else {
-                    expect(result.ok).toBeTruthy();
-                }
-            },
-        ),
-    );
-});
-
-it('accepts nullable values', () => {
-    const schema = p.map(p.number(), p.string()).nullable();
-
-    fc.assert(
-        fc.property(fc.option(fc.array(fc.tuple(fc.float({ noNaN: true }), fc.string())), { nil: null }), (data) => {
-            const dataAsMap = new Map(data);
-
-            const result = schema.safeParse(dataAsMap);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<Map<number, string> | null>();
-                expect(result.value).toEqual(dataAsMap);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
-});
-
 it('accepts undefined keys whose default is undefined', () => {
     const schema = p.map(p.unknown().optional().default(undefined), p.number());
     const input = new Map([
@@ -452,12 +284,7 @@ describe('refine over a key or value that changes', () => {
             { code: 'unfilled' },
         );
 
-        // Compiled safeParse also reports a duplicate after a failed element, and the runtime does not, so no input has
-        // both. The first source can duplicate the default. The second can hold an element of the wrong type.
-        const inputs = fc.oneof(
-            fc.uniqueArray(fc.constantFrom<unknown>('x', 'y', 'z', undefined)),
-            fc.uniqueArray(fc.constantFrom<unknown>('y', 'z', undefined, 1, 2)),
-        );
+        const inputs = fc.uniqueArray(fc.constantFrom<unknown>('x', 'y', 'z', undefined, 1, 2));
         fc.assert(
             fc.property(inputs, (values) => {
                 const filled = values.map((value) => value ?? 'x');

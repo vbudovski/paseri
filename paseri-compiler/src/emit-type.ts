@@ -33,9 +33,8 @@ function literalType(value: string | number | bigint | boolean): ts.TypeNode {
     if (typeof value === 'bigint') {
         return factory.createLiteralTypeNode(factory.createBigIntLiteral(`${value.toString()}n`));
     }
-    if (Number.isNaN(value)) {
-        // There is no NaN literal type; widen to `number`. The value-side guard still matches NaN exactly, so the
-        // generated runtime check is unaffected — only the static output type is broadened.
+    if (!Number.isFinite(value)) {
+        // NaN and the infinities have no literal type, so the type is `number`. The runtime check is still exact.
         return keyword(ts.SyntaxKind.NumberKeyword);
     }
     if (value < 0) {

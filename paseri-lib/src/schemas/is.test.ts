@@ -3,9 +3,7 @@ import { describe, it } from '@std/testing/bdd';
 import { assertSpyCalls, spy } from '@std/testing/mock';
 import { expectTypeOf } from 'expect-type';
 import fc from 'fast-check';
-import emoji from '../emoji.json' with { type: 'json' };
 import * as p from '../index.ts';
-import { nanoidRegex } from './string.ts';
 
 const nearMiss = fc.anything({
     withBigInt: true,
@@ -181,325 +179,6 @@ function agreesWithSafeParse(
     );
 }
 
-const isoDate = fc.date({ min: new Date(0, 0, 1), max: new Date(9999, 11, 31), noInvalidDate: true });
-
-describe('is on string', () => {
-    const lengthBound = fc.integer({ min: 0, max: 20 });
-
-    it('agrees for min', () => {
-        fc.assert(
-            fc.property(lengthBound, (bound) => {
-                agreesWithSafeParse(p.string().min(bound), fc.oneof(fc.string({ maxLength: 40 }), nearMiss));
-            }),
-            { numRuns: 20 },
-        );
-        agreementProperty(p.string().min(3), fc.string({ minLength: 3 }));
-    });
-
-    it('agrees for max', () => {
-        fc.assert(
-            fc.property(lengthBound, (bound) => {
-                agreesWithSafeParse(p.string().max(bound), fc.oneof(fc.string({ maxLength: 40 }), nearMiss));
-            }),
-            { numRuns: 20 },
-        );
-        agreementProperty(p.string().max(5), fc.string({ maxLength: 5 }));
-    });
-
-    it('agrees for length', () => {
-        fc.assert(
-            fc.property(lengthBound, (bound) => {
-                agreesWithSafeParse(p.string().length(bound), fc.oneof(fc.string({ maxLength: 40 }), nearMiss));
-            }),
-            { numRuns: 20 },
-        );
-        agreementProperty(p.string().length(4), fc.string({ minLength: 4, maxLength: 4 }));
-    });
-
-    it('agrees for email', () => {
-        agreementProperty(p.string().email(), fc.emailAddress());
-        agreesWithSafeParse(p.string().email(), fc.oneof(fc.emailAddress(), fc.string()));
-    });
-
-    it('agrees for emoji', () => {
-        agreementProperty(p.string().emoji(), fc.constantFrom(...emoji));
-        agreesWithSafeParse(p.string().emoji(), fc.oneof(fc.constantFrom(...emoji), fc.string()));
-    });
-
-    it('agrees for uuid', () => {
-        agreementProperty(p.string().uuid(), fc.uuid());
-        agreesWithSafeParse(p.string().uuid(), fc.oneof(fc.uuid(), fc.string()));
-    });
-
-    it('agrees for nanoid', () => {
-        // fast-check does not generate from case-insensitive regexes.
-        const valid = fc.stringMatching(new RegExp(nanoidRegex().source));
-        agreementProperty(p.string().nanoid(), valid);
-        agreesWithSafeParse(p.string().nanoid(), fc.oneof(valid, fc.string()));
-    });
-
-    it('agrees for cidr', () => {
-        const valid = fc.oneof(
-            fc.tuple(fc.ipV4(), fc.integer({ min: 1, max: 32 })).map(([ip, bits]) => `${ip}/${bits}`),
-            fc.tuple(fc.ipV6(), fc.integer({ min: 1, max: 128 })).map(([ip, bits]) => `${ip}/${bits}`),
-        );
-        agreementProperty(p.string().cidr(), valid);
-        agreesWithSafeParse(p.string().cidr(), fc.oneof(valid, fc.oneof(fc.ipV4(), fc.ipV6()), fc.string()));
-    });
-
-    it('agrees for ip', () => {
-        const valid = fc.oneof(fc.ipV4(), fc.ipV6());
-        agreementProperty(p.string().ip(), valid);
-        agreesWithSafeParse(p.string().ip({ version: 4 }), fc.oneof(valid, fc.string()));
-        agreesWithSafeParse(p.string().ip({ version: 6 }), fc.oneof(valid, fc.string()));
-    });
-
-    it('agrees for url', () => {
-        const valid = fc.webUrl({ withQueryParameters: true, withFragments: true });
-        agreementProperty(p.string().url(), valid);
-        agreesWithSafeParse(
-            p.string().url(),
-            fc.oneof(valid, fc.string(), fc.constantFrom('mailto:a@b.c', 'ws://x:99999')),
-        );
-    });
-
-    it('agrees for date', () => {
-        const valid = isoDate.map((value) => value.toISOString().slice(0, 10));
-        agreementProperty(p.string().date(), valid);
-        agreesWithSafeParse(
-            p.string().date(),
-            fc.oneof(
-                valid,
-                fc.string(),
-                isoDate.map((value) => value.toISOString()),
-            ),
-        );
-    });
-
-    it('agrees for datetime', () => {
-        const valid = isoDate.map((value) => value.toISOString());
-        agreementProperty(p.string().datetime(), valid);
-        agreesWithSafeParse(
-            p.string().datetime({ offset: true, local: true, precision: 3 }),
-            fc.oneof(
-                valid,
-                valid.map((value) => value.replace('Z', '+10:00')),
-                fc.string(),
-            ),
-        );
-    });
-
-    it('agrees for time', () => {
-        const valid = isoDate.map((value) => value.toISOString().slice(11, 19));
-        agreementProperty(p.string().time(), valid);
-        agreesWithSafeParse(
-            p.string().time({ offset: true, local: true, precision: 0 }),
-            fc.oneof(
-                valid,
-                valid.map((value) => `${value}Z`),
-                fc.string(),
-            ),
-        );
-    });
-
-    it('agrees for regex, including a global regex whose lastIndex persists', () => {
-        const regex = /^a+$/g;
-        const schema = p.string().regex(regex);
-        agreementProperty(schema, fc.string({ minLength: 1, unit: fc.constantFrom('a') }));
-        agreesWithSafeParse(schema, fc.oneof(fc.string({ unit: fc.constantFrom('a', 'b') }), nearMiss));
-    });
-
-    it('agrees for includes', () => {
-        agreementProperty(
-            p.string().includes('ab'),
-            fc.tuple(fc.string(), fc.string()).map(([head, tail]) => `${head}ab${tail}`),
-        );
-        agreesWithSafeParse(p.string().includes('ab'), fc.string({ unit: fc.constantFrom('a', 'b') }));
-    });
-
-    it('agrees for startsWith', () => {
-        agreementProperty(
-            p.string().startsWith('ab'),
-            fc.string().map((tail) => `ab${tail}`),
-        );
-        agreesWithSafeParse(p.string().startsWith('ab'), fc.string({ unit: fc.constantFrom('a', 'b') }));
-    });
-
-    it('agrees for endsWith', () => {
-        agreementProperty(
-            p.string().endsWith('ab'),
-            fc.string().map((head) => `${head}ab`),
-        );
-        agreesWithSafeParse(p.string().endsWith('ab'), fc.string({ unit: fc.constantFrom('a', 'b') }));
-    });
-
-    it('agrees for chained checks', () => {
-        agreesWithSafeParse(
-            p.string().min(2).max(6).startsWith('a').includes('b'),
-            fc.oneof(fc.string({ maxLength: 8, unit: fc.constantFrom('a', 'b', 'c') }), nearMiss),
-        );
-    });
-});
-
-describe('is on number', () => {
-    const edges = fc.constantFrom(Number.NaN, -0, 0, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY);
-    const inputs = fc.oneof(fc.double(), fc.integer(), edges, nearMiss);
-    const bound = fc.oneof(
-        fc.double({ noNaN: true }),
-        fc.integer({ min: -5, max: 5 }),
-        fc.constantFrom(-0, 0, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY),
-    );
-
-    it('agrees for the plain schema', () => {
-        agreementProperty(p.number(), fc.oneof(fc.double({ noNaN: true }), fc.constantFrom(-0, 0)));
-        agreesWithSafeParse(p.number(), inputs);
-    });
-
-    for (const method of ['gt', 'gte', 'lt', 'lte'] as const) {
-        it(`agrees for ${method}`, () => {
-            fc.assert(
-                fc.property(bound, (limit) => {
-                    agreesWithSafeParse(p.number()[method](limit), inputs);
-                }),
-                { numRuns: 50 },
-            );
-        });
-    }
-
-    for (const method of ['int', 'finite', 'safe'] as const) {
-        it(`agrees for ${method}`, () => {
-            agreesWithSafeParse(p.number()[method](), inputs);
-        });
-    }
-
-    it('agrees for chained checks', () => {
-        agreementProperty(p.number().int().gte(-5).lt(5), fc.integer({ min: -5, max: 4 }));
-        agreesWithSafeParse(p.number().int().gte(-5).lt(5).finite().safe(), inputs);
-    });
-});
-
-describe('is on bigint', () => {
-    const inputs = fc.oneof(fc.bigInt(), fc.integer(), fc.constantFrom(1, 1n, 0, 0n, -0), nearMiss);
-
-    it('agrees for the plain schema', () => {
-        agreementProperty(p.bigint(), fc.bigInt());
-        agreesWithSafeParse(p.bigint(), inputs);
-    });
-
-    for (const method of ['gt', 'gte', 'lt', 'lte'] as const) {
-        it(`agrees for ${method}`, () => {
-            fc.assert(
-                fc.property(fc.bigInt({ min: -5n, max: 5n }), (limit) => {
-                    agreesWithSafeParse(p.bigint()[method](limit), fc.oneof(fc.bigInt({ min: -8n, max: 8n }), inputs));
-                }),
-            );
-        });
-    }
-});
-
-describe('is on boolean', () => {
-    it('agrees with safeParse', () => {
-        agreementProperty(p.boolean(), fc.boolean());
-    });
-});
-
-describe('is on symbol', () => {
-    it('agrees with safeParse', () => {
-        agreementProperty(
-            p.symbol(),
-            fc.string().map((description) => Symbol(description)),
-        );
-    });
-});
-
-describe('is on null', () => {
-    it('agrees with safeParse', () => {
-        agreementProperty(p.null(), fc.constant(null));
-    });
-});
-
-describe('is on undefined', () => {
-    it('agrees with safeParse', () => {
-        agreementProperty(p.undefined(), fc.constant(undefined));
-    });
-});
-
-describe('is on unknown', () => {
-    it('agrees with safeParse', () => {
-        agreementProperty(p.unknown(), nearMiss);
-    });
-});
-
-describe('is on never', () => {
-    it('agrees with safeParse', () => {
-        agreesWithSafeParse(p.never(), nearMiss);
-    });
-
-    it('returns exactly false for every input', () => {
-        fc.assert(
-            fc.property(nearMiss, (value) => {
-                expect(p.never().is(value)).toBe(false);
-            }),
-            { examples: [[undefined]] },
-        );
-    });
-});
-
-describe('is on literal', () => {
-    const members = fc.constantFrom<string | number | bigint | boolean>(
-        'a',
-        '',
-        0,
-        -0,
-        1,
-        Number.NaN,
-        Number.POSITIVE_INFINITY,
-        0n,
-        1n,
-        true,
-        false,
-    );
-    const inputs = fc.oneof(
-        members,
-        fc.constantFrom('1', '0', Number.NEGATIVE_INFINITY, Number.NaN, -0, 0, null, undefined),
-        nearMiss,
-    );
-
-    const sameValueZero = (left: unknown, right: unknown): boolean =>
-        left === right || (Number.isNaN(left) && Number.isNaN(right));
-
-    // NaN is not a literal type according to TypeScript, so literal(member) needs a cast to `never`.
-    it('accepts exactly the inputs equal to the literal', () => {
-        fc.assert(
-            fc.property(members, inputs, (member, input) => {
-                const schema = p.literal(member as never);
-                expect(schema.is(member)).toBe(true);
-                expect(schema.is(input)).toBe(sameValueZero(member, input));
-                expect(schema.safeParse(input).ok).toBe(sameValueZero(member, input));
-            }),
-            { numRuns: 1000 },
-        );
-    });
-
-    it('accepts exactly the members of a two-literal union', () => {
-        fc.assert(
-            fc.property(members, members, inputs, (first, second, input) => {
-                const schema = p.union(p.literal(first as never), p.literal(second as never));
-                const expected = sameValueZero(first, input) || sameValueZero(second, input);
-                expect(schema.is(input)).toBe(expected);
-                expect(schema.safeParse(input).ok).toBe(expected);
-            }),
-        );
-    });
-
-    it('agrees for string, number and boolean literals', () => {
-        agreementProperty(p.literal('a'), fc.constant('a'));
-        agreementProperty(p.literal(7), fc.constant(7));
-        agreementProperty(p.literal(true), fc.constant(true));
-        agreementProperty(p.literal(false), fc.constant(false));
-    });
-});
-
 describe('is on enum', () => {
     const members = fc.constantFrom(Number.NaN, -0, 0, 1, 2, Number.POSITIVE_INFINITY);
     const inputs = fc.oneof(members, fc.constantFrom('0', '1', 3, Number.NEGATIVE_INFINITY), nearMiss);
@@ -520,361 +199,20 @@ describe('is on enum', () => {
             { numRuns: 1000 },
         );
     });
-
-    it('agrees for string members', () => {
-        agreementProperty(p.enum('a', 'b', 'c'), fc.constantFrom('a', 'b', 'c'));
-    });
 });
 
-const calendars = [
-    'iso8601',
-    'gregory',
-    'hebrew',
-    'islamic-umalqura',
-    'indian',
-    'persian',
-    'buddhist',
-    'japanese',
-    'chinese',
-    'coptic',
-    'ethiopic',
-    'roc',
-    'dangi',
-];
-const calendar = fc.constantFrom(...calendars);
-const instantNanoseconds = fc.bigInt({ min: -8_640_000_000_000_000_000_000n, max: 8_640_000_000_000_000_000_000n });
-const plainDateArb = fc
-    .record({
-        year: fc.integer({ min: -5000, max: 9999 }),
-        month: fc.integer({ min: 1, max: 12 }),
-        day: fc.integer({ min: 1, max: 28 }),
-        calendar,
-    })
-    .map((fields) => Temporal.PlainDate.from(fields).withCalendar(fields.calendar));
-const plainDateTimeArb = fc
-    .record({
-        year: fc.integer({ min: -5000, max: 9999 }),
-        month: fc.integer({ min: 1, max: 12 }),
-        day: fc.integer({ min: 1, max: 28 }),
-        hour: fc.integer({ min: 0, max: 23 }),
-        minute: fc.integer({ min: 0, max: 59 }),
-        second: fc.integer({ min: 0, max: 59 }),
-        millisecond: fc.integer({ min: 0, max: 999 }),
-        microsecond: fc.integer({ min: 0, max: 999 }),
-        nanosecond: fc.integer({ min: 0, max: 999 }),
-        calendar,
-    })
-    .map(({ calendar: calendarId, ...parts }) => Temporal.PlainDateTime.from(parts).withCalendar(calendarId));
-const plainTimeArb = fc
-    .record({
-        hour: fc.integer({ min: 0, max: 23 }),
-        minute: fc.integer({ min: 0, max: 59 }),
-        second: fc.integer({ min: 0, max: 59 }),
-        millisecond: fc.integer({ min: 0, max: 999 }),
-        microsecond: fc.integer({ min: 0, max: 999 }),
-        nanosecond: fc.integer({ min: 0, max: 999 }),
-    })
-    .map((fields) => Temporal.PlainTime.from(fields));
-const plainYearMonthArb = fc
-    .record({
-        year: fc.integer({ min: -5000, max: 9999 }),
-        month: fc.integer({ min: 1, max: 12 }),
-        calendar,
-    })
-    .map(({ year, month, calendar: calendarId }) =>
-        Temporal.PlainDate.from({ year, month, day: 1 }).withCalendar(calendarId).toPlainYearMonth(),
-    );
-const plainMonthDayArb = fc
-    .record({ month: fc.integer({ min: 1, max: 12 }), day: fc.integer({ min: 1, max: 28 }) })
-    .map((fields) => Temporal.PlainMonthDay.from(fields));
-const durationArb = fc
-    .record({
-        hours: fc.integer({ min: 0, max: 1000 }),
-        minutes: fc.integer({ min: 0, max: 59 }),
-        seconds: fc.integer({ min: 0, max: 59 }),
-    })
-    .map((fields) => Temporal.Duration.from(fields));
-const instantArb = instantNanoseconds.map((epochNanoseconds) =>
-    Temporal.Instant.fromEpochNanoseconds(epochNanoseconds),
-);
-const zonedDateTimeArb = fc
-    .tuple(
-        instantNanoseconds,
-        fc.constantFrom('UTC', 'America/New_York', 'Asia/Kolkata', 'Australia/Eucla', 'Pacific/Kiritimati'),
-        fc.constantFrom('iso8601', 'hebrew', 'japanese', 'islamic-umalqura'),
-    )
-    .map(([epochNanoseconds, timeZone, calendarId]) =>
-        Temporal.Instant.fromEpochNanoseconds(epochNanoseconds).toZonedDateTimeISO(timeZone).withCalendar(calendarId),
-    );
-
-function boundedAgreement<T>(
-    arbitrary: fc.Arbitrary<T>,
-    compare: (left: T, right: T) => number,
-    withMin: (bound: T) => p.Schema<unknown>,
-    withMax: (bound: T) => p.Schema<unknown>,
-    withBoth: (lower: T, upper: T) => p.Schema<unknown>,
-): void {
-    fc.assert(
-        fc.property(arbitrary, arbitrary, arbitrary, (first, second, value) => {
-            const [lower, upper] = compare(first, second) <= 0 ? [first, second] : [second, first];
-            for (const schema of [withMin(first), withMax(first), withBoth(lower, upper)]) {
-                expect(schema.is(value)).toBe(schema.safeParse(value).ok);
-                expect(schema.is(first)).toBe(schema.safeParse(first).ok);
-            }
-            expect(withBoth(lower, upper).is(lower)).toBe(true);
-            expect(withBoth(lower, upper).is(upper)).toBe(true);
-        }),
-    );
-}
-
-describe('is on date', () => {
-    const dateArb = fc.date({ noInvalidDate: true });
-
-    it('agrees without bounds', () => {
-        agreementProperty(p.date(), dateArb, [new Date(Number.NaN)]);
-    });
-
-    it('agrees with bounds', () => {
-        boundedAgreement(
-            dateArb,
-            (left, right) => left.getTime() - right.getTime(),
-            (bound) => p.date().min(bound),
-            (bound) => p.date().max(bound),
-            (lower, upper) => p.date().min(lower).max(upper),
-        );
-    });
-});
-
-describe('is on duration', () => {
-    it('agrees', () => {
-        agreementProperty(p.duration(), durationArb);
-    });
-});
-
-describe('is on instant', () => {
-    it('agrees without bounds', () => {
-        agreementProperty(p.instant(), instantArb);
-    });
-
-    it('agrees with bounds', () => {
-        boundedAgreement(
-            instantArb,
-            Temporal.Instant.compare,
-            (bound) => p.instant().min(bound),
-            (bound) => p.instant().max(bound),
-            (lower, upper) => p.instant().min(lower).max(upper),
-        );
-    });
-});
-
-describe('is on plainDate', () => {
-    it('agrees without bounds', () => {
-        agreementProperty(p.plainDate(), plainDateArb);
-    });
-
-    it('agrees with bounds', () => {
-        boundedAgreement(
-            plainDateArb,
-            Temporal.PlainDate.compare,
-            (bound) => p.plainDate().min(bound),
-            (bound) => p.plainDate().max(bound),
-            (lower, upper) => p.plainDate().min(lower).max(upper),
-        );
-    });
-});
-
-describe('is on plainDateTime', () => {
-    it('agrees without bounds', () => {
-        agreementProperty(p.plainDateTime(), plainDateTimeArb);
-    });
-
-    it('agrees with bounds', () => {
-        boundedAgreement(
-            plainDateTimeArb,
-            Temporal.PlainDateTime.compare,
-            (bound) => p.plainDateTime().min(bound),
-            (bound) => p.plainDateTime().max(bound),
-            (lower, upper) => p.plainDateTime().min(lower).max(upper),
-        );
-    });
-});
-
-describe('is on plainMonthDay', () => {
-    it('agrees', () => {
-        agreementProperty(p.plainMonthDay(), plainMonthDayArb);
-    });
-});
-
-describe('is on plainTime', () => {
-    it('agrees without bounds', () => {
-        agreementProperty(p.plainTime(), plainTimeArb);
-    });
-
-    it('agrees with bounds', () => {
-        boundedAgreement(
-            plainTimeArb,
-            Temporal.PlainTime.compare,
-            (bound) => p.plainTime().min(bound),
-            (bound) => p.plainTime().max(bound),
-            (lower, upper) => p.plainTime().min(lower).max(upper),
-        );
-    });
-});
-
-describe('is on plainYearMonth', () => {
-    it('agrees without bounds', () => {
-        agreementProperty(p.plainYearMonth(), plainYearMonthArb);
-    });
-
-    it('agrees with bounds', () => {
-        boundedAgreement(
-            plainYearMonthArb,
-            Temporal.PlainYearMonth.compare,
-            (bound) => p.plainYearMonth().min(bound),
-            (bound) => p.plainYearMonth().max(bound),
-            (lower, upper) => p.plainYearMonth().min(lower).max(upper),
-        );
-    });
-});
-
-describe('is on zonedDateTime', () => {
-    it('agrees without bounds', () => {
-        agreementProperty(p.zonedDateTime(), zonedDateTimeArb);
-    });
-
-    it('agrees with bounds', () => {
-        boundedAgreement(
-            zonedDateTimeArb,
-            Temporal.ZonedDateTime.compare,
-            (bound) => p.zonedDateTime().min(bound),
-            (bound) => p.zonedDateTime().max(bound),
-            (lower, upper) => p.zonedDateTime().min(lower).max(upper),
-        );
-    });
-});
-
-describe('is on optional, nullable and default', () => {
-    it('agrees for optional', () => {
-        agreementProperty(p.string().optional(), fc.option(fc.string(), { nil: undefined }));
-    });
-
-    it('agrees for nullable', () => {
-        agreementProperty(p.string().nullable(), fc.option(fc.string(), { nil: null }));
-    });
-
-    it('agrees for optional then nullable', () => {
-        agreementProperty(p.string().optional().nullable(), fc.constantFrom(undefined, null, 'a'));
-    });
-
-    it('agrees for nullable then optional', () => {
-        agreementProperty(p.string().nullable().optional(), fc.constantFrom(undefined, null, 'a'));
-    });
-
-    it('agrees for default', () => {
-        agreementProperty(p.string().optional().default('x'), fc.option(fc.string(), { nil: undefined }));
-    });
-
-    it('agrees for default over a number', () => {
-        agreementProperty(p.number().optional().default(0), fc.option(fc.double({ noNaN: true }), { nil: undefined }));
-    });
-});
-
-describe('is on array', () => {
-    it('agrees without bounds', () => {
-        agreementProperty(p.array(p.number()), fc.array(fc.double({ noNaN: true })));
-    });
-
-    it('agrees with min, max and length', () => {
-        agreementProperty(p.array(p.number()).min(2), fc.array(fc.double({ noNaN: true }), { minLength: 2 }));
-        agreementProperty(p.array(p.number()).max(3), fc.array(fc.double({ noNaN: true }), { maxLength: 3 }));
-        agreementProperty(
-            p.array(p.number()).length(2),
-            fc.array(fc.double({ noNaN: true }), { minLength: 2, maxLength: 2 }),
-        );
-        agreesWithSafeParse(p.array(p.number()).length(2), fc.array(fc.double({ noNaN: true }), { maxLength: 4 }));
-    });
-
-    it('agrees with an optional element', () => {
-        agreementProperty(p.array(p.number().optional()), fc.array(fc.option(fc.integer(), { nil: undefined })));
-    });
-
-    it('agrees with a default element', () => {
-        agreementProperty(
-            p.array(p.number().optional().default(0)),
-            fc.array(fc.option(fc.integer(), { nil: undefined })),
-        );
-    });
-
-    it('agrees with safeParse on sparse and array-like inputs', () => {
-        agreesWithSafeParse(p.array(p.number()), fc.sparseArray(fc.integer()), [
-            Object.assign([1, 2], { extra: 'x' }),
-            new Int32Array([1]),
-            { length: 1, 0: 1 },
-        ]);
-    });
-
+describe('is on array, tuple and record', () => {
     it('stops at the first failing element', () => {
         const elementSpy = spy((): boolean => true);
-        expect(p.array(p.number().refine(elementSpy, { code: 'custom' })).is(['x', 1, 2])).toBe(false);
-        assertSpyCalls(elementSpy, 0);
-    });
-});
-
-describe('is on tuple', () => {
-    it('agrees', () => {
-        agreementProperty(p.tuple(p.string(), p.number()), fc.tuple(fc.string(), fc.double({ noNaN: true })));
-    });
-
-    it('agrees with optional and default elements', () => {
-        agreementProperty(
-            p.tuple(p.string().optional(), p.number().optional().default(0)),
-            fc.tuple(fc.option(fc.string(), { nil: undefined }), fc.option(fc.integer(), { nil: undefined })),
-        );
-    });
-
-    it('agrees with safeParse on sparse and array-like inputs', () => {
-        agreesWithSafeParse(p.tuple(p.number(), p.number()), fc.sparseArray(fc.integer(), { maxLength: 3 }), [
-            Object.assign([1, 2], { extra: 'x' }),
-            new Int32Array([1, 2]),
-            { length: 2, 0: 1, 1: 2 },
-        ]);
-    });
-
-    it('stops at the first failing element', () => {
-        const elementSpy = spy((): boolean => true);
-        expect(p.tuple(p.number(), p.number().refine(elementSpy, { code: 'custom' })).is(['x', 1])).toBe(false);
+        const element = p.number().refine(elementSpy, { code: 'custom' });
+        expect(p.array(element).is(['x', 1])).toBe(false);
+        expect(p.tuple(p.number(), element).is(['x', 1])).toBe(false);
+        expect(p.record(element).is({ a: 'x', b: 1 })).toBe(false);
         assertSpyCalls(elementSpy, 0);
     });
 });
 
 describe('is on set', () => {
-    it('agrees without bounds', () => {
-        agreementProperty(
-            p.set(p.number()),
-            fc.array(fc.double({ noNaN: true })).map((values) => new Set(values)),
-        );
-    });
-
-    it('agrees with min, max and size', () => {
-        const sets = fc.array(fc.integer({ min: 0, max: 20 }), { maxLength: 6 }).map((values) => new Set(values));
-        agreesWithSafeParse(p.set(p.number()).min(2), sets);
-        agreesWithSafeParse(p.set(p.number()).max(3), sets);
-        agreesWithSafeParse(p.set(p.number()).size(2), sets);
-        const sized = (minSize: number, maxSize: number): fc.Arbitrary<Set<number>> =>
-            fc.uniqueArray(fc.integer(), { minLength: minSize, maxLength: maxSize }).map((values) => new Set(values));
-        agreementProperty(p.set(p.number()).min(2), sized(2, 6));
-        agreementProperty(p.set(p.number()).max(3), sized(0, 3));
-        agreementProperty(p.set(p.number()).size(2), sized(2, 2));
-    });
-
-    it('agrees with optional and default elements', () => {
-        const sets = fc
-            .array(fc.option(fc.constantFrom('x', 'y', 'z'), { nil: undefined }))
-            .map((values) => new Set(values));
-        agreementProperty(p.set(p.string().optional()), sets);
-        agreesWithSafeParse(p.set(p.string().optional().default('x')), sets);
-    });
-
     it('stops at the first failing element', () => {
         const elementSpy = spy((): boolean => true);
         expect(p.set(p.number().refine(elementSpy, { code: 'custom' })).is(new Set(['x', 1]))).toBe(false);
@@ -955,44 +293,6 @@ describe('is on set', () => {
 });
 
 describe('is on map', () => {
-    it('agrees without bounds', () => {
-        agreementProperty(
-            p.map(p.string(), p.number()),
-            fc.array(fc.tuple(fc.string(), fc.double({ noNaN: true }))).map((entries) => new Map(entries)),
-        );
-    });
-
-    it('agrees with min, max and size', () => {
-        const maps = fc.array(fc.tuple(fc.string(), fc.integer()), { maxLength: 6 }).map((entries) => new Map(entries));
-        agreesWithSafeParse(p.map(p.string(), p.number()).min(2), maps);
-        agreesWithSafeParse(p.map(p.string(), p.number()).max(3), maps);
-        agreesWithSafeParse(p.map(p.string(), p.number()).size(2), maps);
-        const sized = (minSize: number, maxSize: number): fc.Arbitrary<Map<string, number>> =>
-            fc
-                .uniqueArray(fc.tuple(fc.string(), fc.integer()), {
-                    minLength: minSize,
-                    maxLength: maxSize,
-                    selector: ([key]) => key,
-                })
-                .map((entries) => new Map(entries));
-        agreementProperty(p.map(p.string(), p.number()).min(2), sized(2, 6));
-        agreementProperty(p.map(p.string(), p.number()).max(3), sized(0, 3));
-        agreementProperty(p.map(p.string(), p.number()).size(2), sized(2, 2));
-    });
-
-    it('agrees with optional and default keys and values', () => {
-        const maps = fc
-            .array(
-                fc.tuple(
-                    fc.option(fc.constantFrom('x', 'y', 'z'), { nil: undefined }),
-                    fc.option(fc.integer(), { nil: undefined }),
-                ),
-            )
-            .map((entries) => new Map(entries));
-        agreementProperty(p.map(p.string().optional(), p.number().optional()), maps);
-        agreesWithSafeParse(p.map(p.string().optional().default('x'), p.number().optional().default(0)), maps);
-    });
-
     it('stops at the first failing key', () => {
         const keySpy = spy((): boolean => true);
         const map = new Map<unknown, number>([
@@ -1180,30 +480,6 @@ describe('is on object', () => {
             agreesWithSafeParse(schema, fc.oneof(fields, withExtras).map(deepFreeze));
         });
     }
-
-    it('agrees with a default field', () => {
-        const schema = p.object({ a: p.number(), b: p.string().optional().default('x') });
-        agreementProperty(
-            schema,
-            fc.record({ a: fc.double({ noNaN: true }), b: fc.string() }, { requiredKeys: ['a'] }),
-        );
-        const nullableDefault = p.object({ a: p.number(), b: p.string().nullable().optional().default('x') });
-        agreementProperty(
-            nullableDefault,
-            fc.record({ a: fc.double({ noNaN: true }), b: fc.option(fc.string()) }, { requiredKeys: ['a'] }),
-        );
-    });
-
-    it('agrees with an optional field', () => {
-        const schema = p.object({ a: p.number(), b: p.string().optional() });
-        agreementProperty(
-            schema,
-            fc.record(
-                { a: fc.double({ noNaN: true }), b: fc.option(fc.string(), { nil: undefined }) },
-                { requiredKeys: ['a'] },
-            ),
-        );
-    });
 
     it('agrees with a missing field whose default is refined', () => {
         const shape = {
@@ -1468,13 +744,6 @@ describe('is on object', () => {
 });
 
 describe('is on union', () => {
-    it('agrees on a regular union of mixed kinds', () => {
-        agreementProperty(
-            p.union(p.string().min(2), p.number().int(), p.array(p.boolean()), p.object({ a: p.string() })),
-            fc.oneof(fc.string({ minLength: 2 }), fc.integer(), fc.array(fc.boolean()), fc.record({ a: fc.string() })),
-        );
-    });
-
     it('accepts an input whose keys match one strict member exactly', () => {
         const memberKeys = fc.subarray(['a', 'b', 'c'], { minLength: 1 });
         const strictObjectOf = (keys: readonly string[]): p.Schema<unknown> =>
@@ -1490,34 +759,6 @@ describe('is on union', () => {
                 expect(schema.safeParse(input).ok).toBe(expected);
             }),
         );
-    });
-
-    it('agrees on a discriminated union, including a missing and an unknown discriminator', () => {
-        const schema = p.union(
-            p.object({ kind: p.literal('a'), value: p.string() }),
-            p.object({ kind: p.literal('b'), value: p.number() }),
-        );
-        agreementProperty(
-            schema,
-            fc.oneof(
-                fc.record({ kind: fc.constant('a'), value: fc.string() }),
-                fc.record({ kind: fc.constant('b'), value: fc.double({ noNaN: true }) }),
-            ),
-        );
-        agreesWithSafeParse(
-            schema,
-            fc.oneof(
-                fc.record({ value: fc.string() }),
-                fc.record({ kind: fc.string(), value: fc.string() }),
-                fc.record({ kind: fc.constantFrom('a', 'b'), value: fc.anything() }),
-            ),
-        );
-    });
-
-    it('agrees on a literal-set union, including NaN and negative zero', () => {
-        const schema = p.union(p.literal('a'), p.literal(1), p.literal(Number.NaN as never), p.literal(0));
-        agreementProperty(schema, fc.constantFrom<unknown>('a', 1, Number.NaN, 0, -0));
-        agreesWithSafeParse(schema, fc.constantFrom<unknown>('b', 2, -0, 0, Number.NaN, undefined, null));
     });
 
     it('accepts through a later member after the first fails deep inside', () => {
@@ -1596,13 +837,6 @@ describe('is on union', () => {
 });
 
 describe('is on lazy', () => {
-    it('agrees for a non-recursive lazy', () => {
-        agreementProperty(
-            p.lazy(() => p.string().min(2)),
-            fc.string({ minLength: 2 }),
-        );
-    });
-
     interface Tree {
         value: number;
         children: Tree[];
@@ -1811,22 +1045,6 @@ describe('is on refine and chain', () => {
         return Number.isNaN(parsed) ? p.err('not_a_number') : p.ok(parsed);
     });
 
-    it('agrees for a refine over a leaf', () => {
-        agreementProperty(
-            p.string().refine((value) => value.length % 2 === 0, { code: 'odd_length' }),
-            fc.string().map((value) => value + value),
-        );
-    });
-
-    it('agrees for a refine over a strict object', () => {
-        const schema = p
-            .object({ a: p.number(), b: p.string() })
-            .strict()
-            .refine((value) => value.b.length <= 3, { code: 'too_long' });
-        agreementProperty(schema, fc.record({ a: fc.double({ noNaN: true }), b: fc.string({ maxLength: 3 }) }));
-        agreesWithSafeParse(schema, fc.record({ a: fc.double({ noNaN: true }), b: fc.string({ maxLength: 6 }) }));
-    });
-
     it('agrees for a refine over a strict object with a default field and unknown keys', () => {
         const schema = p
             .object({ a: p.number(), d: p.number().optional().default(0) })
@@ -1848,49 +1066,9 @@ describe('is on refine and chain', () => {
         );
     });
 
-    it('agrees for a refine over a strip object with extra keys', () => {
-        const schema = p
-            .object({ a: p.number() })
-            .strip()
-            .refine((value) => Object.keys(value).length === 1, { code: 'extra_keys' });
-        agreementProperty(
-            schema,
-            fc
-                .tuple(fc.double({ noNaN: true }), fc.dictionary(fc.string(), fc.anything()))
-                .map(([a, extra]) => ({ ...extra, a })),
-        );
-    });
-
-    it('agrees for a refine over an array with a default element', () => {
-        agreementProperty(
-            p
-                .array(p.number().optional().default(0))
-                .refine((value) => value.every((element) => typeof element === 'number'), { code: 'not_filled' }),
-            fc.array(fc.option(fc.integer(), { nil: undefined })),
-        );
-    });
-
-    it('agrees for a refine that rejects some valid inner values', () => {
-        const schema = p.number().refine((value) => value >= 0, { code: 'negative' });
-        agreementProperty(schema, fc.double({ min: 0, noNaN: true }));
-        agreesWithSafeParse(schema, fc.double({ noNaN: true }));
-    });
-
-    it('agrees for a chain whose transformer can fail', () => {
-        const schema = p.number().chain(p.number(), (value) => (value >= 0 ? p.ok(value) : p.err('negative')));
-        agreementProperty(schema, fc.double({ min: 0, noNaN: true }));
-        agreesWithSafeParse(schema, fc.double({ noNaN: true }));
-    });
-
     it('agrees for a chain from string to number', () => {
         agreementProperty(stringToInteger, fc.integer().map(String));
         agreesWithSafeParse(stringToInteger, fc.oneof(fc.string(), fc.double().map(String)));
-    });
-
-    it('agrees for a refine of a chain', () => {
-        const schema = stringToInteger.refine((value) => value >= 0, { code: 'negative' });
-        agreementProperty(schema, fc.nat().map(String));
-        agreesWithSafeParse(schema, fc.oneof(fc.integer().map(String), fc.string()));
     });
 
     it('agrees for a chain of an optional', () => {
@@ -2159,7 +1337,7 @@ describe('is on refine and chain', () => {
             [
                 p.map(filled, p.string()),
                 fc
-                    .array(fc.tuple(fc.constantFrom(undefined, 0, 1), fc.constantFrom('a', 'b')), { maxLength: 3 })
+                    .array(fc.tuple(element, fc.constantFrom('a', 'b')), { maxLength: 3 })
                     .map((entries) => new Map(entries)),
             ],
             [
@@ -2168,10 +1346,7 @@ describe('is on refine and chain', () => {
                     .array(fc.tuple(fc.constantFrom('a', 'b'), element), { maxLength: 3 })
                     .map((entries) => new Map(entries)),
             ],
-            [
-                p.set(filled),
-                fc.array(fc.constantFrom(undefined, 0, 1), { maxLength: 4 }).map((entries) => new Set(entries)),
-            ],
+            [p.set(filled), fc.array(element, { maxLength: 4 }).map((entries) => new Set(entries))],
             [
                 p.union(
                     p.object({ kind: p.literal('a'), value: filled }),

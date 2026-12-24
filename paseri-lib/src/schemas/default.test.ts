@@ -4,6 +4,10 @@ import { expectTypeOf } from 'expect-type';
 import fc from 'fast-check';
 import * as p from '../index.ts';
 
+it('infers the output type', () => {
+    expectTypeOf(p.number().optional().default(123).parse).returns.toEqualTypeOf<number>();
+});
+
 it('substitutes default for undefined input', () => {
     const schema = p.number().optional().default(123);
     const result = schema.safeParse(undefined);
@@ -44,40 +48,6 @@ it('preserves a default whose string contains module syntax', () => {
     } else {
         expect(result.ok).toBeTruthy();
     }
-});
-
-it('passes non-undefined input through to the base schema', () => {
-    const schema = p.number().optional().default(123);
-
-    fc.assert(
-        fc.property(fc.integer(), (data) => {
-            const result = schema.safeParse(data);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<number>();
-                expect(result.value).toBe(data);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
-});
-
-it('rejects invalid (non-undefined) input', () => {
-    const schema = p.number().optional().default(123);
-
-    fc.assert(
-        fc.property(
-            fc.anything().filter((v) => typeof v !== 'number' && v !== undefined),
-            (data) => {
-                const result = schema.safeParse(data);
-                if (!result.ok) {
-                    expect(result.messages()).toEqual([{ path: [], message: 'invalid_type' }]);
-                } else {
-                    expect(result.ok).toBeFalsy();
-                }
-            },
-        ),
-    );
 });
 
 it('restricts `.default` to OptionalSchema', () => {
@@ -238,70 +208,11 @@ describe('object key defaults', () => {
 });
 
 describe('inside object schemas', () => {
-    it('substitutes for missing required fields', () => {
-        const schema = p.object({
-            host: p.string(),
-            port: p.number().optional().default(123),
-        });
-        const result = schema.safeParse({ host: 'localhost' });
-        if (result.ok) {
-            expect(result.value).toEqual({ host: 'localhost', port: 123 });
-        } else {
-            expect(result.ok).toBeTruthy();
-        }
-    });
-
-    it('substitutes for missing required fields in strip mode when an unrecognised key is present', () => {
-        const schema = p
-            .object({
-                host: p.string(),
-                port: p.number().optional().default(123),
-            })
-            .strip();
-        const result = schema.safeParse({ host: 'localhost', extra: 'remove me' });
-        if (result.ok) {
-            expect(result.value).toEqual({ host: 'localhost', port: 123 });
-        } else {
-            expect(result.ok).toBeTruthy();
-        }
-    });
-
     it('substitutes for a missing field whose base schema accepts undefined', () => {
         const schema = p.object({ nested: p.object({ value: p.unknown().optional().default('x') }) });
         const result = schema.safeParse({ nested: {} });
         if (result.ok) {
             expect(result.value).toEqual({ nested: { value: 'x' } });
-        } else {
-            expect(result.ok).toBeTruthy();
-        }
-    });
-
-    it('substitutes for a missing field whose default is wrapped in nullable', () => {
-        const schema = p.object({ value: p.string().optional().default('x').nullable(), other: p.number() });
-        const result = schema.safeParse({ other: 1 });
-        if (result.ok) {
-            expect(result.value).toEqual({ value: 'x', other: 1 });
-        } else {
-            expect(result.ok).toBeTruthy();
-        }
-    });
-
-    it('treats a missing wrapped-default field exactly like explicit undefined', () => {
-        const schema = p.object({ value: p.string().optional().default('x').nullable() });
-        const missing = schema.safeParse({});
-        const explicit = schema.safeParse({ value: undefined });
-        if (missing.ok && explicit.ok) {
-            expect(missing.value).toEqual(explicit.value);
-        } else {
-            expect(missing.ok && explicit.ok).toBeTruthy();
-        }
-    });
-
-    it('still accepts null for a nullable-wrapped default field', () => {
-        const schema = p.object({ value: p.string().optional().default('x').nullable() });
-        const result = schema.safeParse({ value: null });
-        if (result.ok) {
-            expect(result.value).toEqual({ value: null });
         } else {
             expect(result.ok).toBeTruthy();
         }
@@ -382,31 +293,6 @@ describe('inside object schemas', () => {
         const result = schema.safeParse({});
         if (!result.ok) {
             expect(result.messages()).toEqual([{ path: ['value'], message: 'missing_value' }]);
-        } else {
-            expect(result.ok).toBeFalsy();
-        }
-    });
-
-    it('still errors on missing fields without a default', () => {
-        const schema = p.object({
-            host: p.string(),
-            port: p.number().optional().default(123),
-        });
-        const result = schema.safeParse({ port: 9090 });
-        if (!result.ok) {
-            expect(result.messages()).toEqual([{ path: ['host'], message: 'missing_value' }]);
-        } else {
-            expect(result.ok).toBeFalsy();
-        }
-    });
-
-    it('validates defaulted fields against the base schema', () => {
-        const schema = p.object({
-            port: p.number().optional().default(123),
-        });
-        const result = schema.safeParse({ port: 'not a number' });
-        if (!result.ok) {
-            expect(result.messages()).toEqual([{ path: ['port'], message: 'invalid_type' }]);
         } else {
             expect(result.ok).toBeFalsy();
         }

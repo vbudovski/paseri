@@ -32,7 +32,7 @@ function _validateDefaultUnionUndefined(value: unknown, options?: {
                     _success1 = true;
                 }
                 else {
-                    _issue2 = addIssue(_issue2, _memberIssue3);
+                    _issue2 = addIssue(_issue2, _memberIssue3!);
                 }
             }
         }
@@ -46,7 +46,7 @@ function _validateDefaultUnionUndefined(value: unknown, options?: {
                     _success1 = true;
                 }
                 else {
-                    _issue2 = addIssue(_issue2, _memberIssue4);
+                    _issue2 = addIssue(_issue2, _memberIssue4!);
                 }
             }
         }

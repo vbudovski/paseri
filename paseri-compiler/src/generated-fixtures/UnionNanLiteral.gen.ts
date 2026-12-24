@@ -24,7 +24,7 @@ function _validateUnionNanLiteral(value: unknown, options?: {
     if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
         throw new Error("maxDepth must be a positive integer.");
     }
-    if (value === Number.NaN || value === "a") {
+    if (Number.isNaN(value) || value === "a") {
         return undefined;
     }
     return _slowUnionNanLiteral(value, options);
@@ -53,19 +53,6 @@ function parseUnionNanLiteral(value: unknown, options?: {
     throw new PaseriError(result.issue);
 }
 
-function _isSlowUnionNanLiteral(value: unknown, options?: {
-    maxDepth?: number;
-}): boolean {
-    const maxDepth: number = options?.maxDepth ?? 1000;
-    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
-        throw new Error("maxDepth must be a positive integer.");
-    }
-    if (!(_enum1.has(value))) {
-        return false;
-    }
-    return true;
-}
-
 function _isUnionNanLiteral(value: unknown, options?: {
     maxDepth?: number;
 }): boolean {
@@ -73,10 +60,10 @@ function _isUnionNanLiteral(value: unknown, options?: {
     if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
         throw new Error("maxDepth must be a positive integer.");
     }
-    if (value === Number.NaN || value === "a") {
+    if (Number.isNaN(value) || value === "a") {
         return true;
     }
-    return _isSlowUnionNanLiteral(value, options);
+    return false;
 }
 
 const _schema: StandardSchemaV1<unknown, number | "a"> & {

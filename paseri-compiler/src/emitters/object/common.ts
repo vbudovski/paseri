@@ -86,6 +86,7 @@ function shadowsPrototype(name: string): boolean {
  * extras check after the shape check. An enumerable key outside `fieldNames` is an unknown key.
  */
 type StrictLevel = {
+    readonly mode: 'strict' | 'strip';
     readonly valueExpression: ts.Expression;
     readonly fieldNames: readonly string[];
 };

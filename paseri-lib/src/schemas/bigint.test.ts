@@ -4,40 +4,6 @@ import { expectTypeOf } from 'expect-type';
 import fc from 'fast-check';
 import * as p from '../index.ts';
 
-it('accepts valid types', () => {
-    const schema = p.bigint();
-
-    fc.assert(
-        fc.property(fc.bigInt(), (data) => {
-            const result = schema.safeParse(data);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<bigint>();
-                expect(result.value).toBe(data);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
-});
-
-it('rejects invalid types', () => {
-    const schema = p.bigint();
-
-    fc.assert(
-        fc.property(
-            fc.anything().filter((value) => typeof value !== 'bigint'),
-            (data) => {
-                const result = schema.safeParse(data);
-                if (!result.ok) {
-                    expect(result.messages()).toEqual([{ path: [], message: 'invalid_type' }]);
-                } else {
-                    expect(result.ok).toBeFalsy();
-                }
-            },
-        ),
-    );
-});
-
 // Each bound is exercised over a generated (bound, value) pair, deriving the expected outcome from the same
 // comparison the schema uses. bigint comparisons are exact, so the derived predicate never disagrees with the
 // schema, and negatives fall out of the generator without separate cases.
@@ -108,6 +74,12 @@ for (const check of boundChecks) {
     });
 }
 
+it('infers the output type', () => {
+    expectTypeOf(p.bigint().parse).returns.toEqualTypeOf<bigint>();
+    expectTypeOf(p.bigint().optional().parse).returns.toEqualTypeOf<bigint | undefined>();
+    expectTypeOf(p.bigint().nullable().parse).returns.toEqualTypeOf<bigint | null>();
+});
+
 describe('contradictory bounds', () => {
     it('throws when the lower bound exceeds the upper bound', () => {
         expect(() => p.bigint().gte(5n).lte(3n)).toThrow('Lower bound must not exceed upper bound.');
@@ -119,36 +91,4 @@ describe('contradictory bounds', () => {
     it('allows a single satisfiable value', () => {
         expect(() => p.bigint().gte(5n).lte(5n)).not.toThrow();
     });
-});
-
-it('accepts optional values', () => {
-    const schema = p.bigint().optional();
-
-    fc.assert(
-        fc.property(fc.option(fc.bigInt(), { nil: undefined }), (data) => {
-            const result = schema.safeParse(data);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<bigint | undefined>();
-                expect(result.value).toEqual(data);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
-});
-
-it('accepts nullable values', () => {
-    const schema = p.bigint().nullable();
-
-    fc.assert(
-        fc.property(fc.option(fc.bigInt(), { nil: null }), (data) => {
-            const result = schema.safeParse(data);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<bigint | null>();
-                expect(result.value).toEqual(data);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
 });

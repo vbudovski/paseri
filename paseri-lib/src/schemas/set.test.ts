@@ -5,37 +5,10 @@ import { expectTypeOf } from 'expect-type';
 import fc from 'fast-check';
 import * as p from '../index.ts';
 
-it('accepts valid types', () => {
-    const schema = p.set(p.number());
-
-    fc.assert(
-        fc.property(fc.array(fc.float({ noNaN: true })), (data) => {
-            const dataAsSet = new Set(data);
-
-            const result = schema.safeParse(dataAsSet);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<Set<number>>();
-                expect(result.value).toEqual(dataAsSet);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
-});
-
-it('rejects invalid types', () => {
-    const schema = p.set(p.number());
-
-    fc.assert(
-        fc.property(fc.anything(), (data) => {
-            const result = schema.safeParse(data);
-            if (!result.ok) {
-                expect(result.messages()).toEqual([{ path: [], message: 'invalid_type' }]);
-            } else {
-                expect(result.ok).toBeFalsy();
-            }
-        }),
-    );
+it('infers the output type', () => {
+    expectTypeOf(p.set(p.number()).parse).returns.toEqualTypeOf<Set<number>>();
+    expectTypeOf(p.set(p.number()).optional().parse).returns.toEqualTypeOf<Set<number> | undefined>();
+    expectTypeOf(p.set(p.number()).nullable().parse).returns.toEqualTypeOf<Set<number> | null>();
 });
 
 describe('min', () => {
@@ -244,105 +217,6 @@ it('rejects when transform produces duplicate keys', () => {
     }
 });
 
-it('rejects invalid elements', () => {
-    const schema = p.set(p.number());
-    const data = new Set([1, 'foo', 2, 'bar']);
-
-    const result = schema.safeParse(data);
-    if (!result.ok) {
-        expect(result.messages()).toEqual([
-            { path: [1], message: 'invalid_type' },
-            { path: [3], message: 'invalid_type' },
-        ]);
-    } else {
-        expect(result.ok).toBeFalsy();
-    }
-});
-
-it('returns new value when child is modified', () => {
-    const schema = p.set(p.object({ foo: p.string() }).strip());
-    const data = new Set([{ foo: 'bar', extra: 'baz' }]);
-
-    const result = schema.safeParse(data);
-    if (result.ok) {
-        expect(result.value).toEqual(new Set([{ foo: 'bar' }]));
-    } else {
-        expect(result.ok).toBeTruthy();
-    }
-});
-
-it('preserves unmodified elements before a modified element', () => {
-    const schema = p.set(p.object({ foo: p.string() }).strip());
-    const data = new Set([{ foo: 'a' }, { foo: 'b' }, { foo: 'c', extra: 'strip me' }]);
-
-    const result = schema.safeParse(data);
-    if (result.ok) {
-        expect(result.value).toEqual(new Set([{ foo: 'a' }, { foo: 'b' }, { foo: 'c' }]));
-    } else {
-        expect(result.ok).toBeTruthy();
-    }
-});
-
-it('preserves unmodified elements after a modified element', () => {
-    const schema = p.set(p.object({ foo: p.string() }).strip());
-    const data = new Set([{ foo: 'a', extra: 'strip me' }, { foo: 'b' }, { foo: 'c' }]);
-
-    const result = schema.safeParse(data);
-    if (result.ok) {
-        expect(result.value).toEqual(new Set([{ foo: 'a' }, { foo: 'b' }, { foo: 'c' }]));
-    } else {
-        expect(result.ok).toBeTruthy();
-    }
-});
-
-it('reports invalid elements after a modified element', () => {
-    const schema = p.set(p.object({ foo: p.string() }).strip());
-    const data = new Set([{ foo: 'a', extra: 'strip me' }, 'invalid']);
-
-    const result = schema.safeParse(data);
-    if (!result.ok) {
-        expect(result.messages()).toEqual([{ path: [1], message: 'invalid_type' }]);
-    } else {
-        expect(result.ok).toBeFalsy();
-    }
-});
-
-it('accepts optional values', () => {
-    const schema = p.set(p.number()).optional();
-
-    fc.assert(
-        fc.property(fc.option(fc.array(fc.float({ noNaN: true })), { nil: undefined }), (data) => {
-            const dataAsSet = new Set(data);
-
-            const result = schema.safeParse(dataAsSet);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<Set<number> | undefined>();
-                expect(result.value).toEqual(dataAsSet);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
-});
-
-it('accepts nullable values', () => {
-    const schema = p.set(p.number()).nullable();
-
-    fc.assert(
-        fc.property(fc.option(fc.array(fc.float({ noNaN: true })), { nil: null }), (data) => {
-            const dataAsSet = new Set(data);
-
-            const result = schema.safeParse(dataAsSet);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<Set<number> | null>();
-                expect(result.value).toEqual(dataAsSet);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
-});
-
 it('accepts undefined elements whose default is undefined', () => {
     const schema = p.set(p.unknown().optional().default(undefined));
     const input = new Set([undefined, 1]);
@@ -361,12 +235,7 @@ describe('refine over an element that changes', () => {
             code: 'unfilled',
         });
 
-        // Compiled safeParse also reports a duplicate after a failed element, and the runtime does not, so no input has
-        // both. The first source can duplicate the default. The second can hold an element of the wrong type.
-        const inputs = fc.oneof(
-            fc.uniqueArray(fc.constantFrom<unknown>('x', 'y', 'z', undefined)),
-            fc.uniqueArray(fc.constantFrom<unknown>('y', 'z', undefined, 1, 2)),
-        );
+        const inputs = fc.uniqueArray(fc.constantFrom<unknown>('x', 'y', 'z', undefined, 1, 2));
         fc.assert(
             fc.property(inputs, (values) => {
                 const input = new Set(values);

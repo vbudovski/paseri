@@ -183,12 +183,17 @@ interface State {
      */
     refShapeUses: number;
     /**
-     * Count of the places, built so far, where a shape check can fail a value the validator accepts: the slow path
-     * would fill a default, compare a NaN literal with `Number.isNaN`, drop a strip object's extras, or try a later
-     * union member. A compiled `is` whose shape check added none can answer false itself. Shape attempts restore it
-     * when they fail.
+     * Number of places so far where a shape check can fail a value that the validator accepts. For such a value, the
+     * slow path fills a default, removes extras from a strip object, or tries a later union member. If the shape check
+     * of a compiled `is` adds no such place, `is` can return false immediately. A failed shape attempt restores the
+     * count.
      */
     shapeInexactMarks: number;
+    /**
+     * Whether the shape being built is undefined, and not false, if it fails because of extras that a strip object drops.
+     * False then means that the validator rejects the value, so a later union member can be tried.
+     */
+    tellsExtrasApart: boolean;
     /**
      * Whether the object about to be shaped sits where the strip entry rebuilds its value from validated fields. When
      * set, a reconstructable strip object suppresses its extras check (the rebuild drops unknown keys anyway).
@@ -255,6 +260,7 @@ function makeState(trustedBareSpecifiers: ReadonlySet<string> = new Set()): Stat
         refShapeReferences: undefined,
         refShapeUses: 0,
         shapeInexactMarks: 0,
+        tellsExtrasApart: false,
         reconstructingStrip: false,
         rebuildingStripValue: false,
         noteExtrasFailure: false,
@@ -386,6 +392,29 @@ function temporalFromExpression(className: string, isoString: string): ts.Expres
     return call(property(property(identifier('Temporal'), className), 'from'), [stringLiteral(isoString)]);
 }
 
+const durationUnits = [
+    'years',
+    'months',
+    'weeks',
+    'days',
+    'hours',
+    'minutes',
+    'seconds',
+    'milliseconds',
+    'microseconds',
+    'nanoseconds',
+] as const;
+
+/** The ISO text of a duration adds its milliseconds and smaller units to its seconds, so this writes each unit. */
+function durationExpression(value: Temporal.Duration): ts.Expression {
+    const units = durationUnits.filter((unit) => value[unit] !== 0);
+    if (units.length === 0) {
+        return temporalFromExpression('Duration', 'PT0S');
+    }
+    const fields = objectLiteral(Object.fromEntries(units.map((unit) => [unit, literalExpression(value[unit])])));
+    return call(property(property(identifier('Temporal'), 'Duration'), 'from'), [fields]);
+}
+
 /** Converts a default value into a TypeScript expression literal. */
 function valueToExpression(value: unknown): ts.Expression {
     if (value === null) {
@@ -440,7 +469,7 @@ function valueToExpression(value: unknown): ts.Expression {
             return temporalFromExpression('ZonedDateTime', value.toString());
         }
         if (value instanceof Temporal.Duration) {
-            return temporalFromExpression('Duration', value.toString());
+            return durationExpression(value);
         }
     }
     if (value instanceof Set) {
@@ -475,6 +504,7 @@ function valueToExpression(value: unknown): ts.Expression {
 export {
     type AccumulateSink,
     defaultNeedsFreeze,
+    durationUnits,
     freshIdentifier,
     hoistConstant,
     hoistEnum,

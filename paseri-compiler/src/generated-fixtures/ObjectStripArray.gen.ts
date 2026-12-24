@@ -267,7 +267,7 @@ function _slowObjectStripArray(value: unknown, options?: {
         }
         if (_hasModification12 && _modified11 !== undefined) {
             for (const _modifiedKey33 in _modified11) {
-                if (!(Object.hasOwn(value as Record<PropertyKey, unknown>, _modifiedKey33))) {
+                if (!(Object.hasOwn(_sanitized31, _modifiedKey33))) {
                     if (_modifiedKey33 === "__proto__") {
                         Object.defineProperty(_sanitized31, _modifiedKey33, { value: (_modified11 as Record<PropertyKey, unknown>)[_modifiedKey33], writable: true, enumerable: true, configurable: true });
                     }

@@ -145,6 +145,12 @@ function ifStatement(condition: ts.Expression, then: ts.Statement[], elseBlock?:
     return factory.createIfStatement(condition, block(then), elseBlock !== undefined ? block(elseBlock) : undefined);
 }
 
+function conditional(condition: ts.Expression, whenTrue: ts.Expression, whenFalse: ts.Expression): ts.Expression {
+    return factory.createParenthesizedExpression(
+        factory.createConditionalExpression(condition, undefined, whenTrue, undefined, whenFalse),
+    );
+}
+
 function returnStatement(expression?: ts.Expression): ts.ReturnStatement {
     return factory.createReturnStatement(expression);
 }
@@ -214,6 +220,11 @@ const recordType: ts.TypeNode = factory.createTypeReferenceNode('Record', [
 
 function recordAccess(object: ts.Expression, index: ts.Expression): ts.ElementAccessExpression {
     return factory.createElementAccessExpression(factory.createAsExpression(object, recordType), index);
+}
+
+// TypeScript gives a key of `Object.prototype`, such as `constructor`, its built-in type even on a `Record`.
+function unknownAccess(object: ts.Expression, index: ts.Expression): ts.AsExpression {
+    return factory.createAsExpression(recordAccess(object, index), unknownType);
 }
 
 // `<expr> as Record<PropertyKey, unknown>` — erases at runtime. Used to type output clones/spreads of the validated value.
@@ -386,6 +397,7 @@ export {
     call,
     caseClause,
     castTo,
+    conditional,
     constStatement,
     continueStatement,
     defaultClause,
@@ -429,5 +441,6 @@ export {
     typeUnion,
     undefinedExpression,
     undefinedType,
+    unknownAccess,
     unknownType,
 };

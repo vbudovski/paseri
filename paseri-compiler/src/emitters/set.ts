@@ -278,13 +278,20 @@ function emitSet(ir: SetIR, valueExpression: ts.Expression, sink: Sink, state: S
         bodyStatements.push(elementLoop);
     }
 
+    const duplicateCheck =
+        newSetIdentifier === undefined || checksEachElement
+            ? []
+            : emitDuplicateKeyCheck(newSetIdentifier, indexIdentifier, sink);
+    // Only a return sink leaves the function after a failure. Other sinks need the duplicate check in the else branch.
+    const checksInElse = sink.kind !== 'return' && duplicateCheck.length > 0;
     bodyStatements.push(
-        ifStatement(notEquals(issueIdentifier, undefinedExpression), [emitFailureRouting(issueIdentifier, sink)]),
+        ifStatement(
+            notEquals(issueIdentifier, undefinedExpression),
+            [emitFailureRouting(issueIdentifier, sink)],
+            checksInElse ? duplicateCheck : undefined,
+        ),
+        ...(checksInElse ? [] : duplicateCheck),
     );
-
-    if (newSetIdentifier !== undefined && !checksEachElement) {
-        bodyStatements.push(...emitDuplicateKeyCheck(newSetIdentifier, indexIdentifier, sink));
-    }
 
     if (sink.kind === 'return') {
         if (newSetIdentifier !== undefined) {

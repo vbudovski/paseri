@@ -75,7 +75,7 @@ function _slowObjectStripUnion(value: unknown, options?: {
                 _seen_choice8 = true;
                 let _value11: unknown = (value as Record<PropertyKey, unknown>)["choice"];
                 let _fieldModified12 = false;
-                if (!(isPlainObject(_value11) && (typeof _value11["id"] === "number" && !(Number.isNaN(_value11["id"]))) && typeof _value11["label"] === "string" && _extrasOk15(_value11 as Record<PropertyKey, unknown>) || isPlainObject(_value11) && typeof _value11["code"] === "string" && typeof _value11["active"] === "boolean" && _extrasOk18(_value11 as Record<PropertyKey, unknown>))) {
+                if (!((isPlainObject(_value11) && (typeof _value11["id"] === "number" && !(Number.isNaN(_value11["id"]))) && typeof _value11["label"] === "string" ? _extrasOk15(_value11 as Record<PropertyKey, unknown>) : isPlainObject(_value11) && typeof _value11["code"] === "string" && typeof _value11["active"] === "boolean" && _extrasOk18(_value11 as Record<PropertyKey, unknown>)))) {
                     {
                         let _success19 = false;
                         let _issue20: TreeNode | undefined;
@@ -84,7 +84,7 @@ function _slowObjectStripUnion(value: unknown, options?: {
                         if (!(_success19)) {
                             {
                                 let _memberIssue23: TreeNode | undefined;
-                                let _memberValue24 = _value11;
+                                let _memberValue24: unknown = _value11;
                                 let _memberModified25 = false;
                                 if (!(isPlainObject(_memberValue24))) {
                                     _memberIssue23 = addIssue(_memberIssue23, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" });
@@ -146,14 +146,14 @@ function _slowObjectStripUnion(value: unknown, options?: {
                                     }
                                 }
                                 else {
-                                    _issue20 = addIssue(_issue20, _memberIssue23);
+                                    _issue20 = addIssue(_issue20, _memberIssue23!);
                                 }
                             }
                         }
                         if (!(_success19)) {
                             {
                                 let _memberIssue34: TreeNode | undefined;
-                                let _memberValue35 = _value11;
+                                let _memberValue35: unknown = _value11;
                                 let _memberModified36 = false;
                                 if (!(isPlainObject(_memberValue35))) {
                                     _memberIssue34 = addIssue(_memberIssue34, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" });
@@ -213,7 +213,7 @@ function _slowObjectStripUnion(value: unknown, options?: {
                                     }
                                 }
                                 else {
-                                    _issue20 = addIssue(_issue20, _memberIssue34);
+                                    _issue20 = addIssue(_issue20, _memberIssue34!);
                                 }
                             }
                         }
@@ -256,7 +256,7 @@ function _slowObjectStripUnion(value: unknown, options?: {
         if ("choice" in (value as Record<PropertyKey, unknown>)) {
             let _value11: unknown = (value as Record<PropertyKey, unknown>)["choice"];
             let _fieldModified12 = false;
-            if (!(isPlainObject(_value11) && (typeof _value11["id"] === "number" && !(Number.isNaN(_value11["id"]))) && typeof _value11["label"] === "string" && _extrasOk15(_value11 as Record<PropertyKey, unknown>) || isPlainObject(_value11) && typeof _value11["code"] === "string" && typeof _value11["active"] === "boolean" && _extrasOk18(_value11 as Record<PropertyKey, unknown>))) {
+            if (!((isPlainObject(_value11) && (typeof _value11["id"] === "number" && !(Number.isNaN(_value11["id"]))) && typeof _value11["label"] === "string" ? _extrasOk15(_value11 as Record<PropertyKey, unknown>) : isPlainObject(_value11) && typeof _value11["code"] === "string" && typeof _value11["active"] === "boolean" && _extrasOk18(_value11 as Record<PropertyKey, unknown>)))) {
                 {
                     let _success19 = false;
                     let _issue20: TreeNode | undefined;
@@ -265,7 +265,7 @@ function _slowObjectStripUnion(value: unknown, options?: {
                     if (!(_success19)) {
                         {
                             let _memberIssue23: TreeNode | undefined;
-                            let _memberValue24 = _value11;
+                            let _memberValue24: unknown = _value11;
                             let _memberModified25 = false;
                             if (!(isPlainObject(_memberValue24))) {
                                 _memberIssue23 = addIssue(_memberIssue23, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" });
@@ -327,14 +327,14 @@ function _slowObjectStripUnion(value: unknown, options?: {
                                 }
                             }
                             else {
-                                _issue20 = addIssue(_issue20, _memberIssue23);
+                                _issue20 = addIssue(_issue20, _memberIssue23!);
                             }
                         }
                     }
                     if (!(_success19)) {
                         {
                             let _memberIssue34: TreeNode | undefined;
-                            let _memberValue35 = _value11;
+                            let _memberValue35: unknown = _value11;
                             let _memberModified36 = false;
                             if (!(isPlainObject(_memberValue35))) {
                                 _memberIssue34 = addIssue(_memberIssue34, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" });
@@ -394,7 +394,7 @@ function _slowObjectStripUnion(value: unknown, options?: {
                                 }
                             }
                             else {
-                                _issue20 = addIssue(_issue20, _memberIssue34);
+                                _issue20 = addIssue(_issue20, _memberIssue34!);
                             }
                         }
                     }
@@ -452,7 +452,7 @@ function _slowObjectStripUnion(value: unknown, options?: {
         }
         if (_hasModification6 && _modified5 !== undefined) {
             for (const _modifiedKey48 in _modified5) {
-                if (!(Object.hasOwn(value as Record<PropertyKey, unknown>, _modifiedKey48))) {
+                if (!(Object.hasOwn(_sanitized46, _modifiedKey48))) {
                     if (_modifiedKey48 === "__proto__") {
                         Object.defineProperty(_sanitized46, _modifiedKey48, { value: (_modified5 as Record<PropertyKey, unknown>)[_modifiedKey48], writable: true, enumerable: true, configurable: true });
                     }

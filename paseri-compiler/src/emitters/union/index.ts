@@ -26,15 +26,13 @@ import { containsCallback } from '../../reject-support.ts';
 import { freshIdentifier, type RejectSink, type Sink, type State } from '../../state.ts';
 import { emitValidation } from '../../toSource.ts';
 import { emitEnum } from '../enum.ts';
-import { containsReachableDefault, tryShapeSelfContained, withShapeAttempt } from '../object/shape.ts';
+import { competesWithLaterMember, containsReachable, shapeHidesStrip, tryUnionShape } from '../object/shape.ts';
 import { emitDiscriminatedUnion, findDiscriminator } from './discriminator.ts';
 
 const { factory } = ts;
 
 type UnionIR = Extract<IR, { kind: 'union' }>;
 type LiteralIR = Extract<IR, { kind: 'literal' }>;
-
-const { BarBarToken } = ts.SyntaxKind;
 
 /**
  * All-literal unions compile to an enum-style `Set.has` test, converging with the runtime: a single
@@ -57,31 +55,20 @@ function tryEmitLiteralSet(
     return emitEnum({ kind: 'enum', values }, valueExpression, sink, state);
 }
 
-/**
- * Boolean OR over the leading run of exactly-shapeable members, bypassing the try-each form's per-member issue
- * allocation: an exact member's shape is false iff it doesn't match, so a match means first-match resolves to the
- * unmodified input. The run stops at the first unshapeable member and at the first with a reachable `.default()`
- * (its shape under-matches, so a later member must not accept the input in its place). Undefined if none are shapeable.
- */
+/** The shape of the leading members. If it matches, the slower form that allocates issues does not run. */
 function tryBuildShapePreCheck(ir: UnionIR, valueExpression: ts.Expression, state: State): ts.Expression | undefined {
     if (containsCallback(ir, state)) {
         return undefined;
     }
-    const memberShapes: ts.Expression[] = [];
-    for (const member of ir.members) {
-        if (containsReachableDefault(member, state, new Set())) {
-            break;
-        }
-        const memberShape = withShapeAttempt(state, () => tryShapeSelfContained(member, valueExpression, state));
-        if (memberShape === undefined) {
-            break;
-        }
-        memberShapes.push(memberShape);
-    }
-    if (memberShapes.length === 0) {
-        return undefined;
-    }
-    return memberShapes.reduce((left, right) => factory.createBinaryExpression(left, BarBarToken, right));
+    // The check of a recursive member visits the full value below it, and this code runs again at each level.
+    const isRecursive = (node: IR) => node.kind === 'ref' && state.cyclicNames.has(node.name);
+    const repeatsPerLevel = ir.members.some(
+        (member, index) =>
+            shapeHidesStrip(member, state) &&
+            competesWithLaterMember(ir, index, state) &&
+            containsReachable(member, isRecursive, state, new Set()),
+    );
+    return repeatsPerLevel ? undefined : tryUnionShape(ir, valueExpression, state)?.shape;
 }
 
 /**
@@ -124,6 +111,9 @@ function emitUnionReject(ir: UnionIR, valueExpression: ts.Expression, sink: Reje
     const preCheck = ir.members.some((member) => holdsObject(member, state, new Set()))
         ? tryBuildShapePreCheck(ir, valueExpression, state)
         : undefined;
+    if (preCheck === trueLiteral) {
+        return [];
+    }
     const unionLabel = freshIdentifier(state, 'union');
     const statements: ts.Statement[] = [];
     for (const member of ir.members.slice(0, -1)) {
@@ -162,6 +152,10 @@ function emitUnion(ir: UnionIR, valueExpression: ts.Expression, sink: Sink, stat
     }
 
     const preCheck = tryBuildShapePreCheck(ir, valueExpression, state);
+    if (preCheck === trueLiteral) {
+        const success = emitSuccessRouting(sink);
+        return success === undefined ? [] : [success];
+    }
     const memberSuccess = freshIdentifier(state, 'success');
     const issueIdentifier = freshIdentifier(state, 'issue');
     const anyMemberCanModify = ir.members.some((member) => modifies(member, state));
@@ -189,7 +183,7 @@ function emitUnion(ir: UnionIR, valueExpression: ts.Expression, sink: Sink, stat
             letStatement(memberIssue, typeUnion([typeReference('TreeNode'), undefinedType])),
         ];
         if (memberValueIdentifier) {
-            memberBody.push(letStatement(memberValueIdentifier, undefined, valueExpression));
+            memberBody.push(letStatement(memberValueIdentifier, unknownType, valueExpression));
         }
         if (memberIsModified) {
             memberBody.push(letStatement(memberIsModified, undefined, falseLiteral));
@@ -224,7 +218,10 @@ function emitUnion(ir: UnionIR, valueExpression: ts.Expression, sink: Sink, stat
 
         memberBody.push(
             ifStatement(equals(memberIssue, undefinedExpression), successBranch, [
-                assign(issueIdentifier, call(identifier('addIssue'), [issueIdentifier, memberIssue])),
+                assign(
+                    issueIdentifier,
+                    call(identifier('addIssue'), [issueIdentifier, factory.createNonNullExpression(memberIssue)]),
+                ),
             ]),
         );
 

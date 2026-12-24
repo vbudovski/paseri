@@ -749,3 +749,30 @@ it('deduplicates an identical temporal bound across min and max', () => {
     const boundConsts = source.match(/const _bound\d+ =/g) ?? [];
     expect(boundConsts.length).toBe(1);
 });
+
+it('returns the same reference for the same input after a call that strips another union', () => {
+    const inner = p.object({ x: p.string() }).strip();
+    const other = p.object({ y: p.number() });
+    const choice = p.union(p.object({ list: p.array(inner) }), p.object({ list: p.array(other) }));
+    const validate = compileSync(
+        p
+            .object({
+                entries: p.record(p.object({ choice, inner }).strip()),
+                last: p.union(p.array(inner), p.array(other.strip())).nullable(),
+            })
+            .strip(),
+    );
+    if (validate === null) {
+        throw new Error('expected the schema to compile');
+    }
+    const clean = { entries: { key: { choice: { list: [{ y: 1 }] }, inner: { x: 'a' } } }, last: null };
+    const entriesAreInput = () => {
+        const result = validate(clean);
+
+        return result.ok && (result.value as typeof clean).entries === clean.entries;
+    };
+
+    const before = entriesAreInput();
+    expect(validate({ ...clean, last: [{ x: 'a', extra: 1 }] }).ok).toBe(true);
+    expect(entriesAreInput()).toBe(before);
+});

@@ -103,11 +103,12 @@ function _validateRefineNamed(value: unknown, options?: {
         }))) {
             return { type: "leaf", code: "minor" as CustomIssueCode };
         }
-        else {
+        if (_refineModified4) {
             return { ok: true as const, value: _refineValue3 as {
                     "age": number;
                 } };
         }
+        return undefined;
     }
     return undefined;
 }

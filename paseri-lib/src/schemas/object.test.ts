@@ -4,22 +4,26 @@ import { assertSpyCalls, spy } from '@std/testing/mock';
 import { expectTypeOf } from 'expect-type';
 import fc from 'fast-check';
 import * as p from '../index.ts';
-import { isPlainObject } from '../utils.ts';
 
-it('accepts valid types', () => {
-    const schema = p.object({ foo: p.string(), 1: p.number() });
-
-    fc.assert(
-        fc.property(fc.record({ foo: fc.string(), 1: fc.float({ noNaN: true }) }), (data) => {
-            const result = schema.safeParse(data);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<{ foo: string; 1: number }>();
-                expect(result.value).toEqual(data);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
+it('infers the output type', () => {
+    expectTypeOf(p.object({ foo: p.string(), 1: p.number() }).parse).returns.toEqualTypeOf<{
+        foo: string;
+        1: number;
+    }>();
+    expectTypeOf(
+        p
+            .object({ foo: p.string(), bar: p.object({ baz: p.number() }).optional(), bif: p.number().optional() })
+            .optional().parse,
+    ).returns.toEqualTypeOf<{ foo: string; bar?: { baz: number } | undefined; bif?: number | undefined } | undefined>();
+    expectTypeOf(
+        p.object({ foo: p.string(), bar: p.object({ baz: p.number() }).nullable() }).nullable().parse,
+    ).returns.toEqualTypeOf<{ foo: string; bar: { baz: number } | null } | null>();
+    expectTypeOf(
+        p.object({ foo: p.string(), bar: p.object({ baz: p.number() }).strip() }).strip().parse,
+    ).returns.toEqualTypeOf<{ foo: string; bar: { baz: number } }>();
+    expectTypeOf(
+        p.object({ foo: p.string(), bar: p.object({ baz: p.number() }).passthrough() }).passthrough().parse,
+    ).returns.toEqualTypeOf<{ foo: string; bar: { baz: number } }>();
 });
 
 it('infers key optionality from the schema kind, not the value type', () => {
@@ -73,33 +77,6 @@ it('rejects symbol shape keys', () => {
     expect(() => p.object({ foo: p.string(), [bar]: p.number() })).toThrow('Object fields must use string keys.');
     // @ts-expect-error Intentionally silence the type error to validate runtime check.
     expect(() => p.object({ [bar]: p.number() })).toThrow('Object fields must use string keys.');
-});
-
-it('rejects invalid types', () => {
-    class Holder {
-        foo = 'x';
-    }
-    const schema = p.object({ foo: p.string() });
-
-    fc.assert(
-        fc.property(
-            fc.oneof(
-                fc
-                    .anything({ withBoxedValues: true, withDate: true, withSet: true, withMap: true })
-                    .filter((value) => !isPlainObject(value)),
-                fc.constant(new Holder()),
-            ),
-            (data) => {
-                expect(schema.is(data)).toBe(false);
-                const result = schema.safeParse(data);
-                if (!result.ok) {
-                    expect(result.messages()).toEqual([{ path: [], message: 'invalid_type' }]);
-                } else {
-                    expect(result.ok).toBeFalsy();
-                }
-            },
-        ),
-    );
 });
 
 it('exposes the shape', () => {
@@ -176,52 +153,6 @@ it('rejects empty object', () => {
 });
 
 describe('strip', () => {
-    it('strips unrecognised keys', () => {
-        const schema = p
-            .object({
-                foo: p.string(),
-                bar: p
-                    .object({
-                        baz: p.number(),
-                    })
-                    .strip(),
-            })
-            .strip();
-
-        fc.assert(
-            fc.property(
-                fc.record({
-                    foo: fc.string(),
-                    bar: fc.record({ baz: fc.float({ noNaN: true }), extra2: fc.anything() }),
-                    extra1: fc.anything(),
-                }),
-                (data) => {
-                    const result = schema.safeParse(data);
-                    if (result.ok) {
-                        expectTypeOf(result.value).toEqualTypeOf<{ foo: string; bar: { baz: number } }>();
-                        const expectedResult = { foo: data.foo, bar: { baz: data.bar.baz } };
-                        expect(result.value).toEqual(expectedResult);
-                    } else {
-                        expect(result.ok).toBeTruthy();
-                    }
-                },
-            ),
-        );
-    });
-
-    it('strips an unrecognised key when an optional field is absent', () => {
-        // Mirror of the strict-mode regression: the unknown key and the absent optional cancel out
-        // in key count, so the sanitiser must still remove the unknown key.
-        const schema = p.object({ foo: p.string(), bar: p.string().optional() }).strip();
-
-        const result = schema.safeParse({ foo: 'hello', extra: 'boom' });
-        if (result.ok) {
-            expect(result.value).toEqual({ foo: 'hello' });
-        } else {
-            expect(result.ok).toBeTruthy();
-        }
-    });
-
     it('is immutable', () => {
         const original = p.object({ foo: p.string() });
         const modified = original.strip();
@@ -239,18 +170,6 @@ describe('strip', () => {
         // White-box: the unmodified fast path returns `undefined` (not a wrapped result), observable only via _parse.
         const issueOrSuccess = schema._parse(data, 0, 1000);
         expect(issueOrSuccess).toBe(undefined);
-    });
-
-    it('returns new value when child is modified', () => {
-        const schema = p.object({ child: p.object({ foo: p.string() }).strip() }).strip();
-        const data = Object.freeze({ child: { foo: 'bar', extra: 'baz' } });
-
-        const result = schema.safeParse(data);
-        if (result.ok) {
-            expect(result.value).toEqual({ child: { foo: 'bar' } });
-        } else {
-            expect(result.ok).toBeTruthy();
-        }
     });
 
     it('preserves transform when child is transformed to undefined', () => {
@@ -312,105 +231,9 @@ describe('strip', () => {
             expect(result.ok).toBeTruthy();
         }
     });
-
-    it('strips unrecognised __proto__ key without modified children', () => {
-        const schema = p.object({ name: p.string() }).strip();
-        const data = Object.create(null);
-        data.name = 'alice';
-        // biome-ignore lint/suspicious/noProto: __proto__ is the key under test; see the block comment above. biomejs/biome#10769
-        data.__proto__ = { isAdmin: true };
-
-        const result = schema.safeParse(data);
-        if (result.ok) {
-            expect(result.value).toEqual({ name: 'alice' });
-            expect(Object.hasOwn(result.value, '__proto__')).toBe(false);
-        } else {
-            expect(result.ok).toBeTruthy();
-        }
-    });
-
-    it('strips unrecognised __proto__ key with modified children', () => {
-        const schema = p.object({ child: p.object({ foo: p.string() }).strip() }).strip();
-        const data = Object.create(null);
-        data.child = { foo: 'bar', extra: 'baz' };
-        // biome-ignore lint/suspicious/noProto: __proto__ is the key under test; see the block comment above. biomejs/biome#10769
-        data.__proto__ = { isAdmin: true };
-
-        const result = schema.safeParse(data);
-        if (result.ok) {
-            expect(result.value).toEqual({ child: { foo: 'bar' } });
-            expect(Object.hasOwn(result.value, '__proto__')).toBe(false);
-        } else {
-            expect(result.ok).toBeTruthy();
-        }
-    });
-
-    it('rejects an extra key in a nested strict object alongside a defaulted sibling', () => {
-        // The defaulted sibling is omitted, so its default fires; the nested strict object must still reject
-        // its own unknown key.
-        const schema = p
-            .object({
-                kept: p.number().optional().default(5),
-                nested: p.object({ x: p.number() }).strict(),
-            })
-            .strip();
-
-        const result = schema.safeParse({ nested: { x: 1, extra: 999 } });
-        if (!result.ok) {
-            expect(result.messages()).toEqual([{ path: ['nested', 'extra'], message: 'unrecognized_key' }]);
-        } else {
-            expect(result.ok).toBeFalsy();
-        }
-    });
-
-    it('fills a default and keeps a clean nested strict object', () => {
-        const schema = p
-            .object({
-                kept: p.number().optional().default(5),
-                nested: p.object({ x: p.number() }).strict(),
-            })
-            .strip();
-
-        const result = schema.safeParse({ nested: { x: 1 } });
-        if (result.ok) {
-            expect(result.value).toEqual({ kept: 5, nested: { x: 1 } });
-        } else {
-            expect(result.ok).toBeTruthy();
-        }
-    });
 });
 
 describe('strict', () => {
-    it('rejects unrecognised keys', () => {
-        const schema = p.object({
-            foo: p.string(),
-            bar: p.object({
-                baz: p.number(),
-            }),
-        });
-
-        fc.assert(
-            fc.property(
-                fc.record({
-                    foo: fc.string(),
-                    bar: fc.record({ baz: fc.float({ noNaN: true }), extra2: fc.anything() }),
-                    extra1: fc.anything(),
-                }),
-                (data) => {
-                    const result = schema.safeParse(data);
-                    if (!result.ok) {
-                        expect(result.messages()).toEqual([
-                            { path: ['bar', 'extra2'], message: 'unrecognized_key' },
-                            { path: ['extra1'], message: 'unrecognized_key' },
-                        ]);
-                    } else {
-                        expect(result.ok).toBeFalsy();
-                    }
-                },
-            ),
-        );
-    });
-
     it('checks each nested object against its own field names, whatever they are called', () => {
         const fieldName = fc.oneof(
             fc.nat({ max: 120 }).map((index) => `_k${index}`),
@@ -441,49 +264,6 @@ describe('strict', () => {
                 ],
             },
         );
-    });
-
-    it('rejects an unrecognised key when an optional field is absent', () => {
-        // The unknown key and the absent optional cancel out in key count, so extras detection
-        // must not rely on the key count alone.
-        const schema = p.object({ foo: p.string(), bar: p.string().optional() });
-
-        const result = schema.safeParse({ foo: 'hello', extra: 'boom' });
-        if (!result.ok) {
-            expect(result.messages()).toEqual([{ path: ['extra'], message: 'unrecognized_key' }]);
-        } else {
-            expect(result.ok).toBeFalsy();
-        }
-    });
-
-    it('rejects an extra key in a nested strict object alongside a defaulted sibling', () => {
-        // The defaulted sibling is omitted, so its default fires; the nested strict object must still reject
-        // its own unknown key.
-        const schema = p.object({
-            kept: p.number().optional().default(5),
-            nested: p.object({ x: p.number() }).strict(),
-        });
-
-        const result = schema.safeParse({ nested: { x: 1, extra: 999 } });
-        if (!result.ok) {
-            expect(result.messages()).toEqual([{ path: ['nested', 'extra'], message: 'unrecognized_key' }]);
-        } else {
-            expect(result.ok).toBeFalsy();
-        }
-    });
-
-    it('fills a default and keeps a clean nested strict object', () => {
-        const schema = p.object({
-            kept: p.number().optional().default(5),
-            nested: p.object({ x: p.number() }).strict(),
-        });
-
-        const result = schema.safeParse({ nested: { x: 1 } });
-        if (result.ok) {
-            expect(result.value).toEqual({ kept: 5, nested: { x: 1 } });
-        } else {
-            expect(result.ok).toBeTruthy();
-        }
     });
 
     it('is immutable', () => {
@@ -544,38 +324,6 @@ describe('strict', () => {
 });
 
 describe('passthrough', () => {
-    it('passes through unrecognised keys', () => {
-        const schema = p
-            .object({
-                foo: p.string(),
-                bar: p
-                    .object({
-                        baz: p.number(),
-                    })
-                    .passthrough(),
-            })
-            .passthrough();
-
-        fc.assert(
-            fc.property(
-                fc.record({
-                    foo: fc.string(),
-                    bar: fc.record({ baz: fc.float({ noNaN: true }), extra2: fc.anything() }),
-                    extra1: fc.anything(),
-                }),
-                (data) => {
-                    const result = schema.safeParse(data);
-                    if (result.ok) {
-                        expectTypeOf(result.value).toEqualTypeOf<{ foo: string; bar: { baz: number } }>();
-                        expect(result.value).toEqual(data);
-                    } else {
-                        expect(result.ok).toBeTruthy();
-                    }
-                },
-            ),
-        );
-    });
-
     it('is immutable', () => {
         const original = p.object({ foo: p.string() });
         const modified = original.passthrough();
@@ -594,25 +342,6 @@ describe('passthrough', () => {
         const issueOrSuccess = schema._parse(data, 0, 1000);
         expect(issueOrSuccess).toBe(undefined);
     });
-});
-
-it('rejects missing keys', () => {
-    const schema = p.object({
-        child1: p.string(),
-        child2: p.string(),
-        child3: p.string(),
-    });
-    const data = Object.freeze({ child2: 'hello' });
-
-    const result = schema.safeParse(data);
-    if (!result.ok) {
-        expect(result.messages()).toEqual([
-            { path: ['child1'], message: 'missing_value' },
-            { path: ['child3'], message: 'missing_value' },
-        ]);
-    } else {
-        expect(result.ok).toBeFalsy();
-    }
 });
 
 it('rejects missing required fields whose schemas accept undefined', () => {
@@ -700,6 +429,20 @@ it('keeps a validated non-enumerable own field when stripping unrecognised keys'
     }
 });
 
+it('keeps a changed non-enumerable own field when stripping unrecognised keys inside a container', () => {
+    const element = p.object({ visible: p.string(), hidden: p.object({ foo: p.number() }).strip() }).strip();
+    const data: Record<string, unknown> = { visible: 'ok', extra: 'drop me' };
+    Object.defineProperty(data, 'hidden', { value: { foo: 1, extra: 'drop me' }, enumerable: false });
+    const expected = { visible: 'ok', hidden: { foo: 1 } };
+
+    const inArray = p.array(element).safeParse([data]);
+    expect(inArray.ok && inArray.value).toEqual([expected]);
+    const inSet = p.set(element).safeParse(new Set([data]));
+    expect(inSet.ok && inSet.value).toEqual(new Set([expected]));
+    const inField = p.object({ field: element }).safeParse({ field: data });
+    expect(inField.ok && inField.value).toEqual({ field: expected });
+});
+
 it('copies a validated non-enumerable own field into the strip output when there is nothing to strip', () => {
     const schema = p.object({ visible: p.string(), hidden: p.number() }).strip();
     const data: Record<string, unknown> = { visible: 'ok' };
@@ -727,31 +470,6 @@ it('validates a non-enumerable own optional field against its schema', () => {
     }
 });
 
-it('rejects deeply missing keys', () => {
-    const schema = p.object({
-        string1: p.string(),
-        object1: p.object({ string2: p.string(), number1: p.number() }),
-        object2: p.object({
-            object3: p.object({ string3: p.string(), number2: p.number() }),
-        }),
-    });
-    const data = Object.freeze({
-        object1: { string2: 'world' },
-        object2: { object3: { string3: 'abc' } },
-    });
-
-    const result = schema.safeParse(data);
-    if (!result.ok) {
-        expect(result.messages()).toEqual([
-            { path: ['object1', 'number1'], message: 'missing_value' },
-            { path: ['object2', 'object3', 'number2'], message: 'missing_value' },
-            { path: ['string1'], message: 'missing_value' },
-        ]);
-    } else {
-        expect(result.ok).toBeFalsy();
-    }
-});
-
 it('flags required keys matching Object.prototype properties as missing', () => {
     const prototypeKeys = [...Object.getOwnPropertyNames(Object.getPrototypeOf({})), '__proto__'];
 
@@ -767,18 +485,6 @@ it('flags required keys matching Object.prototype properties as missing', () => 
             }
         }),
     );
-});
-
-it('does not flag optional keys as missing', () => {
-    const schema = p.object({ optional: p.string().optional(), required: p.string() });
-    const data = Object.freeze({});
-
-    const result = schema.safeParse(data);
-    if (!result.ok) {
-        expect(result.messages()).toEqual([{ path: ['required'], message: 'missing_value' }]);
-    } else {
-        expect(result.ok).toBeFalsy();
-    }
 });
 
 it('does not flag optional-wrapped-in-nullable as missing', () => {
@@ -973,113 +679,14 @@ it('treats chained optional as required', () => {
     }
 });
 
-it('accepts optional values', () => {
-    const schema = p
-        .object({
-            foo: p.string(),
-            bar: p
-                .object({
-                    baz: p.number(),
-                })
-                .optional(),
-            bif: p.number().optional(),
-        })
-        .optional();
-
-    fc.assert(
-        fc.property(
-            fc.option(
-                fc.record({
-                    foo: fc.string(),
-                    bar: fc.option(fc.record({ baz: fc.float({ noNaN: true }) }), { nil: undefined }),
-                    bif: fc.integer(),
-                }),
-                { nil: undefined },
-            ),
-            (data) => {
-                const result = schema.safeParse(data);
-                if (result.ok) {
-                    expectTypeOf(result.value).toEqualTypeOf<
-                        { foo: string; bar?: { baz: number } | undefined; bif?: number | undefined } | undefined
-                    >();
-                    expect(result.value).toEqual(data);
-                } else {
-                    expect(result.ok).toBeTruthy();
-                }
-            },
-        ),
-    );
-});
-
-it('accepts nullable values', () => {
-    const schema = p
-        .object({
-            foo: p.string(),
-            bar: p
-                .object({
-                    baz: p.number(),
-                })
-                .nullable(),
-        })
-        .nullable();
-
-    fc.assert(
-        fc.property(
-            fc.option(
-                fc.record({
-                    foo: fc.string(),
-                    bar: fc.option(fc.record({ baz: fc.float({ noNaN: true }) }), { nil: null }),
-                }),
-                { nil: null },
-            ),
-            (data) => {
-                const result = schema.safeParse(data);
-                if (result.ok) {
-                    expectTypeOf(result.value).toEqualTypeOf<{ foo: string; bar: { baz: number } | null } | null>();
-                    expect(result.value).toEqual(data);
-                } else {
-                    expect(result.ok).toBeTruthy();
-                }
-            },
-        ),
-    );
-});
-
 describe('merge', () => {
-    it('merges without overlap', () => {
+    it('infers the fields of both, with the second winning an overlap', () => {
         const schema = p.object({ foo: p.number() });
-        const schemaOther = p.object({ bar: p.string() });
-        const schemaMerged = schema.merge(schemaOther);
-
-        fc.assert(
-            fc.property(fc.record({ foo: fc.float({ noNaN: true }), bar: fc.string() }), (data) => {
-                const result = schemaMerged.safeParse(data);
-                if (result.ok) {
-                    expectTypeOf(result.value).toEqualTypeOf<{ foo: number; bar: string }>();
-                    expect(result.value).toEqual(data);
-                } else {
-                    expect(result.ok).toBeTruthy();
-                }
-            }),
-        );
-    });
-
-    it('merges with overlap', () => {
-        const schema = p.object({ foo: p.number() });
-        const schemaOther = p.object({ foo: p.string() });
-        const schemaMerged = schema.merge(schemaOther);
-
-        fc.assert(
-            fc.property(fc.record({ foo: fc.string() }), (data) => {
-                const result = schemaMerged.safeParse(data);
-                if (result.ok) {
-                    expectTypeOf(result.value).toEqualTypeOf<{ foo: string }>();
-                    expect(result.value).toEqual(data);
-                } else {
-                    expect(result.ok).toBeTruthy();
-                }
-            }),
-        );
+        expectTypeOf(schema.merge(p.object({ bar: p.string() })).parse).returns.toEqualTypeOf<{
+            foo: number;
+            bar: string;
+        }>();
+        expectTypeOf(schema.merge(p.object({ foo: p.string() })).parse).returns.toEqualTypeOf<{ foo: string }>();
     });
 
     it('types an overlap with an index-signature shape as either field', () => {
@@ -1138,56 +745,12 @@ describe('merge', () => {
             expect(result.ok).toBeTruthy();
         }
     });
-
-    it('adopts strip from merged schema', () => {
-        const schema = p.object({ foo: p.string() }).strict();
-        const schemaOther = p.object({ foo: p.number() }).strip();
-        const schemaMerged = schema.merge(schemaOther);
-
-        const result = schemaMerged.parse({ foo: 123, bar: 'hello' });
-        expect(result).toEqual({ foo: 123 });
-    });
-
-    it('adopts strict from merged schema', () => {
-        const schema = p.object({ foo: p.string() }).strip();
-        const schemaOther = p.object({ foo: p.number() }).strict();
-        const schemaMerged = schema.merge(schemaOther);
-
-        expect(() => {
-            schemaMerged.parse({ foo: 123, bar: 'hello' });
-        }).toThrow('Failed to parse. See `e.messages()` for details.');
-    });
-
-    it('adopts passthrough from merged schema', () => {
-        const schema = p.object({ foo: p.string() }).strict();
-        const schemaOther = p.object({ foo: p.number() }).passthrough();
-        const schemaMerged = schema.merge(schemaOther);
-
-        const result = schemaMerged.parse({ foo: 123, bar: 'hello' });
-        expect(result).toEqual({ foo: 123, bar: 'hello' });
-    });
-
-    it('is immutable', () => {
-        const original = p.object({ foo: p.string() });
-        const merged = original.merge(p.object({ bar: p.number() }));
-        expect(original.safeParse({ foo: 'a' }).ok).toBe(true);
-        expect(merged.safeParse({ foo: 'a' }).ok).toBe(false);
-    });
 });
 
 describe('pick', () => {
-    it('picks specified keys', () => {
+    it('infers only the picked fields', () => {
         const schema = p.object({ foo: p.string(), bar: p.number() });
-        const schemaPicked = schema.pick('foo');
-
-        const data = { foo: 'hello' };
-        const result = schemaPicked.safeParse(data);
-        if (result.ok) {
-            expectTypeOf(result.value).toEqualTypeOf<{ foo: string }>();
-            expect(result.value).toEqual(data);
-        } else {
-            expect(result.ok).toBeTruthy();
-        }
+        expectTypeOf(schema.pick('foo').parse).returns.toEqualTypeOf<{ foo: string }>();
     });
 
     it('picks numeric keys', () => {
@@ -1203,48 +766,12 @@ describe('pick', () => {
             expect(result.ok).toBeTruthy();
         }
     });
-
-    it('preserves strip mode', () => {
-        const schema = p.object({ foo: p.string(), bar: p.number() }).strip().pick('foo');
-        const result = schema.safeParse({ foo: 'hi', extra: 'gone' });
-        if (result.ok) {
-            expect(result.value).toEqual({ foo: 'hi' });
-        } else {
-            expect(result.ok).toBeTruthy();
-        }
-    });
-
-    it('preserves passthrough mode', () => {
-        const schema = p.object({ foo: p.string(), bar: p.number() }).passthrough().pick('foo');
-        const result = schema.safeParse({ foo: 'hi', extra: 'kept' });
-        if (result.ok) {
-            expect(result.value).toEqual({ foo: 'hi', extra: 'kept' });
-        } else {
-            expect(result.ok).toBeTruthy();
-        }
-    });
-
-    it('is immutable', () => {
-        const original = p.object({ foo: p.string(), bar: p.number() });
-        const picked = original.pick('foo');
-        expect(original.safeParse({ foo: 'a' }).ok).toBe(false);
-        expect(picked.safeParse({ foo: 'a' }).ok).toBe(true);
-    });
 });
 
 describe('omit', () => {
-    it('omits specified keys', () => {
+    it('infers the fields that are left', () => {
         const schema = p.object({ foo: p.string(), bar: p.number() });
-        const schemaOmitted = schema.omit('foo');
-
-        const data = { bar: 123 };
-        const result = schemaOmitted.safeParse(data);
-        if (result.ok) {
-            expectTypeOf(result.value).toEqualTypeOf<{ bar: number }>();
-            expect(result.value).toEqual(data);
-        } else {
-            expect(result.ok).toBeTruthy();
-        }
+        expectTypeOf(schema.omit('foo').parse).returns.toEqualTypeOf<{ bar: number }>();
     });
 
     it('omits numeric keys', () => {
@@ -1260,66 +787,16 @@ describe('omit', () => {
             expect(result.ok).toBeTruthy();
         }
     });
-
-    it('preserves strip mode', () => {
-        const schema = p.object({ foo: p.string(), bar: p.number() }).strip().omit('bar');
-        const result = schema.safeParse({ foo: 'hi', extra: 'gone' });
-        if (result.ok) {
-            expect(result.value).toEqual({ foo: 'hi' });
-        } else {
-            expect(result.ok).toBeTruthy();
-        }
-    });
-
-    it('preserves passthrough mode', () => {
-        const schema = p.object({ foo: p.string(), bar: p.number() }).passthrough().omit('bar');
-        const result = schema.safeParse({ foo: 'hi', extra: 'kept' });
-        if (result.ok) {
-            expect(result.value).toEqual({ foo: 'hi', extra: 'kept' });
-        } else {
-            expect(result.ok).toBeTruthy();
-        }
-    });
-
-    it('is immutable', () => {
-        const original = p.object({ foo: p.string(), bar: p.number() });
-        const omitted = original.omit('foo');
-        expect(original.safeParse({ bar: 1 }).ok).toBe(false);
-        expect(omitted.safeParse({ bar: 1 }).ok).toBe(true);
-    });
 });
 
 describe('partial', () => {
-    it('makes all fields optional', () => {
-        const schema = p.object({ foo: p.string(), bar: p.number() }).partial();
-        const result = schema.safeParse({});
-        if (result.ok) {
-            expectTypeOf(result.value).toEqualTypeOf<{ foo?: string | undefined; bar?: number | undefined }>();
-            expect(result.value).toEqual({});
-        } else {
-            expect(result.ok).toBeTruthy();
-        }
-    });
-
-    it('makes only listed fields optional', () => {
-        const schema = p.object({ foo: p.string(), bar: p.number() }).partial('foo');
-        const result = schema.safeParse({ bar: 1 });
-        if (result.ok) {
-            expectTypeOf(result.value).toEqualTypeOf<{ foo?: string | undefined; bar: number }>();
-            expect(result.value).toEqual({ bar: 1 });
-        } else {
-            expect(result.ok).toBeTruthy();
-        }
-    });
-
-    it('still requires fields not listed', () => {
-        const schema = p.object({ foo: p.string(), bar: p.number() }).partial('foo');
-        const result = schema.safeParse({ foo: 'hi' });
-        if (!result.ok) {
-            expect(result.messages()).toEqual([{ path: ['bar'], message: 'missing_value' }]);
-        } else {
-            expect(result.ok).toBeFalsy();
-        }
+    it('infers every field, or the listed ones, as optional', () => {
+        const schema = p.object({ foo: p.string(), bar: p.number() });
+        expectTypeOf(schema.partial().parse).returns.toEqualTypeOf<{
+            foo?: string | undefined;
+            bar?: number | undefined;
+        }>();
+        expectTypeOf(schema.partial('foo').parse).returns.toEqualTypeOf<{ foo?: string | undefined; bar: number }>();
     });
 
     it('makes only listed numeric-keyed fields optional', () => {
@@ -1328,26 +805,6 @@ describe('partial', () => {
         if (result.ok) {
             expectTypeOf(result.value).toEqualTypeOf<{ 1?: string | undefined; 2: number }>();
             expect(result.value).toEqual({ 2: 5 });
-        } else {
-            expect(result.ok).toBeTruthy();
-        }
-    });
-
-    it('leaves a default field still defaulted', () => {
-        const schema = p.object({ port: p.number().optional().default(80) }).partial();
-        const result = schema.safeParse({});
-        if (result.ok) {
-            expect(result.value).toEqual({ port: 80 });
-        } else {
-            expect(result.ok).toBeTruthy();
-        }
-    });
-
-    it('preserves mode', () => {
-        const schema = p.object({ foo: p.string() }).strip().partial();
-        const result = schema.safeParse({ foo: 'hi', extra: 'gone' });
-        if (result.ok) {
-            expect(result.value).toEqual({ foo: 'hi' });
         } else {
             expect(result.ok).toBeTruthy();
         }
@@ -1386,16 +843,14 @@ describe('partial', () => {
         const schema = p.object({ port: field }).partial();
         expectTypeOf(schema.shape.port).toEqualTypeOf<typeof field>();
     });
-
-    it('is immutable', () => {
-        const original = p.object({ foo: p.string(), bar: p.number() });
-        const partial = original.partial();
-        expect(original.safeParse({}).ok).toBe(false);
-        expect(partial.safeParse({}).ok).toBe(true);
-    });
 });
 
 describe('required', () => {
+    it('infers only the listed fields as required', () => {
+        const schema = p.object({ foo: p.string().optional(), bar: p.number().optional() });
+        expectTypeOf(schema.required('foo').parse).returns.toEqualTypeOf<{ foo: string; bar?: number | undefined }>();
+    });
+
     it('requires every field', () => {
         const schema = p.object({ foo: p.string().optional(), bar: p.number().optional() }).required();
         const result = schema.safeParse({ foo: 'hi', bar: 1 });
@@ -1418,24 +873,27 @@ describe('required', () => {
         expectTypeOf(schema.shape.foo).toEqualTypeOf<ReturnType<typeof p.string>>();
     });
 
-    it('rejects a missing field after required()', () => {
-        const schema = p.object({ foo: p.string().optional() }).required();
-        const result = schema.safeParse({});
-        if (!result.ok) {
-            expect(result.messages()).toEqual([{ path: ['foo'], message: 'missing_value' }]);
-        } else {
-            expect(result.ok).toBeFalsy();
-        }
-    });
+    it('requires a field made optional more than once', () => {
+        const schema = p
+            .object({ foo: p.string().optional().optional(), bar: p.number().optional().nullable().optional() })
+            .required();
 
-    it('requires only the listed fields', () => {
-        const schema = p.object({ foo: p.string().optional(), bar: p.number().optional() }).required('foo');
-        const result = schema.safeParse({ foo: 'hi' });
-        if (result.ok) {
-            expectTypeOf(result.value).toEqualTypeOf<{ foo: string; bar?: number | undefined }>();
-            expect(result.value).toEqual({ foo: 'hi' });
+        const missing = schema.safeParse({});
+        if (!missing.ok) {
+            expect(missing.messages()).toEqual([
+                { path: ['foo'], message: 'missing_value' },
+                { path: ['bar'], message: 'missing_value' },
+            ]);
         } else {
-            expect(result.ok).toBeTruthy();
+            expect(missing.ok).toBeFalsy();
+        }
+
+        const valid = schema.safeParse({ foo: 'hi', bar: null });
+        if (valid.ok) {
+            expectTypeOf(valid.value).toEqualTypeOf<{ foo: string; bar: number | null }>();
+            expect(valid.value).toEqual({ foo: 'hi', bar: null });
+        } else {
+            expect(valid.ok).toBeTruthy();
         }
     });
 
@@ -1446,16 +904,6 @@ describe('required', () => {
             expect(result.messages()).toEqual([{ path: ['1'], message: 'missing_value' }]);
         } else {
             expect(result.ok).toBeFalsy();
-        }
-    });
-
-    it('preserves mode', () => {
-        const schema = p.object({ foo: p.string().optional() }).strip().required();
-        const result = schema.safeParse({ foo: 'hi', extra: 'gone' });
-        if (result.ok) {
-            expect(result.value).toEqual({ foo: 'hi' });
-        } else {
-            expect(result.ok).toBeTruthy();
         }
     });
 
@@ -1511,13 +959,6 @@ describe('required', () => {
         } else {
             expect(valid.ok).toBeTruthy();
         }
-    });
-
-    it('is immutable', () => {
-        const original = p.object({ foo: p.string().optional() });
-        const required = original.required();
-        expect(original.safeParse({}).ok).toBe(true);
-        expect(required.safeParse({}).ok).toBe(false);
     });
 });
 

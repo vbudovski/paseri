@@ -28,7 +28,7 @@ function isPlainObject(value: unknown): value is Record<PropertyKey, unknown> {
 
 const _enum50 = new Set<unknown>(["a", "b"]);
 
-function _objectIssues67(_val43: unknown): TreeNode | undefined {
+function _objectIssues64(_val43: unknown): TreeNode | undefined {
     let _issue44: TreeNode | undefined;
     if (!(isPlainObject(_val43))) {
         _issue44 = addIssue(_issue44, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" });
@@ -49,52 +49,14 @@ function _objectIssues67(_val43: unknown): TreeNode | undefined {
                             if (!(_success51)) {
                                 {
                                     let _memberIssue53: TreeNode | undefined;
-                                    if (!(typeof _value49 === "string" && _value49.length >= 1 || typeof _value49 === "bigint")) {
-                                        {
-                                            let _success54 = false;
-                                            let _issue55: TreeNode | undefined;
-                                            if (!(_success54)) {
-                                                {
-                                                    let _memberIssue56: TreeNode | undefined;
-                                                    if (!(typeof _value49 === "string")) {
-                                                        _memberIssue56 = addIssue(_memberIssue56, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" });
-                                                    }
-                                                    else {
-                                                        _labelCheck57: {
-                                                            if (!(_value49.length >= 1)) {
-                                                                _memberIssue56 = addIssue(_memberIssue56, { type: "leaf", code: issueCodes.TOO_SHORT });
-                                                                break _labelCheck57;
-                                                            }
-                                                        }
-                                                    }
-                                                    if (_memberIssue56 === undefined) {
-                                                        _success54 = true;
-                                                    }
-                                                    else {
-                                                        _issue55 = addIssue(_issue55, _memberIssue56);
-                                                    }
-                                                }
-                                            }
-                                            if (!(_success54)) {
-                                                {
-                                                    let _memberIssue58: TreeNode | undefined;
-                                                    if (!(typeof _value49 === "bigint")) {
-                                                        _memberIssue58 = addIssue(_memberIssue58, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "bigint" });
-                                                    }
-                                                    else {
-                                                    }
-                                                    if (_memberIssue58 === undefined) {
-                                                        _success54 = true;
-                                                    }
-                                                    else {
-                                                        _issue55 = addIssue(_issue55, _memberIssue58);
-                                                    }
-                                                }
-                                            }
-                                            if (_success54) {
-                                            }
-                                            else {
-                                                _memberIssue53 = addIssue(_memberIssue53, _issue55!);
+                                    if (!(typeof _value49 === "string")) {
+                                        _memberIssue53 = addIssue(_memberIssue53, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" });
+                                    }
+                                    else {
+                                        _labelCheck54: {
+                                            if (!(_value49.length >= 1)) {
+                                                _memberIssue53 = addIssue(_memberIssue53, { type: "leaf", code: issueCodes.TOO_SHORT });
+                                                break _labelCheck54;
                                             }
                                         }
                                     }
@@ -102,21 +64,37 @@ function _objectIssues67(_val43: unknown): TreeNode | undefined {
                                         _success51 = true;
                                     }
                                     else {
-                                        _issue52 = addIssue(_issue52, _memberIssue53);
+                                        _issue52 = addIssue(_issue52, _memberIssue53!);
                                     }
                                 }
                             }
                             if (!(_success51)) {
                                 {
-                                    let _memberIssue59: TreeNode | undefined;
-                                    if (!(_enum50.has(_value49))) {
-                                        _memberIssue59 = addIssue(_memberIssue59, { type: "leaf", code: issueCodes.INVALID_ENUM_VALUE, expected: ["'a'", "'b'"] });
+                                    let _memberIssue55: TreeNode | undefined;
+                                    if (!(typeof _value49 === "bigint")) {
+                                        _memberIssue55 = addIssue(_memberIssue55, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "bigint" });
                                     }
-                                    if (_memberIssue59 === undefined) {
+                                    else {
+                                    }
+                                    if (_memberIssue55 === undefined) {
                                         _success51 = true;
                                     }
                                     else {
-                                        _issue52 = addIssue(_issue52, _memberIssue59);
+                                        _issue52 = addIssue(_issue52, _memberIssue55!);
+                                    }
+                                }
+                            }
+                            if (!(_success51)) {
+                                {
+                                    let _memberIssue56: TreeNode | undefined;
+                                    if (!(_enum50.has(_value49))) {
+                                        _memberIssue56 = addIssue(_memberIssue56, { type: "leaf", code: issueCodes.INVALID_ENUM_VALUE, expected: ["'a'", "'b'"] });
+                                    }
+                                    if (_memberIssue56 === undefined) {
+                                        _success51 = true;
+                                    }
+                                    else {
+                                        _issue52 = addIssue(_issue52, _memberIssue56!);
                                     }
                                 }
                             }
@@ -130,55 +108,55 @@ function _objectIssues67(_val43: unknown): TreeNode | undefined {
                     break;
                 case "toString":
                     _seen_toString47 = true;
-                    let _value60: unknown = Object.hasOwn(_val43 as Record<PropertyKey, unknown>, "toString") ? (_val43 as Record<PropertyKey, unknown>)["toString"] : undefined;
-                    if (!(_value60 === undefined || (_value60 === undefined || typeof _value60 === "string" && _value60.length <= 3))) {
+                    let _value57: unknown = Object.hasOwn(_val43 as Record<PropertyKey, unknown>, "toString") ? (_val43 as Record<PropertyKey, unknown>)["toString"] : undefined;
+                    if (!(_value57 === undefined || (_value57 === undefined || typeof _value57 === "string" && _value57.length <= 3))) {
                         {
-                            let _success61 = false;
-                            let _issue62: TreeNode | undefined;
-                            if (!(_success61)) {
+                            let _success58 = false;
+                            let _issue59: TreeNode | undefined;
+                            if (!(_success58)) {
                                 {
-                                    let _memberIssue63: TreeNode | undefined;
-                                    if (!(_value60 === undefined)) {
-                                        _memberIssue63 = addIssue(_memberIssue63, { type: "leaf", code: issueCodes.INVALID_VALUE, expected: "undefined" });
+                                    let _memberIssue60: TreeNode | undefined;
+                                    if (!(_value57 === undefined)) {
+                                        _memberIssue60 = addIssue(_memberIssue60, { type: "leaf", code: issueCodes.INVALID_VALUE, expected: "undefined" });
                                     }
-                                    if (_memberIssue63 === undefined) {
-                                        _success61 = true;
+                                    if (_memberIssue60 === undefined) {
+                                        _success58 = true;
                                     }
                                     else {
-                                        _issue62 = addIssue(_issue62, _memberIssue63);
+                                        _issue59 = addIssue(_issue59, _memberIssue60!);
                                     }
                                 }
                             }
-                            if (!(_success61)) {
+                            if (!(_success58)) {
                                 {
-                                    let _memberIssue64: TreeNode | undefined;
-                                    if (_value60 !== undefined) {
-                                        if (!(typeof _value60 === "string")) {
-                                            _memberIssue64 = addIssue(_memberIssue64, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" });
+                                    let _memberIssue61: TreeNode | undefined;
+                                    if (_value57 !== undefined) {
+                                        if (!(typeof _value57 === "string")) {
+                                            _memberIssue61 = addIssue(_memberIssue61, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" });
                                         }
                                         else {
-                                            _labelCheck65: {
-                                                if (!(_value60.length <= 3)) {
-                                                    _memberIssue64 = addIssue(_memberIssue64, { type: "leaf", code: issueCodes.TOO_LONG });
-                                                    break _labelCheck65;
+                                            _labelCheck62: {
+                                                if (!(_value57.length <= 3)) {
+                                                    _memberIssue61 = addIssue(_memberIssue61, { type: "leaf", code: issueCodes.TOO_LONG });
+                                                    break _labelCheck62;
                                                 }
                                             }
                                         }
                                     }
                                     else {
                                     }
-                                    if (_memberIssue64 === undefined) {
-                                        _success61 = true;
+                                    if (_memberIssue61 === undefined) {
+                                        _success58 = true;
                                     }
                                     else {
-                                        _issue62 = addIssue(_issue62, _memberIssue64);
+                                        _issue59 = addIssue(_issue59, _memberIssue61!);
                                     }
                                 }
                             }
-                            if (_success61) {
+                            if (_success58) {
                             }
                             else {
-                                _issue45 = addIssue(_issue45, { type: "nest", key: "toString", child: _issue62! });
+                                _issue45 = addIssue(_issue45, { type: "nest", key: "toString", child: _issue59! });
                             }
                         }
                     }
@@ -195,52 +173,14 @@ function _objectIssues67(_val43: unknown): TreeNode | undefined {
                         if (!(_success51)) {
                             {
                                 let _memberIssue53: TreeNode | undefined;
-                                if (!(typeof _value49 === "string" && _value49.length >= 1 || typeof _value49 === "bigint")) {
-                                    {
-                                        let _success54 = false;
-                                        let _issue55: TreeNode | undefined;
-                                        if (!(_success54)) {
-                                            {
-                                                let _memberIssue56: TreeNode | undefined;
-                                                if (!(typeof _value49 === "string")) {
-                                                    _memberIssue56 = addIssue(_memberIssue56, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" });
-                                                }
-                                                else {
-                                                    _labelCheck57: {
-                                                        if (!(_value49.length >= 1)) {
-                                                            _memberIssue56 = addIssue(_memberIssue56, { type: "leaf", code: issueCodes.TOO_SHORT });
-                                                            break _labelCheck57;
-                                                        }
-                                                    }
-                                                }
-                                                if (_memberIssue56 === undefined) {
-                                                    _success54 = true;
-                                                }
-                                                else {
-                                                    _issue55 = addIssue(_issue55, _memberIssue56);
-                                                }
-                                            }
-                                        }
-                                        if (!(_success54)) {
-                                            {
-                                                let _memberIssue58: TreeNode | undefined;
-                                                if (!(typeof _value49 === "bigint")) {
-                                                    _memberIssue58 = addIssue(_memberIssue58, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "bigint" });
-                                                }
-                                                else {
-                                                }
-                                                if (_memberIssue58 === undefined) {
-                                                    _success54 = true;
-                                                }
-                                                else {
-                                                    _issue55 = addIssue(_issue55, _memberIssue58);
-                                                }
-                                            }
-                                        }
-                                        if (_success54) {
-                                        }
-                                        else {
-                                            _memberIssue53 = addIssue(_memberIssue53, _issue55!);
+                                if (!(typeof _value49 === "string")) {
+                                    _memberIssue53 = addIssue(_memberIssue53, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" });
+                                }
+                                else {
+                                    _labelCheck54: {
+                                        if (!(_value49.length >= 1)) {
+                                            _memberIssue53 = addIssue(_memberIssue53, { type: "leaf", code: issueCodes.TOO_SHORT });
+                                            break _labelCheck54;
                                         }
                                     }
                                 }
@@ -248,21 +188,37 @@ function _objectIssues67(_val43: unknown): TreeNode | undefined {
                                     _success51 = true;
                                 }
                                 else {
-                                    _issue52 = addIssue(_issue52, _memberIssue53);
+                                    _issue52 = addIssue(_issue52, _memberIssue53!);
                                 }
                             }
                         }
                         if (!(_success51)) {
                             {
-                                let _memberIssue59: TreeNode | undefined;
-                                if (!(_enum50.has(_value49))) {
-                                    _memberIssue59 = addIssue(_memberIssue59, { type: "leaf", code: issueCodes.INVALID_ENUM_VALUE, expected: ["'a'", "'b'"] });
+                                let _memberIssue55: TreeNode | undefined;
+                                if (!(typeof _value49 === "bigint")) {
+                                    _memberIssue55 = addIssue(_memberIssue55, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "bigint" });
                                 }
-                                if (_memberIssue59 === undefined) {
+                                else {
+                                }
+                                if (_memberIssue55 === undefined) {
                                     _success51 = true;
                                 }
                                 else {
-                                    _issue52 = addIssue(_issue52, _memberIssue59);
+                                    _issue52 = addIssue(_issue52, _memberIssue55!);
+                                }
+                            }
+                        }
+                        if (!(_success51)) {
+                            {
+                                let _memberIssue56: TreeNode | undefined;
+                                if (!(_enum50.has(_value49))) {
+                                    _memberIssue56 = addIssue(_memberIssue56, { type: "leaf", code: issueCodes.INVALID_ENUM_VALUE, expected: ["'a'", "'b'"] });
+                                }
+                                if (_memberIssue56 === undefined) {
+                                    _success51 = true;
+                                }
+                                else {
+                                    _issue52 = addIssue(_issue52, _memberIssue56!);
                                 }
                             }
                         }
@@ -280,55 +236,55 @@ function _objectIssues67(_val43: unknown): TreeNode | undefined {
         }
         if (!(_seen_toString47)) {
             if (Object.hasOwn(_val43 as Record<PropertyKey, unknown>, "toString")) {
-                let _value60: unknown = Object.hasOwn(_val43 as Record<PropertyKey, unknown>, "toString") ? (_val43 as Record<PropertyKey, unknown>)["toString"] : undefined;
-                if (!(_value60 === undefined || (_value60 === undefined || typeof _value60 === "string" && _value60.length <= 3))) {
+                let _value57: unknown = Object.hasOwn(_val43 as Record<PropertyKey, unknown>, "toString") ? (_val43 as Record<PropertyKey, unknown>)["toString"] : undefined;
+                if (!(_value57 === undefined || (_value57 === undefined || typeof _value57 === "string" && _value57.length <= 3))) {
                     {
-                        let _success61 = false;
-                        let _issue62: TreeNode | undefined;
-                        if (!(_success61)) {
+                        let _success58 = false;
+                        let _issue59: TreeNode | undefined;
+                        if (!(_success58)) {
                             {
-                                let _memberIssue63: TreeNode | undefined;
-                                if (!(_value60 === undefined)) {
-                                    _memberIssue63 = addIssue(_memberIssue63, { type: "leaf", code: issueCodes.INVALID_VALUE, expected: "undefined" });
+                                let _memberIssue60: TreeNode | undefined;
+                                if (!(_value57 === undefined)) {
+                                    _memberIssue60 = addIssue(_memberIssue60, { type: "leaf", code: issueCodes.INVALID_VALUE, expected: "undefined" });
                                 }
-                                if (_memberIssue63 === undefined) {
-                                    _success61 = true;
+                                if (_memberIssue60 === undefined) {
+                                    _success58 = true;
                                 }
                                 else {
-                                    _issue62 = addIssue(_issue62, _memberIssue63);
+                                    _issue59 = addIssue(_issue59, _memberIssue60!);
                                 }
                             }
                         }
-                        if (!(_success61)) {
+                        if (!(_success58)) {
                             {
-                                let _memberIssue64: TreeNode | undefined;
-                                if (_value60 !== undefined) {
-                                    if (!(typeof _value60 === "string")) {
-                                        _memberIssue64 = addIssue(_memberIssue64, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" });
+                                let _memberIssue61: TreeNode | undefined;
+                                if (_value57 !== undefined) {
+                                    if (!(typeof _value57 === "string")) {
+                                        _memberIssue61 = addIssue(_memberIssue61, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" });
                                     }
                                     else {
-                                        _labelCheck65: {
-                                            if (!(_value60.length <= 3)) {
-                                                _memberIssue64 = addIssue(_memberIssue64, { type: "leaf", code: issueCodes.TOO_LONG });
-                                                break _labelCheck65;
+                                        _labelCheck62: {
+                                            if (!(_value57.length <= 3)) {
+                                                _memberIssue61 = addIssue(_memberIssue61, { type: "leaf", code: issueCodes.TOO_LONG });
+                                                break _labelCheck62;
                                             }
                                         }
                                     }
                                 }
                                 else {
                                 }
-                                if (_memberIssue64 === undefined) {
-                                    _success61 = true;
+                                if (_memberIssue61 === undefined) {
+                                    _success58 = true;
                                 }
                                 else {
-                                    _issue62 = addIssue(_issue62, _memberIssue64);
+                                    _issue59 = addIssue(_issue59, _memberIssue61!);
                                 }
                             }
                         }
-                        if (_success61) {
+                        if (_success58) {
                         }
                         else {
-                            _issue45 = addIssue(_issue45, { type: "nest", key: "toString", child: _issue62! });
+                            _issue45 = addIssue(_issue45, { type: "nest", key: "toString", child: _issue59! });
                         }
                     }
                 }
@@ -344,20 +300,20 @@ function _objectIssues67(_val43: unknown): TreeNode | undefined {
     return _issue44;
 }
 
-function _objectIs123(_val117: unknown): boolean {
+function _objectIs120(_val114: unknown): boolean {
     {
-        if (!(isPlainObject(_val117))) {
+        if (!(isPlainObject(_val114))) {
             return false;
         }
-        let _seen_valueOf119 = false;
-        let _seen_toString121 = false;
-        for (const _key118 in _val117) {
-            switch (_key118) {
+        let _seen_valueOf116 = false;
+        let _seen_toString118 = false;
+        for (const _key115 in _val114) {
+            switch (_key115) {
                 case "valueOf":
-                    _seen_valueOf119 = true;
-                    const _value120: unknown = Object.hasOwn(_val117 as Record<PropertyKey, unknown>, "valueOf") ? (_val117 as Record<PropertyKey, unknown>)["valueOf"] : undefined;
-                    if (_value120 !== undefined) {
-                        if (!(_value120 === 0)) {
+                    _seen_valueOf116 = true;
+                    const _value117: unknown = Object.hasOwn(_val114 as Record<PropertyKey, unknown>, "valueOf") ? (_val114 as Record<PropertyKey, unknown>)["valueOf"] : undefined;
+                    if (_value117 !== undefined) {
+                        if (!(_value117 === 0)) {
                             return false;
                         }
                     }
@@ -365,14 +321,14 @@ function _objectIs123(_val117: unknown): boolean {
                     }
                     break;
                 case "toString":
-                    _seen_toString121 = true;
-                    const _value122: unknown = Object.hasOwn(_val117 as Record<PropertyKey, unknown>, "toString") ? (_val117 as Record<PropertyKey, unknown>)["toString"] : undefined;
-                    if (_value122 !== undefined) {
+                    _seen_toString118 = true;
+                    const _value119: unknown = Object.hasOwn(_val114 as Record<PropertyKey, unknown>, "toString") ? (_val114 as Record<PropertyKey, unknown>)["toString"] : undefined;
+                    if (_value119 !== undefined) {
                         {
-                            if (!(typeof _value122 === "string")) {
+                            if (!(typeof _value119 === "string")) {
                                 return false;
                             }
-                            if (!(_value122.length <= 3)) {
+                            if (!(_value119.length <= 3)) {
                                 return false;
                             }
                         }
@@ -382,11 +338,11 @@ function _objectIs123(_val117: unknown): boolean {
                     break;
             }
         }
-        if (!(_seen_valueOf119)) {
-            if (Object.hasOwn(_val117 as Record<PropertyKey, unknown>, "valueOf")) {
-                const _value120: unknown = Object.hasOwn(_val117 as Record<PropertyKey, unknown>, "valueOf") ? (_val117 as Record<PropertyKey, unknown>)["valueOf"] : undefined;
-                if (_value120 !== undefined) {
-                    if (!(_value120 === 0)) {
+        if (!(_seen_valueOf116)) {
+            if (Object.hasOwn(_val114 as Record<PropertyKey, unknown>, "valueOf")) {
+                const _value117: unknown = Object.hasOwn(_val114 as Record<PropertyKey, unknown>, "valueOf") ? (_val114 as Record<PropertyKey, unknown>)["valueOf"] : undefined;
+                if (_value117 !== undefined) {
+                    if (!(_value117 === 0)) {
                         return false;
                     }
                 }
@@ -394,15 +350,15 @@ function _objectIs123(_val117: unknown): boolean {
                 }
             }
         }
-        if (!(_seen_toString121)) {
-            if (Object.hasOwn(_val117 as Record<PropertyKey, unknown>, "toString")) {
-                const _value122: unknown = Object.hasOwn(_val117 as Record<PropertyKey, unknown>, "toString") ? (_val117 as Record<PropertyKey, unknown>)["toString"] : undefined;
-                if (_value122 !== undefined) {
+        if (!(_seen_toString118)) {
+            if (Object.hasOwn(_val114 as Record<PropertyKey, unknown>, "toString")) {
+                const _value119: unknown = Object.hasOwn(_val114 as Record<PropertyKey, unknown>, "toString") ? (_val114 as Record<PropertyKey, unknown>)["toString"] : undefined;
+                if (_value119 !== undefined) {
                     {
-                        if (!(typeof _value122 === "string")) {
+                        if (!(typeof _value119 === "string")) {
                             return false;
                         }
-                        if (!(_value122.length <= 3)) {
+                        if (!(_value119.length <= 3)) {
                             return false;
                         }
                     }
@@ -415,61 +371,59 @@ function _objectIs123(_val117: unknown): boolean {
     return true;
 }
 
-function _objectIs137(_val125: unknown): boolean {
+function _objectIs133(_val122: unknown): boolean {
     {
-        if (!(isPlainObject(_val125))) {
+        if (!(isPlainObject(_val122))) {
             return false;
         }
-        let _seen_valueOf127 = false;
-        let _seen_toString133 = false;
-        for (const _key126 in _val125) {
-            switch (_key126) {
+        let _seen_valueOf124 = false;
+        let _seen_toString129 = false;
+        for (const _key123 in _val122) {
+            switch (_key123) {
                 case "valueOf":
-                    _seen_valueOf127 = true;
-                    const _value128: unknown = Object.hasOwn(_val125 as Record<PropertyKey, unknown>, "valueOf") ? (_val125 as Record<PropertyKey, unknown>)["valueOf"] : undefined;
-                    _union129: {
-                        _member130: {
-                            _union131: {
-                                _member132: {
-                                    {
-                                        if (!(typeof _value128 === "string")) {
-                                            break _member132;
-                                        }
-                                        if (!(_value128.length >= 1)) {
-                                            break _member132;
-                                        }
-                                    }
-                                    break _union131;
+                    _seen_valueOf124 = true;
+                    const _value125: unknown = Object.hasOwn(_val122 as Record<PropertyKey, unknown>, "valueOf") ? (_val122 as Record<PropertyKey, unknown>)["valueOf"] : undefined;
+                    _union126: {
+                        _member127: {
+                            {
+                                if (!(typeof _value125 === "string")) {
+                                    break _member127;
                                 }
-                                {
-                                    if (!(typeof _value128 === "bigint")) {
-                                        break _member130;
-                                    }
+                                if (!(_value125.length >= 1)) {
+                                    break _member127;
                                 }
                             }
-                            break _union129;
+                            break _union126;
                         }
-                        if (!(_enum50.has(_value128))) {
+                        _member128: {
+                            {
+                                if (!(typeof _value125 === "bigint")) {
+                                    break _member128;
+                                }
+                            }
+                            break _union126;
+                        }
+                        if (!(_enum50.has(_value125))) {
                             return false;
                         }
                     }
                     break;
                 case "toString":
-                    _seen_toString133 = true;
-                    const _value134: unknown = Object.hasOwn(_val125 as Record<PropertyKey, unknown>, "toString") ? (_val125 as Record<PropertyKey, unknown>)["toString"] : undefined;
-                    _union135: {
-                        _member136: {
-                            if (!(_value134 === undefined)) {
-                                break _member136;
+                    _seen_toString129 = true;
+                    const _value130: unknown = Object.hasOwn(_val122 as Record<PropertyKey, unknown>, "toString") ? (_val122 as Record<PropertyKey, unknown>)["toString"] : undefined;
+                    _union131: {
+                        _member132: {
+                            if (!(_value130 === undefined)) {
+                                break _member132;
                             }
-                            break _union135;
+                            break _union131;
                         }
-                        if (_value134 !== undefined) {
+                        if (_value130 !== undefined) {
                             {
-                                if (!(typeof _value134 === "string")) {
+                                if (!(typeof _value130 === "string")) {
                                     return false;
                                 }
-                                if (!(_value134.length <= 3)) {
+                                if (!(_value130.length <= 3)) {
                                     return false;
                                 }
                             }
@@ -480,32 +434,30 @@ function _objectIs137(_val125: unknown): boolean {
                     break;
             }
         }
-        if (!(_seen_valueOf127)) {
-            if (Object.hasOwn(_val125 as Record<PropertyKey, unknown>, "valueOf")) {
-                const _value128: unknown = Object.hasOwn(_val125 as Record<PropertyKey, unknown>, "valueOf") ? (_val125 as Record<PropertyKey, unknown>)["valueOf"] : undefined;
-                _union129: {
-                    _member130: {
-                        _union131: {
-                            _member132: {
-                                {
-                                    if (!(typeof _value128 === "string")) {
-                                        break _member132;
-                                    }
-                                    if (!(_value128.length >= 1)) {
-                                        break _member132;
-                                    }
-                                }
-                                break _union131;
+        if (!(_seen_valueOf124)) {
+            if (Object.hasOwn(_val122 as Record<PropertyKey, unknown>, "valueOf")) {
+                const _value125: unknown = Object.hasOwn(_val122 as Record<PropertyKey, unknown>, "valueOf") ? (_val122 as Record<PropertyKey, unknown>)["valueOf"] : undefined;
+                _union126: {
+                    _member127: {
+                        {
+                            if (!(typeof _value125 === "string")) {
+                                break _member127;
                             }
-                            {
-                                if (!(typeof _value128 === "bigint")) {
-                                    break _member130;
-                                }
+                            if (!(_value125.length >= 1)) {
+                                break _member127;
                             }
                         }
-                        break _union129;
+                        break _union126;
                     }
-                    if (!(_enum50.has(_value128))) {
+                    _member128: {
+                        {
+                            if (!(typeof _value125 === "bigint")) {
+                                break _member128;
+                            }
+                        }
+                        break _union126;
+                    }
+                    if (!(_enum50.has(_value125))) {
                         return false;
                     }
                 }
@@ -514,22 +466,22 @@ function _objectIs137(_val125: unknown): boolean {
                 return false;
             }
         }
-        if (!(_seen_toString133)) {
-            if (Object.hasOwn(_val125 as Record<PropertyKey, unknown>, "toString")) {
-                const _value134: unknown = Object.hasOwn(_val125 as Record<PropertyKey, unknown>, "toString") ? (_val125 as Record<PropertyKey, unknown>)["toString"] : undefined;
-                _union135: {
-                    _member136: {
-                        if (!(_value134 === undefined)) {
-                            break _member136;
+        if (!(_seen_toString129)) {
+            if (Object.hasOwn(_val122 as Record<PropertyKey, unknown>, "toString")) {
+                const _value130: unknown = Object.hasOwn(_val122 as Record<PropertyKey, unknown>, "toString") ? (_val122 as Record<PropertyKey, unknown>)["toString"] : undefined;
+                _union131: {
+                    _member132: {
+                        if (!(_value130 === undefined)) {
+                            break _member132;
                         }
-                        break _union135;
+                        break _union131;
                     }
-                    if (_value134 !== undefined) {
+                    if (_value130 !== undefined) {
                         {
-                            if (!(typeof _value134 === "string")) {
+                            if (!(typeof _value130 === "string")) {
                                 return false;
                             }
-                            if (!(_value134.length <= 3)) {
+                            if (!(_value130.length <= 3)) {
                                 return false;
                             }
                         }
@@ -546,21 +498,21 @@ function _objectIs137(_val125: unknown): boolean {
     return true;
 }
 
-function _objectIs150(_val141: unknown): boolean {
+function _objectIs146(_val137: unknown): boolean {
     {
-        if (!(isPlainObject(_val141))) {
+        if (!(isPlainObject(_val137))) {
             return false;
         }
-        let _seen_type143 = false;
-        let _seen_toString145 = false;
-        let _seen_valueOf148 = false;
-        for (const _key142 in _val141) {
-            switch (_key142) {
+        let _seen_type139 = false;
+        let _seen_toString141 = false;
+        let _seen_valueOf144 = false;
+        for (const _key138 in _val137) {
+            switch (_key138) {
                 case "type":
-                    _seen_type143 = true;
-                    const _value144: unknown = (_val141 as Record<PropertyKey, unknown>)["type"];
-                    if (_value144 !== undefined) {
-                        if (!(_value144 === "A")) {
+                    _seen_type139 = true;
+                    const _value140: unknown = (_val137 as Record<PropertyKey, unknown>)["type"];
+                    if (_value140 !== undefined) {
+                        if (!(_value140 === "A")) {
                             return false;
                         }
                     }
@@ -568,15 +520,15 @@ function _objectIs150(_val141: unknown): boolean {
                     }
                     break;
                 case "toString":
-                    _seen_toString145 = true;
-                    const _value146: unknown = Object.hasOwn(_val141 as Record<PropertyKey, unknown>, "toString") ? (_val141 as Record<PropertyKey, unknown>)["toString"] : undefined;
-                    if (_value146 !== undefined) {
+                    _seen_toString141 = true;
+                    const _value142: unknown = Object.hasOwn(_val137 as Record<PropertyKey, unknown>, "toString") ? (_val137 as Record<PropertyKey, unknown>)["toString"] : undefined;
+                    if (_value142 !== undefined) {
                         {
-                            if (!(_value146 instanceof Date)) {
+                            if (!(_value142 instanceof Date)) {
                                 return false;
                             }
-                            const _time147 = _value146.getTime();
-                            if (Number.isNaN(_time147)) {
+                            const _time143 = _value142.getTime();
+                            if (Number.isNaN(_time143)) {
                                 return false;
                             }
                         }
@@ -585,10 +537,10 @@ function _objectIs150(_val141: unknown): boolean {
                     }
                     break;
                 case "valueOf":
-                    _seen_valueOf148 = true;
-                    const _value149: unknown = Object.hasOwn(_val141 as Record<PropertyKey, unknown>, "valueOf") ? (_val141 as Record<PropertyKey, unknown>)["valueOf"] : undefined;
-                    if (_value149 !== undefined) {
-                        if (!(typeof _value149 === "boolean")) {
+                    _seen_valueOf144 = true;
+                    const _value145: unknown = Object.hasOwn(_val137 as Record<PropertyKey, unknown>, "valueOf") ? (_val137 as Record<PropertyKey, unknown>)["valueOf"] : undefined;
+                    if (_value145 !== undefined) {
+                        if (!(typeof _value145 === "boolean")) {
                             return false;
                         }
                     }
@@ -597,11 +549,11 @@ function _objectIs150(_val141: unknown): boolean {
                     break;
             }
         }
-        if (!(_seen_type143)) {
-            if ("type" in (_val141 as Record<PropertyKey, unknown>)) {
-                const _value144: unknown = (_val141 as Record<PropertyKey, unknown>)["type"];
-                if (_value144 !== undefined) {
-                    if (!(_value144 === "A")) {
+        if (!(_seen_type139)) {
+            if ("type" in (_val137 as Record<PropertyKey, unknown>)) {
+                const _value140: unknown = (_val137 as Record<PropertyKey, unknown>)["type"];
+                if (_value140 !== undefined) {
+                    if (!(_value140 === "A")) {
                         return false;
                     }
                 }
@@ -609,16 +561,16 @@ function _objectIs150(_val141: unknown): boolean {
                 }
             }
         }
-        if (!(_seen_toString145)) {
-            if (Object.hasOwn(_val141 as Record<PropertyKey, unknown>, "toString")) {
-                const _value146: unknown = Object.hasOwn(_val141 as Record<PropertyKey, unknown>, "toString") ? (_val141 as Record<PropertyKey, unknown>)["toString"] : undefined;
-                if (_value146 !== undefined) {
+        if (!(_seen_toString141)) {
+            if (Object.hasOwn(_val137 as Record<PropertyKey, unknown>, "toString")) {
+                const _value142: unknown = Object.hasOwn(_val137 as Record<PropertyKey, unknown>, "toString") ? (_val137 as Record<PropertyKey, unknown>)["toString"] : undefined;
+                if (_value142 !== undefined) {
                     {
-                        if (!(_value146 instanceof Date)) {
+                        if (!(_value142 instanceof Date)) {
                             return false;
                         }
-                        const _time147 = _value146.getTime();
-                        if (Number.isNaN(_time147)) {
+                        const _time143 = _value142.getTime();
+                        if (Number.isNaN(_time143)) {
                             return false;
                         }
                     }
@@ -627,11 +579,11 @@ function _objectIs150(_val141: unknown): boolean {
                 }
             }
         }
-        if (!(_seen_valueOf148)) {
-            if (Object.hasOwn(_val141 as Record<PropertyKey, unknown>, "valueOf")) {
-                const _value149: unknown = Object.hasOwn(_val141 as Record<PropertyKey, unknown>, "valueOf") ? (_val141 as Record<PropertyKey, unknown>)["valueOf"] : undefined;
-                if (_value149 !== undefined) {
-                    if (!(typeof _value149 === "boolean")) {
+        if (!(_seen_valueOf144)) {
+            if (Object.hasOwn(_val137 as Record<PropertyKey, unknown>, "valueOf")) {
+                const _value145: unknown = Object.hasOwn(_val137 as Record<PropertyKey, unknown>, "valueOf") ? (_val137 as Record<PropertyKey, unknown>)["valueOf"] : undefined;
+                if (_value145 !== undefined) {
+                    if (!(typeof _value145 === "boolean")) {
                         return false;
                     }
                 }
@@ -643,33 +595,33 @@ function _objectIs150(_val141: unknown): boolean {
     return true;
 }
 
-function _objectIs160(_val151: unknown): boolean {
+function _objectIs156(_val147: unknown): boolean {
     {
-        if (!(isPlainObject(_val151))) {
+        if (!(isPlainObject(_val147))) {
             return false;
         }
-        let _seen_type153 = false;
-        let _seen_toString155 = false;
-        let _seen_valueOf158 = false;
-        for (const _key152 in _val151) {
-            switch (_key152) {
+        let _seen_type149 = false;
+        let _seen_toString151 = false;
+        let _seen_valueOf154 = false;
+        for (const _key148 in _val147) {
+            switch (_key148) {
                 case "type":
-                    _seen_type153 = true;
-                    const _value154: unknown = (_val151 as Record<PropertyKey, unknown>)["type"];
-                    if (!(_value154 === "B")) {
+                    _seen_type149 = true;
+                    const _value150: unknown = (_val147 as Record<PropertyKey, unknown>)["type"];
+                    if (!(_value150 === "B")) {
                         return false;
                     }
                     break;
                 case "toString":
-                    _seen_toString155 = true;
-                    const _value156: unknown = Object.hasOwn(_val151 as Record<PropertyKey, unknown>, "toString") ? (_val151 as Record<PropertyKey, unknown>)["toString"] : undefined;
-                    if (_value156 !== undefined) {
+                    _seen_toString151 = true;
+                    const _value152: unknown = Object.hasOwn(_val147 as Record<PropertyKey, unknown>, "toString") ? (_val147 as Record<PropertyKey, unknown>)["toString"] : undefined;
+                    if (_value152 !== undefined) {
                         {
-                            if (!(_value156 instanceof Date)) {
+                            if (!(_value152 instanceof Date)) {
                                 return false;
                             }
-                            const _time157 = _value156.getTime();
-                            if (Number.isNaN(_time157)) {
+                            const _time153 = _value152.getTime();
+                            if (Number.isNaN(_time153)) {
                                 return false;
                             }
                         }
@@ -678,10 +630,10 @@ function _objectIs160(_val151: unknown): boolean {
                     }
                     break;
                 case "valueOf":
-                    _seen_valueOf158 = true;
-                    const _value159: unknown = Object.hasOwn(_val151 as Record<PropertyKey, unknown>, "valueOf") ? (_val151 as Record<PropertyKey, unknown>)["valueOf"] : undefined;
-                    if (_value159 !== undefined) {
-                        if (!(typeof _value159 === "boolean")) {
+                    _seen_valueOf154 = true;
+                    const _value155: unknown = Object.hasOwn(_val147 as Record<PropertyKey, unknown>, "valueOf") ? (_val147 as Record<PropertyKey, unknown>)["valueOf"] : undefined;
+                    if (_value155 !== undefined) {
+                        if (!(typeof _value155 === "boolean")) {
                             return false;
                         }
                     }
@@ -690,10 +642,10 @@ function _objectIs160(_val151: unknown): boolean {
                     break;
             }
         }
-        if (!(_seen_type153)) {
-            if ("type" in (_val151 as Record<PropertyKey, unknown>)) {
-                const _value154: unknown = (_val151 as Record<PropertyKey, unknown>)["type"];
-                if (!(_value154 === "B")) {
+        if (!(_seen_type149)) {
+            if ("type" in (_val147 as Record<PropertyKey, unknown>)) {
+                const _value150: unknown = (_val147 as Record<PropertyKey, unknown>)["type"];
+                if (!(_value150 === "B")) {
                     return false;
                 }
             }
@@ -701,16 +653,16 @@ function _objectIs160(_val151: unknown): boolean {
                 return false;
             }
         }
-        if (!(_seen_toString155)) {
-            if (Object.hasOwn(_val151 as Record<PropertyKey, unknown>, "toString")) {
-                const _value156: unknown = Object.hasOwn(_val151 as Record<PropertyKey, unknown>, "toString") ? (_val151 as Record<PropertyKey, unknown>)["toString"] : undefined;
-                if (_value156 !== undefined) {
+        if (!(_seen_toString151)) {
+            if (Object.hasOwn(_val147 as Record<PropertyKey, unknown>, "toString")) {
+                const _value152: unknown = Object.hasOwn(_val147 as Record<PropertyKey, unknown>, "toString") ? (_val147 as Record<PropertyKey, unknown>)["toString"] : undefined;
+                if (_value152 !== undefined) {
                     {
-                        if (!(_value156 instanceof Date)) {
+                        if (!(_value152 instanceof Date)) {
                             return false;
                         }
-                        const _time157 = _value156.getTime();
-                        if (Number.isNaN(_time157)) {
+                        const _time153 = _value152.getTime();
+                        if (Number.isNaN(_time153)) {
                             return false;
                         }
                     }
@@ -719,11 +671,11 @@ function _objectIs160(_val151: unknown): boolean {
                 }
             }
         }
-        if (!(_seen_valueOf158)) {
-            if (Object.hasOwn(_val151 as Record<PropertyKey, unknown>, "valueOf")) {
-                const _value159: unknown = Object.hasOwn(_val151 as Record<PropertyKey, unknown>, "valueOf") ? (_val151 as Record<PropertyKey, unknown>)["valueOf"] : undefined;
-                if (_value159 !== undefined) {
-                    if (!(typeof _value159 === "boolean")) {
+        if (!(_seen_valueOf154)) {
+            if (Object.hasOwn(_val147 as Record<PropertyKey, unknown>, "valueOf")) {
+                const _value155: unknown = Object.hasOwn(_val147 as Record<PropertyKey, unknown>, "valueOf") ? (_val147 as Record<PropertyKey, unknown>)["valueOf"] : undefined;
+                if (_value155 !== undefined) {
+                    if (!(typeof _value155 === "boolean")) {
                         return false;
                     }
                 }
@@ -745,7 +697,7 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
         }
     ][];
     "passed": {
-        "valueOf": (string | bigint) | ("a" | "b");
+        "valueOf": string | bigint | ("a" | "b");
         "toString": undefined | (string | undefined);
     };
     "member": {
@@ -903,7 +855,7 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
                                         }
                                         if (_hasModification31 && _modified30 !== undefined) {
                                             for (const _modifiedKey41 in _modified30) {
-                                                if (!(Object.hasOwn(_value27 as Record<PropertyKey, unknown>, _modifiedKey41))) {
+                                                if (!(Object.hasOwn(_sanitized39, _modifiedKey41))) {
                                                     if (_modifiedKey41 === "__proto__") {
                                                         Object.defineProperty(_sanitized39, _modifiedKey41, { value: (_modified30 as Record<PropertyKey, unknown>)[_modifiedKey41], writable: true, enumerable: true, configurable: true });
                                                     }
@@ -916,9 +868,11 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
                                         _value27 = _sanitized39;
                                         _elementModified28 = true;
                                     }
-                                    if (_hasModification31) {
-                                        _value27 = { ..._value27 as Record<PropertyKey, unknown>, ..._modified30 };
-                                        _elementModified28 = true;
+                                    else {
+                                        if (_hasModification31) {
+                                            _value27 = { ..._value27 as Record<PropertyKey, unknown>, ..._modified30 };
+                                            _elementModified28 = true;
+                                        }
                                     }
                                 }
                                 if (_elementModified28) {
@@ -966,60 +920,60 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
             case "passed":
                 _seen_passed14 = true;
                 let _value42: unknown = (value as Record<PropertyKey, unknown>)["passed"];
-                const _childIssue68 = _objectIssues67(_value42);
-                if (_childIssue68 !== undefined) {
-                    _issue9 = addIssue(_issue9, { type: "nest", key: "passed", child: _childIssue68 });
+                const _childIssue65 = _objectIssues64(_value42);
+                if (_childIssue65 !== undefined) {
+                    _issue9 = addIssue(_issue9, { type: "nest", key: "passed", child: _childIssue65 });
                 }
                 break;
             case "member":
                 _seen_member15 = true;
-                let _value69: unknown = (value as Record<PropertyKey, unknown>)["member"];
-                let _fieldModified70 = false;
+                let _value66: unknown = (value as Record<PropertyKey, unknown>)["member"];
+                let _fieldModified67 = false;
                 {
-                    let _success71 = false;
-                    let _issue72: TreeNode | undefined;
-                    let _unionValue73: unknown;
-                    let _unionModified74 = false;
-                    if (!(_success71)) {
+                    let _success68 = false;
+                    let _issue69: TreeNode | undefined;
+                    let _unionValue70: unknown;
+                    let _unionModified71 = false;
+                    if (!(_success68)) {
                         {
-                            let _memberIssue75: TreeNode | undefined;
-                            let _memberValue76 = _value69;
-                            let _memberModified77 = false;
-                            if (!(isPlainObject(_memberValue76))) {
-                                _memberIssue75 = addIssue(_memberIssue75, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" });
+                            let _memberIssue72: TreeNode | undefined;
+                            let _memberValue73: unknown = _value66;
+                            let _memberModified74 = false;
+                            if (!(isPlainObject(_memberValue73))) {
+                                _memberIssue72 = addIssue(_memberIssue72, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" });
                             }
                             else {
-                                let _issue78: TreeNode | undefined;
-                                let _modified79: Record<string, unknown> | undefined;
-                                let _hasModification80 = false;
-                                let _unrecognized81: Set<string> | undefined;
-                                let _seen_type82 = false;
-                                let _seen_toString83 = false;
-                                let _seen_valueOf84 = false;
-                                for (const _key85 in _memberValue76) {
-                                    switch (_key85) {
+                                let _issue75: TreeNode | undefined;
+                                let _modified76: Record<string, unknown> | undefined;
+                                let _hasModification77 = false;
+                                let _unrecognized78: Set<string> | undefined;
+                                let _seen_type79 = false;
+                                let _seen_toString80 = false;
+                                let _seen_valueOf81 = false;
+                                for (const _key82 in _memberValue73) {
+                                    switch (_key82) {
                                         case "type":
-                                            _seen_type82 = true;
-                                            let _value86: unknown = (_memberValue76 as Record<PropertyKey, unknown>)["type"];
-                                            if (_value86 !== undefined) {
-                                                if (!(_value86 === "A")) {
-                                                    _issue78 = addIssue(_issue78, { type: "nest", key: "type", child: { type: "leaf", code: issueCodes.INVALID_VALUE, expected: "'A'" } });
+                                            _seen_type79 = true;
+                                            let _value83: unknown = (_memberValue73 as Record<PropertyKey, unknown>)["type"];
+                                            if (_value83 !== undefined) {
+                                                if (!(_value83 === "A")) {
+                                                    _issue75 = addIssue(_issue75, { type: "nest", key: "type", child: { type: "leaf", code: issueCodes.INVALID_VALUE, expected: "'A'" } });
                                                 }
                                             }
                                             else {
                                             }
                                             break;
                                         case "toString":
-                                            _seen_toString83 = true;
-                                            let _value87: unknown = Object.hasOwn(_memberValue76 as Record<PropertyKey, unknown>, "toString") ? (_memberValue76 as Record<PropertyKey, unknown>)["toString"] : undefined;
-                                            if (_value87 !== undefined) {
-                                                if (!(_value87 instanceof Date)) {
-                                                    _issue78 = addIssue(_issue78, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Date" } });
+                                            _seen_toString80 = true;
+                                            let _value84: unknown = Object.hasOwn(_memberValue73 as Record<PropertyKey, unknown>, "toString") ? (_memberValue73 as Record<PropertyKey, unknown>)["toString"] : undefined;
+                                            if (_value84 !== undefined) {
+                                                if (!(_value84 instanceof Date)) {
+                                                    _issue75 = addIssue(_issue75, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Date" } });
                                                 }
                                                 else {
-                                                    const _time88 = _value87.getTime();
-                                                    if (Number.isNaN(_time88)) {
-                                                        _issue78 = addIssue(_issue78, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_DATE } });
+                                                    const _time85 = _value84.getTime();
+                                                    if (Number.isNaN(_time85)) {
+                                                        _issue75 = addIssue(_issue75, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_DATE } });
                                                     }
                                                 }
                                             }
@@ -1027,46 +981,46 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
                                             }
                                             break;
                                         case "valueOf":
-                                            _seen_valueOf84 = true;
-                                            let _value89: unknown = Object.hasOwn(_memberValue76 as Record<PropertyKey, unknown>, "valueOf") ? (_memberValue76 as Record<PropertyKey, unknown>)["valueOf"] : undefined;
-                                            if (_value89 !== undefined) {
-                                                if (!(typeof _value89 === "boolean")) {
-                                                    _issue78 = addIssue(_issue78, { type: "nest", key: "valueOf", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "boolean" } });
+                                            _seen_valueOf81 = true;
+                                            let _value86: unknown = Object.hasOwn(_memberValue73 as Record<PropertyKey, unknown>, "valueOf") ? (_memberValue73 as Record<PropertyKey, unknown>)["valueOf"] : undefined;
+                                            if (_value86 !== undefined) {
+                                                if (!(typeof _value86 === "boolean")) {
+                                                    _issue75 = addIssue(_issue75, { type: "nest", key: "valueOf", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "boolean" } });
                                                 }
                                             }
                                             else {
                                             }
                                             break;
                                         default:
-                                            if (_unrecognized81 === undefined) {
-                                                _unrecognized81 = new Set();
+                                            if (_unrecognized78 === undefined) {
+                                                _unrecognized78 = new Set();
                                             }
-                                            _unrecognized81.add(_key85);
+                                            _unrecognized78.add(_key82);
                                     }
                                 }
-                                if (!(_seen_type82)) {
-                                    if ("type" in (_memberValue76 as Record<PropertyKey, unknown>)) {
-                                        let _value86: unknown = (_memberValue76 as Record<PropertyKey, unknown>)["type"];
-                                        if (_value86 !== undefined) {
-                                            if (!(_value86 === "A")) {
-                                                _issue78 = addIssue(_issue78, { type: "nest", key: "type", child: { type: "leaf", code: issueCodes.INVALID_VALUE, expected: "'A'" } });
+                                if (!(_seen_type79)) {
+                                    if ("type" in (_memberValue73 as Record<PropertyKey, unknown>)) {
+                                        let _value83: unknown = (_memberValue73 as Record<PropertyKey, unknown>)["type"];
+                                        if (_value83 !== undefined) {
+                                            if (!(_value83 === "A")) {
+                                                _issue75 = addIssue(_issue75, { type: "nest", key: "type", child: { type: "leaf", code: issueCodes.INVALID_VALUE, expected: "'A'" } });
                                             }
                                         }
                                         else {
                                         }
                                     }
                                 }
-                                if (!(_seen_toString83)) {
-                                    if (Object.hasOwn(_memberValue76 as Record<PropertyKey, unknown>, "toString")) {
-                                        let _value87: unknown = Object.hasOwn(_memberValue76 as Record<PropertyKey, unknown>, "toString") ? (_memberValue76 as Record<PropertyKey, unknown>)["toString"] : undefined;
-                                        if (_value87 !== undefined) {
-                                            if (!(_value87 instanceof Date)) {
-                                                _issue78 = addIssue(_issue78, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Date" } });
+                                if (!(_seen_toString80)) {
+                                    if (Object.hasOwn(_memberValue73 as Record<PropertyKey, unknown>, "toString")) {
+                                        let _value84: unknown = Object.hasOwn(_memberValue73 as Record<PropertyKey, unknown>, "toString") ? (_memberValue73 as Record<PropertyKey, unknown>)["toString"] : undefined;
+                                        if (_value84 !== undefined) {
+                                            if (!(_value84 instanceof Date)) {
+                                                _issue75 = addIssue(_issue75, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Date" } });
                                             }
                                             else {
-                                                const _time88 = _value87.getTime();
-                                                if (Number.isNaN(_time88)) {
-                                                    _issue78 = addIssue(_issue78, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_DATE } });
+                                                const _time85 = _value84.getTime();
+                                                if (Number.isNaN(_time85)) {
+                                                    _issue75 = addIssue(_issue75, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_DATE } });
                                                 }
                                             }
                                         }
@@ -1074,102 +1028,104 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
                                         }
                                     }
                                 }
-                                if (!(_seen_valueOf84)) {
-                                    if (Object.hasOwn(_memberValue76 as Record<PropertyKey, unknown>, "valueOf")) {
-                                        let _value89: unknown = Object.hasOwn(_memberValue76 as Record<PropertyKey, unknown>, "valueOf") ? (_memberValue76 as Record<PropertyKey, unknown>)["valueOf"] : undefined;
-                                        if (_value89 !== undefined) {
-                                            if (!(typeof _value89 === "boolean")) {
-                                                _issue78 = addIssue(_issue78, { type: "nest", key: "valueOf", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "boolean" } });
+                                if (!(_seen_valueOf81)) {
+                                    if (Object.hasOwn(_memberValue73 as Record<PropertyKey, unknown>, "valueOf")) {
+                                        let _value86: unknown = Object.hasOwn(_memberValue73 as Record<PropertyKey, unknown>, "valueOf") ? (_memberValue73 as Record<PropertyKey, unknown>)["valueOf"] : undefined;
+                                        if (_value86 !== undefined) {
+                                            if (!(typeof _value86 === "boolean")) {
+                                                _issue75 = addIssue(_issue75, { type: "nest", key: "valueOf", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "boolean" } });
                                             }
                                         }
                                         else {
                                         }
                                     }
                                 }
-                                if (_issue78 !== undefined) {
-                                    _memberIssue75 = addIssue(_memberIssue75, _issue78);
+                                if (_issue75 !== undefined) {
+                                    _memberIssue72 = addIssue(_memberIssue72, _issue75);
                                 }
-                                if (_unrecognized81 !== undefined) {
-                                    const _sanitized90: Record<PropertyKey, unknown> = {};
-                                    for (const _sanitizedKey91 in _memberValue76) {
-                                        if (_unrecognized81.has(_sanitizedKey91)) {
+                                if (_unrecognized78 !== undefined) {
+                                    const _sanitized87: Record<PropertyKey, unknown> = {};
+                                    for (const _sanitizedKey88 in _memberValue73) {
+                                        if (_unrecognized78.has(_sanitizedKey88)) {
                                             continue;
                                         }
-                                        if (_sanitizedKey91 === "__proto__") {
-                                            Object.defineProperty(_sanitized90, _sanitizedKey91, { value: _hasModification80 && Object.hasOwn(_modified79 as Record<PropertyKey, unknown>, _sanitizedKey91) ? (_modified79 as Record<PropertyKey, unknown>)[_sanitizedKey91] : (_memberValue76 as Record<PropertyKey, unknown>)[_sanitizedKey91], writable: true, enumerable: true, configurable: true });
+                                        if (_sanitizedKey88 === "__proto__") {
+                                            Object.defineProperty(_sanitized87, _sanitizedKey88, { value: _hasModification77 && Object.hasOwn(_modified76 as Record<PropertyKey, unknown>, _sanitizedKey88) ? (_modified76 as Record<PropertyKey, unknown>)[_sanitizedKey88] : (_memberValue73 as Record<PropertyKey, unknown>)[_sanitizedKey88], writable: true, enumerable: true, configurable: true });
                                         }
                                         else {
-                                            _sanitized90[_sanitizedKey91] = _hasModification80 && Object.hasOwn(_modified79 as Record<PropertyKey, unknown>, _sanitizedKey91) ? (_modified79 as Record<PropertyKey, unknown>)[_sanitizedKey91] : (_memberValue76 as Record<PropertyKey, unknown>)[_sanitizedKey91];
+                                            _sanitized87[_sanitizedKey88] = _hasModification77 && Object.hasOwn(_modified76 as Record<PropertyKey, unknown>, _sanitizedKey88) ? (_modified76 as Record<PropertyKey, unknown>)[_sanitizedKey88] : (_memberValue73 as Record<PropertyKey, unknown>)[_sanitizedKey88];
                                         }
                                     }
-                                    if (_hasModification80 && _modified79 !== undefined) {
-                                        for (const _modifiedKey92 in _modified79) {
-                                            if (!(Object.hasOwn(_memberValue76 as Record<PropertyKey, unknown>, _modifiedKey92))) {
-                                                if (_modifiedKey92 === "__proto__") {
-                                                    Object.defineProperty(_sanitized90, _modifiedKey92, { value: (_modified79 as Record<PropertyKey, unknown>)[_modifiedKey92], writable: true, enumerable: true, configurable: true });
+                                    if (_hasModification77 && _modified76 !== undefined) {
+                                        for (const _modifiedKey89 in _modified76) {
+                                            if (!(Object.hasOwn(_sanitized87, _modifiedKey89))) {
+                                                if (_modifiedKey89 === "__proto__") {
+                                                    Object.defineProperty(_sanitized87, _modifiedKey89, { value: (_modified76 as Record<PropertyKey, unknown>)[_modifiedKey89], writable: true, enumerable: true, configurable: true });
                                                 }
                                                 else {
-                                                    _sanitized90[_modifiedKey92] = (_modified79 as Record<PropertyKey, unknown>)[_modifiedKey92];
+                                                    _sanitized87[_modifiedKey89] = (_modified76 as Record<PropertyKey, unknown>)[_modifiedKey89];
                                                 }
                                             }
                                         }
                                     }
-                                    _memberValue76 = _sanitized90;
-                                    _memberModified77 = true;
+                                    _memberValue73 = _sanitized87;
+                                    _memberModified74 = true;
                                 }
-                                if (_hasModification80) {
-                                    _memberValue76 = { ..._memberValue76 as Record<PropertyKey, unknown>, ..._modified79 };
-                                    _memberModified77 = true;
+                                else {
+                                    if (_hasModification77) {
+                                        _memberValue73 = { ..._memberValue73 as Record<PropertyKey, unknown>, ..._modified76 };
+                                        _memberModified74 = true;
+                                    }
                                 }
                             }
-                            if (_memberIssue75 === undefined) {
-                                _success71 = true;
-                                if (_memberModified77) {
-                                    _unionValue73 = _memberValue76;
-                                    _unionModified74 = true;
+                            if (_memberIssue72 === undefined) {
+                                _success68 = true;
+                                if (_memberModified74) {
+                                    _unionValue70 = _memberValue73;
+                                    _unionModified71 = true;
                                 }
                             }
                             else {
-                                _issue72 = addIssue(_issue72, _memberIssue75);
+                                _issue69 = addIssue(_issue69, _memberIssue72!);
                             }
                         }
                     }
-                    if (!(_success71)) {
+                    if (!(_success68)) {
                         {
-                            let _memberIssue93: TreeNode | undefined;
-                            let _memberValue94 = _value69;
-                            let _memberModified95 = false;
-                            if (!(isPlainObject(_memberValue94))) {
-                                _memberIssue93 = addIssue(_memberIssue93, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" });
+                            let _memberIssue90: TreeNode | undefined;
+                            let _memberValue91: unknown = _value66;
+                            let _memberModified92 = false;
+                            if (!(isPlainObject(_memberValue91))) {
+                                _memberIssue90 = addIssue(_memberIssue90, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" });
                             }
                             else {
-                                let _issue96: TreeNode | undefined;
-                                let _modified97: Record<string, unknown> | undefined;
-                                let _hasModification98 = false;
-                                let _unrecognized99: Set<string> | undefined;
-                                let _seen_type100 = false;
-                                let _seen_toString101 = false;
-                                let _seen_valueOf102 = false;
-                                for (const _key103 in _memberValue94) {
-                                    switch (_key103) {
+                                let _issue93: TreeNode | undefined;
+                                let _modified94: Record<string, unknown> | undefined;
+                                let _hasModification95 = false;
+                                let _unrecognized96: Set<string> | undefined;
+                                let _seen_type97 = false;
+                                let _seen_toString98 = false;
+                                let _seen_valueOf99 = false;
+                                for (const _key100 in _memberValue91) {
+                                    switch (_key100) {
                                         case "type":
-                                            _seen_type100 = true;
-                                            let _value104: unknown = (_memberValue94 as Record<PropertyKey, unknown>)["type"];
-                                            if (!(_value104 === "B")) {
-                                                _issue96 = addIssue(_issue96, { type: "nest", key: "type", child: { type: "leaf", code: issueCodes.INVALID_VALUE, expected: "'B'" } });
+                                            _seen_type97 = true;
+                                            let _value101: unknown = (_memberValue91 as Record<PropertyKey, unknown>)["type"];
+                                            if (!(_value101 === "B")) {
+                                                _issue93 = addIssue(_issue93, { type: "nest", key: "type", child: { type: "leaf", code: issueCodes.INVALID_VALUE, expected: "'B'" } });
                                             }
                                             break;
                                         case "toString":
-                                            _seen_toString101 = true;
-                                            let _value105: unknown = Object.hasOwn(_memberValue94 as Record<PropertyKey, unknown>, "toString") ? (_memberValue94 as Record<PropertyKey, unknown>)["toString"] : undefined;
-                                            if (_value105 !== undefined) {
-                                                if (!(_value105 instanceof Date)) {
-                                                    _issue96 = addIssue(_issue96, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Date" } });
+                                            _seen_toString98 = true;
+                                            let _value102: unknown = Object.hasOwn(_memberValue91 as Record<PropertyKey, unknown>, "toString") ? (_memberValue91 as Record<PropertyKey, unknown>)["toString"] : undefined;
+                                            if (_value102 !== undefined) {
+                                                if (!(_value102 instanceof Date)) {
+                                                    _issue93 = addIssue(_issue93, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Date" } });
                                                 }
                                                 else {
-                                                    const _time106 = _value105.getTime();
-                                                    if (Number.isNaN(_time106)) {
-                                                        _issue96 = addIssue(_issue96, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_DATE } });
+                                                    const _time103 = _value102.getTime();
+                                                    if (Number.isNaN(_time103)) {
+                                                        _issue93 = addIssue(_issue93, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_DATE } });
                                                     }
                                                 }
                                             }
@@ -1177,45 +1133,45 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
                                             }
                                             break;
                                         case "valueOf":
-                                            _seen_valueOf102 = true;
-                                            let _value107: unknown = Object.hasOwn(_memberValue94 as Record<PropertyKey, unknown>, "valueOf") ? (_memberValue94 as Record<PropertyKey, unknown>)["valueOf"] : undefined;
-                                            if (_value107 !== undefined) {
-                                                if (!(typeof _value107 === "boolean")) {
-                                                    _issue96 = addIssue(_issue96, { type: "nest", key: "valueOf", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "boolean" } });
+                                            _seen_valueOf99 = true;
+                                            let _value104: unknown = Object.hasOwn(_memberValue91 as Record<PropertyKey, unknown>, "valueOf") ? (_memberValue91 as Record<PropertyKey, unknown>)["valueOf"] : undefined;
+                                            if (_value104 !== undefined) {
+                                                if (!(typeof _value104 === "boolean")) {
+                                                    _issue93 = addIssue(_issue93, { type: "nest", key: "valueOf", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "boolean" } });
                                                 }
                                             }
                                             else {
                                             }
                                             break;
                                         default:
-                                            if (_unrecognized99 === undefined) {
-                                                _unrecognized99 = new Set();
+                                            if (_unrecognized96 === undefined) {
+                                                _unrecognized96 = new Set();
                                             }
-                                            _unrecognized99.add(_key103);
+                                            _unrecognized96.add(_key100);
                                     }
                                 }
-                                if (!(_seen_type100)) {
-                                    if ("type" in (_memberValue94 as Record<PropertyKey, unknown>)) {
-                                        let _value104: unknown = (_memberValue94 as Record<PropertyKey, unknown>)["type"];
-                                        if (!(_value104 === "B")) {
-                                            _issue96 = addIssue(_issue96, { type: "nest", key: "type", child: { type: "leaf", code: issueCodes.INVALID_VALUE, expected: "'B'" } });
+                                if (!(_seen_type97)) {
+                                    if ("type" in (_memberValue91 as Record<PropertyKey, unknown>)) {
+                                        let _value101: unknown = (_memberValue91 as Record<PropertyKey, unknown>)["type"];
+                                        if (!(_value101 === "B")) {
+                                            _issue93 = addIssue(_issue93, { type: "nest", key: "type", child: { type: "leaf", code: issueCodes.INVALID_VALUE, expected: "'B'" } });
                                         }
                                     }
                                     else {
-                                        _issue96 = addIssue(_issue96, { type: "nest", key: "type", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
+                                        _issue93 = addIssue(_issue93, { type: "nest", key: "type", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
                                     }
                                 }
-                                if (!(_seen_toString101)) {
-                                    if (Object.hasOwn(_memberValue94 as Record<PropertyKey, unknown>, "toString")) {
-                                        let _value105: unknown = Object.hasOwn(_memberValue94 as Record<PropertyKey, unknown>, "toString") ? (_memberValue94 as Record<PropertyKey, unknown>)["toString"] : undefined;
-                                        if (_value105 !== undefined) {
-                                            if (!(_value105 instanceof Date)) {
-                                                _issue96 = addIssue(_issue96, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Date" } });
+                                if (!(_seen_toString98)) {
+                                    if (Object.hasOwn(_memberValue91 as Record<PropertyKey, unknown>, "toString")) {
+                                        let _value102: unknown = Object.hasOwn(_memberValue91 as Record<PropertyKey, unknown>, "toString") ? (_memberValue91 as Record<PropertyKey, unknown>)["toString"] : undefined;
+                                        if (_value102 !== undefined) {
+                                            if (!(_value102 instanceof Date)) {
+                                                _issue93 = addIssue(_issue93, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Date" } });
                                             }
                                             else {
-                                                const _time106 = _value105.getTime();
-                                                if (Number.isNaN(_time106)) {
-                                                    _issue96 = addIssue(_issue96, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_DATE } });
+                                                const _time103 = _value102.getTime();
+                                                if (Number.isNaN(_time103)) {
+                                                    _issue93 = addIssue(_issue93, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_DATE } });
                                                 }
                                             }
                                         }
@@ -1223,81 +1179,83 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
                                         }
                                     }
                                 }
-                                if (!(_seen_valueOf102)) {
-                                    if (Object.hasOwn(_memberValue94 as Record<PropertyKey, unknown>, "valueOf")) {
-                                        let _value107: unknown = Object.hasOwn(_memberValue94 as Record<PropertyKey, unknown>, "valueOf") ? (_memberValue94 as Record<PropertyKey, unknown>)["valueOf"] : undefined;
-                                        if (_value107 !== undefined) {
-                                            if (!(typeof _value107 === "boolean")) {
-                                                _issue96 = addIssue(_issue96, { type: "nest", key: "valueOf", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "boolean" } });
+                                if (!(_seen_valueOf99)) {
+                                    if (Object.hasOwn(_memberValue91 as Record<PropertyKey, unknown>, "valueOf")) {
+                                        let _value104: unknown = Object.hasOwn(_memberValue91 as Record<PropertyKey, unknown>, "valueOf") ? (_memberValue91 as Record<PropertyKey, unknown>)["valueOf"] : undefined;
+                                        if (_value104 !== undefined) {
+                                            if (!(typeof _value104 === "boolean")) {
+                                                _issue93 = addIssue(_issue93, { type: "nest", key: "valueOf", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "boolean" } });
                                             }
                                         }
                                         else {
                                         }
                                     }
                                 }
-                                if (_issue96 !== undefined) {
-                                    _memberIssue93 = addIssue(_memberIssue93, _issue96);
+                                if (_issue93 !== undefined) {
+                                    _memberIssue90 = addIssue(_memberIssue90, _issue93);
                                 }
-                                if (_unrecognized99 !== undefined) {
-                                    const _sanitized108: Record<PropertyKey, unknown> = {};
-                                    for (const _sanitizedKey109 in _memberValue94) {
-                                        if (_unrecognized99.has(_sanitizedKey109)) {
+                                if (_unrecognized96 !== undefined) {
+                                    const _sanitized105: Record<PropertyKey, unknown> = {};
+                                    for (const _sanitizedKey106 in _memberValue91) {
+                                        if (_unrecognized96.has(_sanitizedKey106)) {
                                             continue;
                                         }
-                                        if (_sanitizedKey109 === "__proto__") {
-                                            Object.defineProperty(_sanitized108, _sanitizedKey109, { value: _hasModification98 && Object.hasOwn(_modified97 as Record<PropertyKey, unknown>, _sanitizedKey109) ? (_modified97 as Record<PropertyKey, unknown>)[_sanitizedKey109] : (_memberValue94 as Record<PropertyKey, unknown>)[_sanitizedKey109], writable: true, enumerable: true, configurable: true });
+                                        if (_sanitizedKey106 === "__proto__") {
+                                            Object.defineProperty(_sanitized105, _sanitizedKey106, { value: _hasModification95 && Object.hasOwn(_modified94 as Record<PropertyKey, unknown>, _sanitizedKey106) ? (_modified94 as Record<PropertyKey, unknown>)[_sanitizedKey106] : (_memberValue91 as Record<PropertyKey, unknown>)[_sanitizedKey106], writable: true, enumerable: true, configurable: true });
                                         }
                                         else {
-                                            _sanitized108[_sanitizedKey109] = _hasModification98 && Object.hasOwn(_modified97 as Record<PropertyKey, unknown>, _sanitizedKey109) ? (_modified97 as Record<PropertyKey, unknown>)[_sanitizedKey109] : (_memberValue94 as Record<PropertyKey, unknown>)[_sanitizedKey109];
+                                            _sanitized105[_sanitizedKey106] = _hasModification95 && Object.hasOwn(_modified94 as Record<PropertyKey, unknown>, _sanitizedKey106) ? (_modified94 as Record<PropertyKey, unknown>)[_sanitizedKey106] : (_memberValue91 as Record<PropertyKey, unknown>)[_sanitizedKey106];
                                         }
                                     }
-                                    if (_hasModification98 && _modified97 !== undefined) {
-                                        for (const _modifiedKey110 in _modified97) {
-                                            if (!(Object.hasOwn(_memberValue94 as Record<PropertyKey, unknown>, _modifiedKey110))) {
-                                                if (_modifiedKey110 === "__proto__") {
-                                                    Object.defineProperty(_sanitized108, _modifiedKey110, { value: (_modified97 as Record<PropertyKey, unknown>)[_modifiedKey110], writable: true, enumerable: true, configurable: true });
+                                    if (_hasModification95 && _modified94 !== undefined) {
+                                        for (const _modifiedKey107 in _modified94) {
+                                            if (!(Object.hasOwn(_sanitized105, _modifiedKey107))) {
+                                                if (_modifiedKey107 === "__proto__") {
+                                                    Object.defineProperty(_sanitized105, _modifiedKey107, { value: (_modified94 as Record<PropertyKey, unknown>)[_modifiedKey107], writable: true, enumerable: true, configurable: true });
                                                 }
                                                 else {
-                                                    _sanitized108[_modifiedKey110] = (_modified97 as Record<PropertyKey, unknown>)[_modifiedKey110];
+                                                    _sanitized105[_modifiedKey107] = (_modified94 as Record<PropertyKey, unknown>)[_modifiedKey107];
                                                 }
                                             }
                                         }
                                     }
-                                    _memberValue94 = _sanitized108;
-                                    _memberModified95 = true;
+                                    _memberValue91 = _sanitized105;
+                                    _memberModified92 = true;
                                 }
-                                if (_hasModification98) {
-                                    _memberValue94 = { ..._memberValue94 as Record<PropertyKey, unknown>, ..._modified97 };
-                                    _memberModified95 = true;
+                                else {
+                                    if (_hasModification95) {
+                                        _memberValue91 = { ..._memberValue91 as Record<PropertyKey, unknown>, ..._modified94 };
+                                        _memberModified92 = true;
+                                    }
                                 }
                             }
-                            if (_memberIssue93 === undefined) {
-                                _success71 = true;
-                                if (_memberModified95) {
-                                    _unionValue73 = _memberValue94;
-                                    _unionModified74 = true;
+                            if (_memberIssue90 === undefined) {
+                                _success68 = true;
+                                if (_memberModified92) {
+                                    _unionValue70 = _memberValue91;
+                                    _unionModified71 = true;
                                 }
                             }
                             else {
-                                _issue72 = addIssue(_issue72, _memberIssue93);
+                                _issue69 = addIssue(_issue69, _memberIssue90!);
                             }
                         }
                     }
-                    if (_success71) {
-                        if (_unionModified74) {
-                            _value69 = _unionValue73;
-                            _fieldModified70 = true;
+                    if (_success68) {
+                        if (_unionModified71) {
+                            _value66 = _unionValue70;
+                            _fieldModified67 = true;
                         }
                     }
                     else {
-                        _issue9 = addIssue(_issue9, { type: "nest", key: "member", child: _issue72! });
+                        _issue9 = addIssue(_issue9, { type: "nest", key: "member", child: _issue69! });
                     }
                 }
-                if (_fieldModified70) {
+                if (_fieldModified67) {
                     if (_modified10 === undefined) {
                         _modified10 = { ...value as Record<PropertyKey, unknown> };
                     }
-                    _modified10["member"] = _value69;
+                    _modified10["member"] = _value66;
                     _hasModification11 = true;
                 }
                 break;
@@ -1437,7 +1395,7 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
                                     }
                                     if (_hasModification31 && _modified30 !== undefined) {
                                         for (const _modifiedKey41 in _modified30) {
-                                            if (!(Object.hasOwn(_value27 as Record<PropertyKey, unknown>, _modifiedKey41))) {
+                                            if (!(Object.hasOwn(_sanitized39, _modifiedKey41))) {
                                                 if (_modifiedKey41 === "__proto__") {
                                                     Object.defineProperty(_sanitized39, _modifiedKey41, { value: (_modified30 as Record<PropertyKey, unknown>)[_modifiedKey41], writable: true, enumerable: true, configurable: true });
                                                 }
@@ -1450,9 +1408,11 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
                                     _value27 = _sanitized39;
                                     _elementModified28 = true;
                                 }
-                                if (_hasModification31) {
-                                    _value27 = { ..._value27 as Record<PropertyKey, unknown>, ..._modified30 };
-                                    _elementModified28 = true;
+                                else {
+                                    if (_hasModification31) {
+                                        _value27 = { ..._value27 as Record<PropertyKey, unknown>, ..._modified30 };
+                                        _elementModified28 = true;
+                                    }
                                 }
                             }
                             if (_elementModified28) {
@@ -1504,9 +1464,9 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
     if (!(_seen_passed14)) {
         if ("passed" in (value as Record<PropertyKey, unknown>)) {
             let _value42: unknown = (value as Record<PropertyKey, unknown>)["passed"];
-            const _childIssue68 = _objectIssues67(_value42);
-            if (_childIssue68 !== undefined) {
-                _issue9 = addIssue(_issue9, { type: "nest", key: "passed", child: _childIssue68 });
+            const _childIssue65 = _objectIssues64(_value42);
+            if (_childIssue65 !== undefined) {
+                _issue9 = addIssue(_issue9, { type: "nest", key: "passed", child: _childIssue65 });
             }
         }
         else {
@@ -1515,53 +1475,53 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
     }
     if (!(_seen_member15)) {
         if ("member" in (value as Record<PropertyKey, unknown>)) {
-            let _value69: unknown = (value as Record<PropertyKey, unknown>)["member"];
-            let _fieldModified70 = false;
+            let _value66: unknown = (value as Record<PropertyKey, unknown>)["member"];
+            let _fieldModified67 = false;
             {
-                let _success71 = false;
-                let _issue72: TreeNode | undefined;
-                let _unionValue73: unknown;
-                let _unionModified74 = false;
-                if (!(_success71)) {
+                let _success68 = false;
+                let _issue69: TreeNode | undefined;
+                let _unionValue70: unknown;
+                let _unionModified71 = false;
+                if (!(_success68)) {
                     {
-                        let _memberIssue75: TreeNode | undefined;
-                        let _memberValue76 = _value69;
-                        let _memberModified77 = false;
-                        if (!(isPlainObject(_memberValue76))) {
-                            _memberIssue75 = addIssue(_memberIssue75, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" });
+                        let _memberIssue72: TreeNode | undefined;
+                        let _memberValue73: unknown = _value66;
+                        let _memberModified74 = false;
+                        if (!(isPlainObject(_memberValue73))) {
+                            _memberIssue72 = addIssue(_memberIssue72, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" });
                         }
                         else {
-                            let _issue78: TreeNode | undefined;
-                            let _modified79: Record<string, unknown> | undefined;
-                            let _hasModification80 = false;
-                            let _unrecognized81: Set<string> | undefined;
-                            let _seen_type82 = false;
-                            let _seen_toString83 = false;
-                            let _seen_valueOf84 = false;
-                            for (const _key85 in _memberValue76) {
-                                switch (_key85) {
+                            let _issue75: TreeNode | undefined;
+                            let _modified76: Record<string, unknown> | undefined;
+                            let _hasModification77 = false;
+                            let _unrecognized78: Set<string> | undefined;
+                            let _seen_type79 = false;
+                            let _seen_toString80 = false;
+                            let _seen_valueOf81 = false;
+                            for (const _key82 in _memberValue73) {
+                                switch (_key82) {
                                     case "type":
-                                        _seen_type82 = true;
-                                        let _value86: unknown = (_memberValue76 as Record<PropertyKey, unknown>)["type"];
-                                        if (_value86 !== undefined) {
-                                            if (!(_value86 === "A")) {
-                                                _issue78 = addIssue(_issue78, { type: "nest", key: "type", child: { type: "leaf", code: issueCodes.INVALID_VALUE, expected: "'A'" } });
+                                        _seen_type79 = true;
+                                        let _value83: unknown = (_memberValue73 as Record<PropertyKey, unknown>)["type"];
+                                        if (_value83 !== undefined) {
+                                            if (!(_value83 === "A")) {
+                                                _issue75 = addIssue(_issue75, { type: "nest", key: "type", child: { type: "leaf", code: issueCodes.INVALID_VALUE, expected: "'A'" } });
                                             }
                                         }
                                         else {
                                         }
                                         break;
                                     case "toString":
-                                        _seen_toString83 = true;
-                                        let _value87: unknown = Object.hasOwn(_memberValue76 as Record<PropertyKey, unknown>, "toString") ? (_memberValue76 as Record<PropertyKey, unknown>)["toString"] : undefined;
-                                        if (_value87 !== undefined) {
-                                            if (!(_value87 instanceof Date)) {
-                                                _issue78 = addIssue(_issue78, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Date" } });
+                                        _seen_toString80 = true;
+                                        let _value84: unknown = Object.hasOwn(_memberValue73 as Record<PropertyKey, unknown>, "toString") ? (_memberValue73 as Record<PropertyKey, unknown>)["toString"] : undefined;
+                                        if (_value84 !== undefined) {
+                                            if (!(_value84 instanceof Date)) {
+                                                _issue75 = addIssue(_issue75, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Date" } });
                                             }
                                             else {
-                                                const _time88 = _value87.getTime();
-                                                if (Number.isNaN(_time88)) {
-                                                    _issue78 = addIssue(_issue78, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_DATE } });
+                                                const _time85 = _value84.getTime();
+                                                if (Number.isNaN(_time85)) {
+                                                    _issue75 = addIssue(_issue75, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_DATE } });
                                                 }
                                             }
                                         }
@@ -1569,46 +1529,46 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
                                         }
                                         break;
                                     case "valueOf":
-                                        _seen_valueOf84 = true;
-                                        let _value89: unknown = Object.hasOwn(_memberValue76 as Record<PropertyKey, unknown>, "valueOf") ? (_memberValue76 as Record<PropertyKey, unknown>)["valueOf"] : undefined;
-                                        if (_value89 !== undefined) {
-                                            if (!(typeof _value89 === "boolean")) {
-                                                _issue78 = addIssue(_issue78, { type: "nest", key: "valueOf", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "boolean" } });
+                                        _seen_valueOf81 = true;
+                                        let _value86: unknown = Object.hasOwn(_memberValue73 as Record<PropertyKey, unknown>, "valueOf") ? (_memberValue73 as Record<PropertyKey, unknown>)["valueOf"] : undefined;
+                                        if (_value86 !== undefined) {
+                                            if (!(typeof _value86 === "boolean")) {
+                                                _issue75 = addIssue(_issue75, { type: "nest", key: "valueOf", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "boolean" } });
                                             }
                                         }
                                         else {
                                         }
                                         break;
                                     default:
-                                        if (_unrecognized81 === undefined) {
-                                            _unrecognized81 = new Set();
+                                        if (_unrecognized78 === undefined) {
+                                            _unrecognized78 = new Set();
                                         }
-                                        _unrecognized81.add(_key85);
+                                        _unrecognized78.add(_key82);
                                 }
                             }
-                            if (!(_seen_type82)) {
-                                if ("type" in (_memberValue76 as Record<PropertyKey, unknown>)) {
-                                    let _value86: unknown = (_memberValue76 as Record<PropertyKey, unknown>)["type"];
-                                    if (_value86 !== undefined) {
-                                        if (!(_value86 === "A")) {
-                                            _issue78 = addIssue(_issue78, { type: "nest", key: "type", child: { type: "leaf", code: issueCodes.INVALID_VALUE, expected: "'A'" } });
+                            if (!(_seen_type79)) {
+                                if ("type" in (_memberValue73 as Record<PropertyKey, unknown>)) {
+                                    let _value83: unknown = (_memberValue73 as Record<PropertyKey, unknown>)["type"];
+                                    if (_value83 !== undefined) {
+                                        if (!(_value83 === "A")) {
+                                            _issue75 = addIssue(_issue75, { type: "nest", key: "type", child: { type: "leaf", code: issueCodes.INVALID_VALUE, expected: "'A'" } });
                                         }
                                     }
                                     else {
                                     }
                                 }
                             }
-                            if (!(_seen_toString83)) {
-                                if (Object.hasOwn(_memberValue76 as Record<PropertyKey, unknown>, "toString")) {
-                                    let _value87: unknown = Object.hasOwn(_memberValue76 as Record<PropertyKey, unknown>, "toString") ? (_memberValue76 as Record<PropertyKey, unknown>)["toString"] : undefined;
-                                    if (_value87 !== undefined) {
-                                        if (!(_value87 instanceof Date)) {
-                                            _issue78 = addIssue(_issue78, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Date" } });
+                            if (!(_seen_toString80)) {
+                                if (Object.hasOwn(_memberValue73 as Record<PropertyKey, unknown>, "toString")) {
+                                    let _value84: unknown = Object.hasOwn(_memberValue73 as Record<PropertyKey, unknown>, "toString") ? (_memberValue73 as Record<PropertyKey, unknown>)["toString"] : undefined;
+                                    if (_value84 !== undefined) {
+                                        if (!(_value84 instanceof Date)) {
+                                            _issue75 = addIssue(_issue75, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Date" } });
                                         }
                                         else {
-                                            const _time88 = _value87.getTime();
-                                            if (Number.isNaN(_time88)) {
-                                                _issue78 = addIssue(_issue78, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_DATE } });
+                                            const _time85 = _value84.getTime();
+                                            if (Number.isNaN(_time85)) {
+                                                _issue75 = addIssue(_issue75, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_DATE } });
                                             }
                                         }
                                     }
@@ -1616,102 +1576,104 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
                                     }
                                 }
                             }
-                            if (!(_seen_valueOf84)) {
-                                if (Object.hasOwn(_memberValue76 as Record<PropertyKey, unknown>, "valueOf")) {
-                                    let _value89: unknown = Object.hasOwn(_memberValue76 as Record<PropertyKey, unknown>, "valueOf") ? (_memberValue76 as Record<PropertyKey, unknown>)["valueOf"] : undefined;
-                                    if (_value89 !== undefined) {
-                                        if (!(typeof _value89 === "boolean")) {
-                                            _issue78 = addIssue(_issue78, { type: "nest", key: "valueOf", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "boolean" } });
+                            if (!(_seen_valueOf81)) {
+                                if (Object.hasOwn(_memberValue73 as Record<PropertyKey, unknown>, "valueOf")) {
+                                    let _value86: unknown = Object.hasOwn(_memberValue73 as Record<PropertyKey, unknown>, "valueOf") ? (_memberValue73 as Record<PropertyKey, unknown>)["valueOf"] : undefined;
+                                    if (_value86 !== undefined) {
+                                        if (!(typeof _value86 === "boolean")) {
+                                            _issue75 = addIssue(_issue75, { type: "nest", key: "valueOf", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "boolean" } });
                                         }
                                     }
                                     else {
                                     }
                                 }
                             }
-                            if (_issue78 !== undefined) {
-                                _memberIssue75 = addIssue(_memberIssue75, _issue78);
+                            if (_issue75 !== undefined) {
+                                _memberIssue72 = addIssue(_memberIssue72, _issue75);
                             }
-                            if (_unrecognized81 !== undefined) {
-                                const _sanitized90: Record<PropertyKey, unknown> = {};
-                                for (const _sanitizedKey91 in _memberValue76) {
-                                    if (_unrecognized81.has(_sanitizedKey91)) {
+                            if (_unrecognized78 !== undefined) {
+                                const _sanitized87: Record<PropertyKey, unknown> = {};
+                                for (const _sanitizedKey88 in _memberValue73) {
+                                    if (_unrecognized78.has(_sanitizedKey88)) {
                                         continue;
                                     }
-                                    if (_sanitizedKey91 === "__proto__") {
-                                        Object.defineProperty(_sanitized90, _sanitizedKey91, { value: _hasModification80 && Object.hasOwn(_modified79 as Record<PropertyKey, unknown>, _sanitizedKey91) ? (_modified79 as Record<PropertyKey, unknown>)[_sanitizedKey91] : (_memberValue76 as Record<PropertyKey, unknown>)[_sanitizedKey91], writable: true, enumerable: true, configurable: true });
+                                    if (_sanitizedKey88 === "__proto__") {
+                                        Object.defineProperty(_sanitized87, _sanitizedKey88, { value: _hasModification77 && Object.hasOwn(_modified76 as Record<PropertyKey, unknown>, _sanitizedKey88) ? (_modified76 as Record<PropertyKey, unknown>)[_sanitizedKey88] : (_memberValue73 as Record<PropertyKey, unknown>)[_sanitizedKey88], writable: true, enumerable: true, configurable: true });
                                     }
                                     else {
-                                        _sanitized90[_sanitizedKey91] = _hasModification80 && Object.hasOwn(_modified79 as Record<PropertyKey, unknown>, _sanitizedKey91) ? (_modified79 as Record<PropertyKey, unknown>)[_sanitizedKey91] : (_memberValue76 as Record<PropertyKey, unknown>)[_sanitizedKey91];
+                                        _sanitized87[_sanitizedKey88] = _hasModification77 && Object.hasOwn(_modified76 as Record<PropertyKey, unknown>, _sanitizedKey88) ? (_modified76 as Record<PropertyKey, unknown>)[_sanitizedKey88] : (_memberValue73 as Record<PropertyKey, unknown>)[_sanitizedKey88];
                                     }
                                 }
-                                if (_hasModification80 && _modified79 !== undefined) {
-                                    for (const _modifiedKey92 in _modified79) {
-                                        if (!(Object.hasOwn(_memberValue76 as Record<PropertyKey, unknown>, _modifiedKey92))) {
-                                            if (_modifiedKey92 === "__proto__") {
-                                                Object.defineProperty(_sanitized90, _modifiedKey92, { value: (_modified79 as Record<PropertyKey, unknown>)[_modifiedKey92], writable: true, enumerable: true, configurable: true });
+                                if (_hasModification77 && _modified76 !== undefined) {
+                                    for (const _modifiedKey89 in _modified76) {
+                                        if (!(Object.hasOwn(_sanitized87, _modifiedKey89))) {
+                                            if (_modifiedKey89 === "__proto__") {
+                                                Object.defineProperty(_sanitized87, _modifiedKey89, { value: (_modified76 as Record<PropertyKey, unknown>)[_modifiedKey89], writable: true, enumerable: true, configurable: true });
                                             }
                                             else {
-                                                _sanitized90[_modifiedKey92] = (_modified79 as Record<PropertyKey, unknown>)[_modifiedKey92];
+                                                _sanitized87[_modifiedKey89] = (_modified76 as Record<PropertyKey, unknown>)[_modifiedKey89];
                                             }
                                         }
                                     }
                                 }
-                                _memberValue76 = _sanitized90;
-                                _memberModified77 = true;
+                                _memberValue73 = _sanitized87;
+                                _memberModified74 = true;
                             }
-                            if (_hasModification80) {
-                                _memberValue76 = { ..._memberValue76 as Record<PropertyKey, unknown>, ..._modified79 };
-                                _memberModified77 = true;
+                            else {
+                                if (_hasModification77) {
+                                    _memberValue73 = { ..._memberValue73 as Record<PropertyKey, unknown>, ..._modified76 };
+                                    _memberModified74 = true;
+                                }
                             }
                         }
-                        if (_memberIssue75 === undefined) {
-                            _success71 = true;
-                            if (_memberModified77) {
-                                _unionValue73 = _memberValue76;
-                                _unionModified74 = true;
+                        if (_memberIssue72 === undefined) {
+                            _success68 = true;
+                            if (_memberModified74) {
+                                _unionValue70 = _memberValue73;
+                                _unionModified71 = true;
                             }
                         }
                         else {
-                            _issue72 = addIssue(_issue72, _memberIssue75);
+                            _issue69 = addIssue(_issue69, _memberIssue72!);
                         }
                     }
                 }
-                if (!(_success71)) {
+                if (!(_success68)) {
                     {
-                        let _memberIssue93: TreeNode | undefined;
-                        let _memberValue94 = _value69;
-                        let _memberModified95 = false;
-                        if (!(isPlainObject(_memberValue94))) {
-                            _memberIssue93 = addIssue(_memberIssue93, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" });
+                        let _memberIssue90: TreeNode | undefined;
+                        let _memberValue91: unknown = _value66;
+                        let _memberModified92 = false;
+                        if (!(isPlainObject(_memberValue91))) {
+                            _memberIssue90 = addIssue(_memberIssue90, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" });
                         }
                         else {
-                            let _issue96: TreeNode | undefined;
-                            let _modified97: Record<string, unknown> | undefined;
-                            let _hasModification98 = false;
-                            let _unrecognized99: Set<string> | undefined;
-                            let _seen_type100 = false;
-                            let _seen_toString101 = false;
-                            let _seen_valueOf102 = false;
-                            for (const _key103 in _memberValue94) {
-                                switch (_key103) {
+                            let _issue93: TreeNode | undefined;
+                            let _modified94: Record<string, unknown> | undefined;
+                            let _hasModification95 = false;
+                            let _unrecognized96: Set<string> | undefined;
+                            let _seen_type97 = false;
+                            let _seen_toString98 = false;
+                            let _seen_valueOf99 = false;
+                            for (const _key100 in _memberValue91) {
+                                switch (_key100) {
                                     case "type":
-                                        _seen_type100 = true;
-                                        let _value104: unknown = (_memberValue94 as Record<PropertyKey, unknown>)["type"];
-                                        if (!(_value104 === "B")) {
-                                            _issue96 = addIssue(_issue96, { type: "nest", key: "type", child: { type: "leaf", code: issueCodes.INVALID_VALUE, expected: "'B'" } });
+                                        _seen_type97 = true;
+                                        let _value101: unknown = (_memberValue91 as Record<PropertyKey, unknown>)["type"];
+                                        if (!(_value101 === "B")) {
+                                            _issue93 = addIssue(_issue93, { type: "nest", key: "type", child: { type: "leaf", code: issueCodes.INVALID_VALUE, expected: "'B'" } });
                                         }
                                         break;
                                     case "toString":
-                                        _seen_toString101 = true;
-                                        let _value105: unknown = Object.hasOwn(_memberValue94 as Record<PropertyKey, unknown>, "toString") ? (_memberValue94 as Record<PropertyKey, unknown>)["toString"] : undefined;
-                                        if (_value105 !== undefined) {
-                                            if (!(_value105 instanceof Date)) {
-                                                _issue96 = addIssue(_issue96, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Date" } });
+                                        _seen_toString98 = true;
+                                        let _value102: unknown = Object.hasOwn(_memberValue91 as Record<PropertyKey, unknown>, "toString") ? (_memberValue91 as Record<PropertyKey, unknown>)["toString"] : undefined;
+                                        if (_value102 !== undefined) {
+                                            if (!(_value102 instanceof Date)) {
+                                                _issue93 = addIssue(_issue93, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Date" } });
                                             }
                                             else {
-                                                const _time106 = _value105.getTime();
-                                                if (Number.isNaN(_time106)) {
-                                                    _issue96 = addIssue(_issue96, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_DATE } });
+                                                const _time103 = _value102.getTime();
+                                                if (Number.isNaN(_time103)) {
+                                                    _issue93 = addIssue(_issue93, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_DATE } });
                                                 }
                                             }
                                         }
@@ -1719,45 +1681,45 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
                                         }
                                         break;
                                     case "valueOf":
-                                        _seen_valueOf102 = true;
-                                        let _value107: unknown = Object.hasOwn(_memberValue94 as Record<PropertyKey, unknown>, "valueOf") ? (_memberValue94 as Record<PropertyKey, unknown>)["valueOf"] : undefined;
-                                        if (_value107 !== undefined) {
-                                            if (!(typeof _value107 === "boolean")) {
-                                                _issue96 = addIssue(_issue96, { type: "nest", key: "valueOf", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "boolean" } });
+                                        _seen_valueOf99 = true;
+                                        let _value104: unknown = Object.hasOwn(_memberValue91 as Record<PropertyKey, unknown>, "valueOf") ? (_memberValue91 as Record<PropertyKey, unknown>)["valueOf"] : undefined;
+                                        if (_value104 !== undefined) {
+                                            if (!(typeof _value104 === "boolean")) {
+                                                _issue93 = addIssue(_issue93, { type: "nest", key: "valueOf", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "boolean" } });
                                             }
                                         }
                                         else {
                                         }
                                         break;
                                     default:
-                                        if (_unrecognized99 === undefined) {
-                                            _unrecognized99 = new Set();
+                                        if (_unrecognized96 === undefined) {
+                                            _unrecognized96 = new Set();
                                         }
-                                        _unrecognized99.add(_key103);
+                                        _unrecognized96.add(_key100);
                                 }
                             }
-                            if (!(_seen_type100)) {
-                                if ("type" in (_memberValue94 as Record<PropertyKey, unknown>)) {
-                                    let _value104: unknown = (_memberValue94 as Record<PropertyKey, unknown>)["type"];
-                                    if (!(_value104 === "B")) {
-                                        _issue96 = addIssue(_issue96, { type: "nest", key: "type", child: { type: "leaf", code: issueCodes.INVALID_VALUE, expected: "'B'" } });
+                            if (!(_seen_type97)) {
+                                if ("type" in (_memberValue91 as Record<PropertyKey, unknown>)) {
+                                    let _value101: unknown = (_memberValue91 as Record<PropertyKey, unknown>)["type"];
+                                    if (!(_value101 === "B")) {
+                                        _issue93 = addIssue(_issue93, { type: "nest", key: "type", child: { type: "leaf", code: issueCodes.INVALID_VALUE, expected: "'B'" } });
                                     }
                                 }
                                 else {
-                                    _issue96 = addIssue(_issue96, { type: "nest", key: "type", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
+                                    _issue93 = addIssue(_issue93, { type: "nest", key: "type", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
                                 }
                             }
-                            if (!(_seen_toString101)) {
-                                if (Object.hasOwn(_memberValue94 as Record<PropertyKey, unknown>, "toString")) {
-                                    let _value105: unknown = Object.hasOwn(_memberValue94 as Record<PropertyKey, unknown>, "toString") ? (_memberValue94 as Record<PropertyKey, unknown>)["toString"] : undefined;
-                                    if (_value105 !== undefined) {
-                                        if (!(_value105 instanceof Date)) {
-                                            _issue96 = addIssue(_issue96, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Date" } });
+                            if (!(_seen_toString98)) {
+                                if (Object.hasOwn(_memberValue91 as Record<PropertyKey, unknown>, "toString")) {
+                                    let _value102: unknown = Object.hasOwn(_memberValue91 as Record<PropertyKey, unknown>, "toString") ? (_memberValue91 as Record<PropertyKey, unknown>)["toString"] : undefined;
+                                    if (_value102 !== undefined) {
+                                        if (!(_value102 instanceof Date)) {
+                                            _issue93 = addIssue(_issue93, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Date" } });
                                         }
                                         else {
-                                            const _time106 = _value105.getTime();
-                                            if (Number.isNaN(_time106)) {
-                                                _issue96 = addIssue(_issue96, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_DATE } });
+                                            const _time103 = _value102.getTime();
+                                            if (Number.isNaN(_time103)) {
+                                                _issue93 = addIssue(_issue93, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_DATE } });
                                             }
                                         }
                                     }
@@ -1765,81 +1727,83 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
                                     }
                                 }
                             }
-                            if (!(_seen_valueOf102)) {
-                                if (Object.hasOwn(_memberValue94 as Record<PropertyKey, unknown>, "valueOf")) {
-                                    let _value107: unknown = Object.hasOwn(_memberValue94 as Record<PropertyKey, unknown>, "valueOf") ? (_memberValue94 as Record<PropertyKey, unknown>)["valueOf"] : undefined;
-                                    if (_value107 !== undefined) {
-                                        if (!(typeof _value107 === "boolean")) {
-                                            _issue96 = addIssue(_issue96, { type: "nest", key: "valueOf", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "boolean" } });
+                            if (!(_seen_valueOf99)) {
+                                if (Object.hasOwn(_memberValue91 as Record<PropertyKey, unknown>, "valueOf")) {
+                                    let _value104: unknown = Object.hasOwn(_memberValue91 as Record<PropertyKey, unknown>, "valueOf") ? (_memberValue91 as Record<PropertyKey, unknown>)["valueOf"] : undefined;
+                                    if (_value104 !== undefined) {
+                                        if (!(typeof _value104 === "boolean")) {
+                                            _issue93 = addIssue(_issue93, { type: "nest", key: "valueOf", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "boolean" } });
                                         }
                                     }
                                     else {
                                     }
                                 }
                             }
-                            if (_issue96 !== undefined) {
-                                _memberIssue93 = addIssue(_memberIssue93, _issue96);
+                            if (_issue93 !== undefined) {
+                                _memberIssue90 = addIssue(_memberIssue90, _issue93);
                             }
-                            if (_unrecognized99 !== undefined) {
-                                const _sanitized108: Record<PropertyKey, unknown> = {};
-                                for (const _sanitizedKey109 in _memberValue94) {
-                                    if (_unrecognized99.has(_sanitizedKey109)) {
+                            if (_unrecognized96 !== undefined) {
+                                const _sanitized105: Record<PropertyKey, unknown> = {};
+                                for (const _sanitizedKey106 in _memberValue91) {
+                                    if (_unrecognized96.has(_sanitizedKey106)) {
                                         continue;
                                     }
-                                    if (_sanitizedKey109 === "__proto__") {
-                                        Object.defineProperty(_sanitized108, _sanitizedKey109, { value: _hasModification98 && Object.hasOwn(_modified97 as Record<PropertyKey, unknown>, _sanitizedKey109) ? (_modified97 as Record<PropertyKey, unknown>)[_sanitizedKey109] : (_memberValue94 as Record<PropertyKey, unknown>)[_sanitizedKey109], writable: true, enumerable: true, configurable: true });
+                                    if (_sanitizedKey106 === "__proto__") {
+                                        Object.defineProperty(_sanitized105, _sanitizedKey106, { value: _hasModification95 && Object.hasOwn(_modified94 as Record<PropertyKey, unknown>, _sanitizedKey106) ? (_modified94 as Record<PropertyKey, unknown>)[_sanitizedKey106] : (_memberValue91 as Record<PropertyKey, unknown>)[_sanitizedKey106], writable: true, enumerable: true, configurable: true });
                                     }
                                     else {
-                                        _sanitized108[_sanitizedKey109] = _hasModification98 && Object.hasOwn(_modified97 as Record<PropertyKey, unknown>, _sanitizedKey109) ? (_modified97 as Record<PropertyKey, unknown>)[_sanitizedKey109] : (_memberValue94 as Record<PropertyKey, unknown>)[_sanitizedKey109];
+                                        _sanitized105[_sanitizedKey106] = _hasModification95 && Object.hasOwn(_modified94 as Record<PropertyKey, unknown>, _sanitizedKey106) ? (_modified94 as Record<PropertyKey, unknown>)[_sanitizedKey106] : (_memberValue91 as Record<PropertyKey, unknown>)[_sanitizedKey106];
                                     }
                                 }
-                                if (_hasModification98 && _modified97 !== undefined) {
-                                    for (const _modifiedKey110 in _modified97) {
-                                        if (!(Object.hasOwn(_memberValue94 as Record<PropertyKey, unknown>, _modifiedKey110))) {
-                                            if (_modifiedKey110 === "__proto__") {
-                                                Object.defineProperty(_sanitized108, _modifiedKey110, { value: (_modified97 as Record<PropertyKey, unknown>)[_modifiedKey110], writable: true, enumerable: true, configurable: true });
+                                if (_hasModification95 && _modified94 !== undefined) {
+                                    for (const _modifiedKey107 in _modified94) {
+                                        if (!(Object.hasOwn(_sanitized105, _modifiedKey107))) {
+                                            if (_modifiedKey107 === "__proto__") {
+                                                Object.defineProperty(_sanitized105, _modifiedKey107, { value: (_modified94 as Record<PropertyKey, unknown>)[_modifiedKey107], writable: true, enumerable: true, configurable: true });
                                             }
                                             else {
-                                                _sanitized108[_modifiedKey110] = (_modified97 as Record<PropertyKey, unknown>)[_modifiedKey110];
+                                                _sanitized105[_modifiedKey107] = (_modified94 as Record<PropertyKey, unknown>)[_modifiedKey107];
                                             }
                                         }
                                     }
                                 }
-                                _memberValue94 = _sanitized108;
-                                _memberModified95 = true;
+                                _memberValue91 = _sanitized105;
+                                _memberModified92 = true;
                             }
-                            if (_hasModification98) {
-                                _memberValue94 = { ..._memberValue94 as Record<PropertyKey, unknown>, ..._modified97 };
-                                _memberModified95 = true;
+                            else {
+                                if (_hasModification95) {
+                                    _memberValue91 = { ..._memberValue91 as Record<PropertyKey, unknown>, ..._modified94 };
+                                    _memberModified92 = true;
+                                }
                             }
                         }
-                        if (_memberIssue93 === undefined) {
-                            _success71 = true;
-                            if (_memberModified95) {
-                                _unionValue73 = _memberValue94;
-                                _unionModified74 = true;
+                        if (_memberIssue90 === undefined) {
+                            _success68 = true;
+                            if (_memberModified92) {
+                                _unionValue70 = _memberValue91;
+                                _unionModified71 = true;
                             }
                         }
                         else {
-                            _issue72 = addIssue(_issue72, _memberIssue93);
+                            _issue69 = addIssue(_issue69, _memberIssue90!);
                         }
                     }
                 }
-                if (_success71) {
-                    if (_unionModified74) {
-                        _value69 = _unionValue73;
-                        _fieldModified70 = true;
+                if (_success68) {
+                    if (_unionModified71) {
+                        _value66 = _unionValue70;
+                        _fieldModified67 = true;
                     }
                 }
                 else {
-                    _issue9 = addIssue(_issue9, { type: "nest", key: "member", child: _issue72! });
+                    _issue9 = addIssue(_issue9, { type: "nest", key: "member", child: _issue69! });
                 }
             }
-            if (_fieldModified70) {
+            if (_fieldModified67) {
                 if (_modified10 === undefined) {
                     _modified10 = { ...value as Record<PropertyKey, unknown> };
                 }
-                _modified10["member"] = _value69;
+                _modified10["member"] = _value66;
                 _hasModification11 = true;
             }
         }
@@ -1848,8 +1812,8 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
         }
     }
     if (_unrecognized12 !== undefined) {
-        for (const _unrecognizedKey111 of _unrecognized12) {
-            _issue9 = addIssue(_issue9, { type: "nest", key: _unrecognizedKey111, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
+        for (const _unrecognizedKey108 of _unrecognized12) {
+            _issue9 = addIssue(_issue9, { type: "nest", key: _unrecognizedKey108, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
         }
     }
     if (_issue9 !== undefined) {
@@ -1864,7 +1828,7 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
                     }
                 ][];
                 "passed": {
-                    "valueOf": (string | bigint) | ("a" | "b");
+                    "valueOf": string | bigint | ("a" | "b");
                     "toString": undefined | (string | undefined);
                 };
                 "member": {
@@ -1894,7 +1858,7 @@ function safeParseObjectPrototypeFieldChecks(value: unknown, options?: {
         }
     ][];
     "passed": {
-        "valueOf": (string | bigint) | ("a" | "b");
+        "valueOf": string | bigint | ("a" | "b");
         "toString": undefined | (string | undefined);
     };
     "member": {
@@ -1917,7 +1881,7 @@ function safeParseObjectPrototypeFieldChecks(value: unknown, options?: {
                     }
                 ][];
                 "passed": {
-                    "valueOf": (string | bigint) | ("a" | "b");
+                    "valueOf": string | bigint | ("a" | "b");
                     "toString": undefined | (string | undefined);
                 };
                 "member": {
@@ -1947,7 +1911,7 @@ function parseObjectPrototypeFieldChecks(value: unknown, options?: {
         }
     ][];
     "passed": {
-        "valueOf": (string | bigint) | ("a" | "b");
+        "valueOf": string | bigint | ("a" | "b");
         "toString": undefined | (string | undefined);
     };
     "member": {
@@ -1981,22 +1945,22 @@ function _isObjectPrototypeFieldChecks(value: unknown, options?: {
         if (!("stripped" in value)) {
             return false;
         }
-        const _value113 = (value as Record<PropertyKey, unknown>)["stripped"];
+        const _value110 = (value as Record<PropertyKey, unknown>)["stripped"];
         {
-            if (!(Array.isArray(_value113))) {
+            if (!(Array.isArray(_value110))) {
                 return false;
             }
-            for (let _index114 = 0; _index114 < _value113.length; _index114++) {
-                const _element115 = _value113[_index114];
+            for (let _index111 = 0; _index111 < _value110.length; _index111++) {
+                const _element112 = _value110[_index111];
                 {
-                    if (!(Array.isArray(_element115))) {
+                    if (!(Array.isArray(_element112))) {
                         return false;
                     }
-                    if (_element115.length !== 1) {
+                    if (_element112.length !== 1) {
                         return false;
                     }
-                    const _value116 = _element115[0];
-                    if (!(_objectIs123(_value116))) {
+                    const _value113 = _element112[0];
+                    if (!(_objectIs120(_value113))) {
                         return false;
                     }
                 }
@@ -2005,27 +1969,27 @@ function _isObjectPrototypeFieldChecks(value: unknown, options?: {
         if (!("passed" in value)) {
             return false;
         }
-        const _value124 = (value as Record<PropertyKey, unknown>)["passed"];
-        if (!(_objectIs137(_value124))) {
+        const _value121 = (value as Record<PropertyKey, unknown>)["passed"];
+        if (!(_objectIs133(_value121))) {
             return false;
         }
         if (!("member" in value)) {
             return false;
         }
-        const _value138 = (value as Record<PropertyKey, unknown>)["member"];
-        _union139: {
-            _member140: {
-                if (!(_objectIs150(_value138))) {
-                    break _member140;
+        const _value134 = (value as Record<PropertyKey, unknown>)["member"];
+        _union135: {
+            _member136: {
+                if (!(_objectIs146(_value134))) {
+                    break _member136;
                 }
-                break _union139;
+                break _union135;
             }
-            if (!(_objectIs160(_value138))) {
+            if (!(_objectIs156(_value134))) {
                 return false;
             }
         }
-        for (const _key161 in value) {
-            if (!(_key161 === "stripped" || _key161 === "passed" || _key161 === "member")) {
+        for (const _key157 in value) {
+            if (!(_key157 === "stripped" || _key157 === "passed" || _key157 === "member")) {
                 return false;
             }
         }
@@ -2041,7 +2005,7 @@ const _schema: StandardSchemaV1<unknown, {
         }
     ][];
     "passed": {
-        "valueOf": (string | bigint) | ("a" | "b");
+        "valueOf": string | bigint | ("a" | "b");
         "toString": undefined | (string | undefined);
     };
     "member": {
@@ -2066,7 +2030,7 @@ const _schema: StandardSchemaV1<unknown, {
             }
         ][];
         "passed": {
-            "valueOf": (string | bigint) | ("a" | "b");
+            "valueOf": string | bigint | ("a" | "b");
             "toString": undefined | (string | undefined);
         };
         "member": {
@@ -2092,7 +2056,7 @@ const _schema: StandardSchemaV1<unknown, {
                             }
                         ][];
                         "passed": {
-                            "valueOf": (string | bigint) | ("a" | "b");
+                            "valueOf": string | bigint | ("a" | "b");
                             "toString": undefined | (string | undefined);
                         };
                         "member": {
@@ -2119,7 +2083,7 @@ const _schema: StandardSchemaV1<unknown, {
                                 }
                             ][];
                             "passed": {
-                                "valueOf": (string | bigint) | ("a" | "b");
+                                "valueOf": string | bigint | ("a" | "b");
                                 "toString": undefined | (string | undefined);
                             };
                             "member": {

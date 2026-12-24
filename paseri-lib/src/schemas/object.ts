@@ -39,7 +39,7 @@ type WrapOptional<S> =
 // unwrapped inner so `.required()` matches TS `Required` (drops optionality, keeps null/refinement).
 type UnwrapOptional<S> =
     S extends OptionalSchema<infer _OutputType, infer InnerSchemaType>
-        ? InnerSchemaType
+        ? UnwrapOptional<InnerSchemaType>
         : S extends NullableSchema<infer _OutputType, infer InnerSchemaType>
           ? UnwrapOptional<InnerSchemaType> extends Schema<infer InnerOutputType>
               ? NullableSchema<InnerOutputType, UnwrapOptional<InnerSchemaType>>

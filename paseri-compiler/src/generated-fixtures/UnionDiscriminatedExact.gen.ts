@@ -179,7 +179,7 @@ function _slowUnionDiscriminatedExact(value: unknown, options?: {
         if (!(isPlainObject(value))) {
             return { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" };
         }
-        if (value["kind"] === "a") {
+        if ((value as Record<PropertyKey, unknown>)["kind"] as unknown === "a") {
             const _childIssue35 = _objectIssues34(value);
             if (_childIssue35 !== undefined) {
                 return _childIssue35;
@@ -187,7 +187,7 @@ function _slowUnionDiscriminatedExact(value: unknown, options?: {
             return undefined;
         }
         else {
-            if (value["kind"] === "b") {
+            if ((value as Record<PropertyKey, unknown>)["kind"] as unknown === "b") {
                 const _childIssue23 = _objectIssues22(value);
                 if (_childIssue23 !== undefined) {
                     return _childIssue23;
@@ -218,7 +218,7 @@ function _validateUnionDiscriminatedExact(value: unknown, options?: {
         throw new Error("maxDepth must be a positive integer.");
     }
     if (typeof value === "object" && value !== null) {
-        switch ((value as Record<PropertyKey, unknown>)["kind"]) {
+        switch ((value as Record<PropertyKey, unknown>)["kind"] as unknown) {
             case "a":
                 if (isPlainObject(value) && value["kind"] === "a" && (typeof value["id"] === "number" && !(Number.isNaN(value["id"]))) && typeof value["name"] === "string") {
                     for (const _k7 in value) {
@@ -299,7 +299,7 @@ function _isUnionDiscriminatedExact(value: unknown, options?: {
         throw new Error("maxDepth must be a positive integer.");
     }
     if (typeof value === "object" && value !== null) {
-        switch ((value as Record<PropertyKey, unknown>)["kind"]) {
+        switch ((value as Record<PropertyKey, unknown>)["kind"] as unknown) {
             case "a":
                 if (isPlainObject(value) && value["kind"] === "a" && (typeof value["id"] === "number" && !(Number.isNaN(value["id"]))) && typeof value["name"] === "string") {
                     for (const _k42 in value) {

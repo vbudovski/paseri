@@ -536,8 +536,8 @@ class OptionalSchema<OutputType, InnerSchemaType extends Schema<OutputType> = Sc
     override _isOptional(): boolean {
         return true;
     }
-    override _unwrapOptional(): InnerSchemaType {
-        return this._schema;
+    override _unwrapOptional(): Schema<unknown> {
+        return this._schema._unwrapOptional();
     }
     default(value: OutputType): DefaultSchema<OutputType> {
         return new DefaultSchema(this._schema, value);

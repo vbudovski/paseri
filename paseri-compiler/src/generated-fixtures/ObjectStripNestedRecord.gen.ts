@@ -344,7 +344,7 @@ function _slowObjectStripNestedRecord(value: unknown, options?: {
                         }
                         if (_hasModification42 && _modified41 !== undefined) {
                             for (const _modifiedKey64 in _modified41) {
-                                if (!(Object.hasOwn(_value38 as Record<PropertyKey, unknown>, _modifiedKey64))) {
+                                if (!(Object.hasOwn(_sanitized62, _modifiedKey64))) {
                                     if (_modifiedKey64 === "__proto__") {
                                         Object.defineProperty(_sanitized62, _modifiedKey64, { value: (_modified41 as Record<PropertyKey, unknown>)[_modifiedKey64], writable: true, enumerable: true, configurable: true });
                                     }
@@ -357,9 +357,11 @@ function _slowObjectStripNestedRecord(value: unknown, options?: {
                         _value38 = _sanitized62;
                         _fieldModified39 = true;
                     }
-                    if (_hasModification42) {
-                        _value38 = { ..._value38 as Record<PropertyKey, unknown>, ..._modified41 };
-                        _fieldModified39 = true;
+                    else {
+                        if (_hasModification42) {
+                            _value38 = { ..._value38 as Record<PropertyKey, unknown>, ..._modified41 };
+                            _fieldModified39 = true;
+                        }
                     }
                 }
                 if (_fieldModified39) {
@@ -602,7 +604,7 @@ function _slowObjectStripNestedRecord(value: unknown, options?: {
                     }
                     if (_hasModification42 && _modified41 !== undefined) {
                         for (const _modifiedKey64 in _modified41) {
-                            if (!(Object.hasOwn(_value38 as Record<PropertyKey, unknown>, _modifiedKey64))) {
+                            if (!(Object.hasOwn(_sanitized62, _modifiedKey64))) {
                                 if (_modifiedKey64 === "__proto__") {
                                     Object.defineProperty(_sanitized62, _modifiedKey64, { value: (_modified41 as Record<PropertyKey, unknown>)[_modifiedKey64], writable: true, enumerable: true, configurable: true });
                                 }
@@ -615,9 +617,11 @@ function _slowObjectStripNestedRecord(value: unknown, options?: {
                     _value38 = _sanitized62;
                     _fieldModified39 = true;
                 }
-                if (_hasModification42) {
-                    _value38 = { ..._value38 as Record<PropertyKey, unknown>, ..._modified41 };
-                    _fieldModified39 = true;
+                else {
+                    if (_hasModification42) {
+                        _value38 = { ..._value38 as Record<PropertyKey, unknown>, ..._modified41 };
+                        _fieldModified39 = true;
+                    }
                 }
             }
             if (_fieldModified39) {
@@ -650,7 +654,7 @@ function _slowObjectStripNestedRecord(value: unknown, options?: {
         }
         if (_hasModification34 && _modified33 !== undefined) {
             for (const _modifiedKey67 in _modified33) {
-                if (!(Object.hasOwn(value as Record<PropertyKey, unknown>, _modifiedKey67))) {
+                if (!(Object.hasOwn(_sanitized65, _modifiedKey67))) {
                     if (_modifiedKey67 === "__proto__") {
                         Object.defineProperty(_sanitized65, _modifiedKey67, { value: (_modified33 as Record<PropertyKey, unknown>)[_modifiedKey67], writable: true, enumerable: true, configurable: true });
                     }

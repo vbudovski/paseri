@@ -231,14 +231,14 @@ function _slowUnionNestedObjects(value: unknown, options?: {
                     _success25 = true;
                 }
                 else {
-                    _issue26 = addIssue(_issue26, _memberIssue29);
+                    _issue26 = addIssue(_issue26, _memberIssue29!);
                 }
             }
         }
         if (!(_success25)) {
             {
                 let _memberIssue49: TreeNode | undefined;
-                let _memberValue50 = value;
+                let _memberValue50: unknown = value;
                 let _memberModified51 = false;
                 if (!(isPlainObject(_memberValue50))) {
                     _memberIssue49 = addIssue(_memberIssue49, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" });
@@ -284,7 +284,7 @@ function _slowUnionNestedObjects(value: unknown, options?: {
                     }
                 }
                 else {
-                    _issue26 = addIssue(_issue26, _memberIssue49);
+                    _issue26 = addIssue(_issue26, _memberIssue49!);
                 }
             }
         }
@@ -300,7 +300,7 @@ function _slowUnionNestedObjects(value: unknown, options?: {
                     _success25 = true;
                 }
                 else {
-                    _issue26 = addIssue(_issue26, _memberIssue58);
+                    _issue26 = addIssue(_issue26, _memberIssue58!);
                 }
             }
         }

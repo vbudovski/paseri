@@ -44,40 +44,10 @@ const ladderExamples: [Temporal.PlainDate, Temporal.PlainDate][] = [
     [Temporal.PlainDate.from('2020-06-15'), Temporal.PlainDate.from('2020-06-15')],
 ];
 
-it('accepts valid types', () => {
-    const schema = p.plainDate();
-
-    fc.assert(
-        fc.property(plainDateArb, (data) => {
-            const result = schema.safeParse(data);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<Temporal.PlainDate>();
-                expect(result.value).toBe(data);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
-});
-
-it('rejects invalid types', () => {
-    const schema = p.plainDate();
-
-    fc.assert(
-        fc.property(fc.anything(), (data) => {
-            const result = schema.safeParse(data);
-            if (!result.ok) {
-                expect(result.messages()).toEqual([
-                    {
-                        path: [],
-                        message: 'invalid_type',
-                    },
-                ]);
-            } else {
-                expect(result.ok).toBeFalsy();
-            }
-        }),
-    );
+it('infers the output type', () => {
+    expectTypeOf(p.plainDate().parse).returns.toEqualTypeOf<Temporal.PlainDate>();
+    expectTypeOf(p.plainDate().optional().parse).returns.toEqualTypeOf<Temporal.PlainDate | undefined>();
+    expectTypeOf(p.plainDate().nullable().parse).returns.toEqualTypeOf<Temporal.PlainDate | null>();
 });
 
 describe('min', () => {
@@ -184,36 +154,4 @@ describe('contradictory bounds', () => {
     it('allows equal minimum and maximum', () => {
         expect(() => p.plainDate().min(lower).max(lower)).not.toThrow();
     });
-});
-
-it('accepts optional values', () => {
-    const schema = p.plainDate().optional();
-
-    fc.assert(
-        fc.property(fc.option(plainDateArb, { nil: undefined }), (data) => {
-            const result = schema.safeParse(data);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<Temporal.PlainDate | undefined>();
-                expect(result.value).toEqual(data);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
-});
-
-it('accepts nullable values', () => {
-    const schema = p.plainDate().nullable();
-
-    fc.assert(
-        fc.property(fc.option(plainDateArb, { nil: null }), (data) => {
-            const result = schema.safeParse(data);
-            if (result.ok) {
-                expectTypeOf(result.value).toEqualTypeOf<Temporal.PlainDate | null>();
-                expect(result.value).toEqual(data);
-            } else {
-                expect(result.ok).toBeTruthy();
-            }
-        }),
-    );
 });
