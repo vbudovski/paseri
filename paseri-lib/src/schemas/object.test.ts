@@ -1442,6 +1442,30 @@ describe('required', () => {
         }
     });
 
+    it('requires a field made optional more than once', () => {
+        const schema = p
+            .object({ foo: p.string().optional().optional(), bar: p.number().optional().nullable().optional() })
+            .required();
+
+        const missing = schema.safeParse({});
+        if (!missing.ok) {
+            expect(missing.messages()).toEqual([
+                { path: ['foo'], message: 'missing_value' },
+                { path: ['bar'], message: 'missing_value' },
+            ]);
+        } else {
+            expect(missing.ok).toBeFalsy();
+        }
+
+        const valid = schema.safeParse({ foo: 'hi', bar: null });
+        if (valid.ok) {
+            expectTypeOf(valid.value).toEqualTypeOf<{ foo: string; bar: number | null }>();
+            expect(valid.value).toEqual({ foo: 'hi', bar: null });
+        } else {
+            expect(valid.ok).toBeTruthy();
+        }
+    });
+
     it('requires only the listed fields', () => {
         const schema = p.object({ foo: p.string().optional(), bar: p.number().optional() }).required('foo');
         const result = schema.safeParse({ foo: 'hi' });
