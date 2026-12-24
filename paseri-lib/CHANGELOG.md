@@ -1,5 +1,18 @@
 # @paseri/paseri
 
+## 1.11.1
+
+### Patch Changes
+
+- 6812051: `is` is faster on schemas that can change the value, for example a schema with a default or a `.strip()` object. On valid input, it is:
+  - up to about 2 times faster under `refine` or `chain`
+  - about 13 times faster for a set whose elements have a default
+  - about 5 times faster for a map whose keys have a default
+
+  Under `refine` or `chain`, a large collection is slower if a default changes an item and only the last items are invalid. An array takes about 3 times as long, a map 4 times and a set 9 times.
+- f863634: The first `is` call no longer doubles in time with each nesting level. This applied when a schema reused the same child at every level. The schema also had to be in the elements of a set, the keys of a map, or under `refine` or `chain`. At 22 levels, the first call took about 125 ms. Now it takes well under a millisecond.
+- 8d62450: `required()` now also applies to a field that is optional more than once, for example `p.string().optional().optional()`.
+
 ## 1.11.0
 
 ### Minor Changes
