@@ -119,6 +119,7 @@
     { "pattern": "paseri-compiler/src/reject-support.ts", "selects": "shared" },
     { "pattern": "paseri-compiler/src/resolver.ts", "selects": "shared" },
     { "pattern": "paseri-compiler/src/runtime.gen.ts", "selects": "shared" },
+    { "pattern": "paseri-compiler/src/simplify-unions.ts", "selects": "shared" },
     { "pattern": "paseri-compiler/src/state.ts", "selects": "shared" },
     { "pattern": "paseri-compiler/src/toSource.ts", "selects": "shared" },
     { "pattern": "paseri-compiler/src/emitters/_collection-checks.ts", "selects": "shared" },

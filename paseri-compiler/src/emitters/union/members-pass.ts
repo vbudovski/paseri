@@ -264,6 +264,14 @@ function tryAcceptsExpression(
     return state.shapeInexactMarks === marksBefore ? shape : undefined;
 }
 
+function addMemberIssue(unionIssue: ts.Identifier, memberIssue: ts.Identifier): ts.Statement {
+    // TypeScript does not narrow the issue after a member that always passes.
+    return assign(
+        unionIssue,
+        call(identifier('addIssue'), [unionIssue, ts.factory.createNonNullExpression(memberIssue)]),
+    );
+}
+
 function emitStoredMemberIssues(
     member: IR,
     valueExpression: ts.Expression,
@@ -275,7 +283,7 @@ function emitStoredMemberIssues(
     return [
         constStatement(memberIssueIdentifier, undefined, storedIssuesCall(member, valueExpression, results, state)),
         ifStatement(notEquals(memberIssueIdentifier, undefinedExpression), [
-            assign(unionIssueIdentifier, call(identifier('addIssue'), [unionIssueIdentifier, memberIssueIdentifier])),
+            addMemberIssue(unionIssueIdentifier, memberIssueIdentifier),
         ]),
     ];
 }
@@ -300,7 +308,7 @@ function emitMemberPass(
         letStatement(memberIssueIdentifier, issueType()),
         ...statements,
         ifStatement(equals(memberIssueIdentifier, undefinedExpression), [returnStatement(undefinedExpression)]),
-        assign(unionIssueIdentifier, call(identifier('addIssue'), [unionIssueIdentifier, memberIssueIdentifier])),
+        addMemberIssue(unionIssueIdentifier, memberIssueIdentifier),
     ];
 }
 
@@ -333,7 +341,7 @@ function emitMemberValidation(
     statements.push(
         ...emitValidation(member, memberValue, sink, state),
         ifStatement(equals(memberIssueIdentifier, undefinedExpression), success),
-        assign(unionIssueIdentifier, call(identifier('addIssue'), [unionIssueIdentifier, memberIssueIdentifier])),
+        addMemberIssue(unionIssueIdentifier, memberIssueIdentifier),
     );
     return statements;
 }

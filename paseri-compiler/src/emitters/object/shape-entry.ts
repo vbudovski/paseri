@@ -38,6 +38,7 @@ import {
     trueLiteral,
     typeofExpression,
     undefinedExpression,
+    unknownAccess,
 } from '../../builders.ts';
 import { modifies } from '../../can-modify.ts';
 import { emitType } from '../../emit-type.ts';
@@ -168,7 +169,7 @@ function tryEmitUnionShapeEntryBody(
                 ts.SyntaxKind.AmpersandAmpersandToken,
                 notEquals(valueExpression, nullExpression),
             );
-            const dispatch = switchStatement(recordAccess(valueExpression, stringLiteral(discriminator.key)), clauses);
+            const dispatch = switchStatement(unknownAccess(valueExpression, stringLiteral(discriminator.key)), clauses);
             return [ifStatement(objectGuard, [dispatch]), slowCall];
         });
         if (dispatchStatements !== undefined) {
@@ -378,7 +379,7 @@ function tryEmitDefaultObjectEntry(
                 return undefined;
             }
             const fieldShape = tryShape(fieldIR, accessor, strictLevels, state);
-            if (fieldShape === undefined) {
+            if (fieldShape === undefined || fieldShape === falseLiteral) {
                 return undefined;
             }
             if (!isFieldOptional(fieldIR) && shapeMatchesUndefined(fieldIR)) {

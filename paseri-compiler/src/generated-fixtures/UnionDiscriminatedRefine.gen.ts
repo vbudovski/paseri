@@ -151,7 +151,7 @@ function _validateUnionDiscriminatedRefine(value: unknown, options?: {
         if (!(isPlainObject(value))) {
             return { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" };
         }
-        if (value["kind"] === "a") {
+        if ((value as Record<PropertyKey, unknown>)["kind"] as unknown === "a") {
             let _refineIssue12: TreeNode | undefined;
             let _refineValue13: unknown = value;
             let _refineModified14 = false;
@@ -203,7 +203,7 @@ function _validateUnionDiscriminatedRefine(value: unknown, options?: {
                 }))) {
                     return { type: "leaf", code: "non_empty" as CustomIssueCode };
                 }
-                else {
+                if (_refineModified14) {
                     return { ok: true as const, value: _refineValue13 as {
                             "kind": "a";
                             "value": string;
@@ -212,10 +212,11 @@ function _validateUnionDiscriminatedRefine(value: unknown, options?: {
                             "value": number;
                         } };
                 }
+                return undefined;
             }
         }
         else {
-            if (value["kind"] === "b") {
+            if ((value as Record<PropertyKey, unknown>)["kind"] as unknown === "b") {
                 const _childIssue10 = _objectIssues9(value);
                 if (_childIssue10 !== undefined) {
                     return _childIssue10;
@@ -282,7 +283,7 @@ function _isUnionDiscriminatedRefine(value: unknown, options?: {
         if (!(isPlainObject(value))) {
             return false;
         }
-        if (value["kind"] === "a") {
+        if ((value as Record<PropertyKey, unknown>)["kind"] as unknown === "a") {
             if (!(_objectIs30(value))) {
                 return false;
             }
@@ -294,7 +295,7 @@ function _isUnionDiscriminatedRefine(value: unknown, options?: {
             }
         }
         else {
-            if (value["kind"] === "b") {
+            if ((value as Record<PropertyKey, unknown>)["kind"] as unknown === "b") {
                 if (!(_objectIs25(value))) {
                     return false;
                 }

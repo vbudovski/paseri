@@ -84,7 +84,7 @@ function _slowObjectStripUnion(value: unknown, options?: {
                         if (!(_success19)) {
                             {
                                 let _memberIssue23: TreeNode | undefined;
-                                let _memberValue24 = _value11;
+                                let _memberValue24: unknown = _value11;
                                 let _memberModified25 = false;
                                 if (!(isPlainObject(_memberValue24))) {
                                     _memberIssue23 = addIssue(_memberIssue23, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" });
@@ -146,14 +146,14 @@ function _slowObjectStripUnion(value: unknown, options?: {
                                     }
                                 }
                                 else {
-                                    _issue20 = addIssue(_issue20, _memberIssue23);
+                                    _issue20 = addIssue(_issue20, _memberIssue23!);
                                 }
                             }
                         }
                         if (!(_success19)) {
                             {
                                 let _memberIssue34: TreeNode | undefined;
-                                let _memberValue35 = _value11;
+                                let _memberValue35: unknown = _value11;
                                 let _memberModified36 = false;
                                 if (!(isPlainObject(_memberValue35))) {
                                     _memberIssue34 = addIssue(_memberIssue34, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" });
@@ -213,7 +213,7 @@ function _slowObjectStripUnion(value: unknown, options?: {
                                     }
                                 }
                                 else {
-                                    _issue20 = addIssue(_issue20, _memberIssue34);
+                                    _issue20 = addIssue(_issue20, _memberIssue34!);
                                 }
                             }
                         }
@@ -265,7 +265,7 @@ function _slowObjectStripUnion(value: unknown, options?: {
                     if (!(_success19)) {
                         {
                             let _memberIssue23: TreeNode | undefined;
-                            let _memberValue24 = _value11;
+                            let _memberValue24: unknown = _value11;
                             let _memberModified25 = false;
                             if (!(isPlainObject(_memberValue24))) {
                                 _memberIssue23 = addIssue(_memberIssue23, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" });
@@ -327,14 +327,14 @@ function _slowObjectStripUnion(value: unknown, options?: {
                                 }
                             }
                             else {
-                                _issue20 = addIssue(_issue20, _memberIssue23);
+                                _issue20 = addIssue(_issue20, _memberIssue23!);
                             }
                         }
                     }
                     if (!(_success19)) {
                         {
                             let _memberIssue34: TreeNode | undefined;
-                            let _memberValue35 = _value11;
+                            let _memberValue35: unknown = _value11;
                             let _memberModified36 = false;
                             if (!(isPlainObject(_memberValue35))) {
                                 _memberIssue34 = addIssue(_memberIssue34, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" });
@@ -394,7 +394,7 @@ function _slowObjectStripUnion(value: unknown, options?: {
                                 }
                             }
                             else {
-                                _issue20 = addIssue(_issue20, _memberIssue34);
+                                _issue20 = addIssue(_issue20, _memberIssue34!);
                             }
                         }
                     }

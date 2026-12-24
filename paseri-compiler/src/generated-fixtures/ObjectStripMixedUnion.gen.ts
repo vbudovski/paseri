@@ -166,7 +166,7 @@ function _slowObjectStripMixedUnion(value: unknown, options?: {
                         if (!(_success26)) {
                             {
                                 let _memberIssue30: TreeNode | undefined;
-                                let _memberValue31 = _value15;
+                                let _memberValue31: unknown = _value15;
                                 let _memberModified32 = false;
                                 if (!(isPlainObject(_memberValue31))) {
                                     _memberIssue30 = addIssue(_memberIssue30, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" });
@@ -212,7 +212,7 @@ function _slowObjectStripMixedUnion(value: unknown, options?: {
                                     }
                                 }
                                 else {
-                                    _issue27 = addIssue(_issue27, _memberIssue30);
+                                    _issue27 = addIssue(_issue27, _memberIssue30!);
                                 }
                             }
                         }
@@ -227,7 +227,7 @@ function _slowObjectStripMixedUnion(value: unknown, options?: {
                                     _success26 = true;
                                 }
                                 else {
-                                    _issue27 = addIssue(_issue27, _memberIssue39);
+                                    _issue27 = addIssue(_issue27, _memberIssue39!);
                                 }
                             }
                         }
@@ -270,7 +270,7 @@ function _slowObjectStripMixedUnion(value: unknown, options?: {
                     if (!(_success26)) {
                         {
                             let _memberIssue30: TreeNode | undefined;
-                            let _memberValue31 = _value15;
+                            let _memberValue31: unknown = _value15;
                             let _memberModified32 = false;
                             if (!(isPlainObject(_memberValue31))) {
                                 _memberIssue30 = addIssue(_memberIssue30, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" });
@@ -316,7 +316,7 @@ function _slowObjectStripMixedUnion(value: unknown, options?: {
                                 }
                             }
                             else {
-                                _issue27 = addIssue(_issue27, _memberIssue30);
+                                _issue27 = addIssue(_issue27, _memberIssue30!);
                             }
                         }
                     }
@@ -331,7 +331,7 @@ function _slowObjectStripMixedUnion(value: unknown, options?: {
                                 _success26 = true;
                             }
                             else {
-                                _issue27 = addIssue(_issue27, _memberIssue39);
+                                _issue27 = addIssue(_issue27, _memberIssue39!);
                             }
                         }
                     }

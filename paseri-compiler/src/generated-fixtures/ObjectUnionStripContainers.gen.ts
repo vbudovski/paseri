@@ -116,7 +116,7 @@ function _slowObjectUnionStripContainers(value: unknown, options?: {
                         if (!(_success53)) {
                             {
                                 let _memberIssue57: TreeNode | undefined;
-                                let _memberValue58 = _value30;
+                                let _memberValue58: unknown = _value30;
                                 let _memberModified59 = false;
                                 if (!(Array.isArray(_memberValue58))) {
                                     _memberIssue57 = addIssue(_memberIssue57, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "array" });
@@ -188,7 +188,7 @@ function _slowObjectUnionStripContainers(value: unknown, options?: {
                                     }
                                 }
                                 else {
-                                    _issue54 = addIssue(_issue54, _memberIssue57);
+                                    _issue54 = addIssue(_issue54, _memberIssue57!);
                                 }
                             }
                         }
@@ -216,7 +216,7 @@ function _slowObjectUnionStripContainers(value: unknown, options?: {
                                     _success53 = true;
                                 }
                                 else {
-                                    _issue54 = addIssue(_issue54, _memberIssue71);
+                                    _issue54 = addIssue(_issue54, _memberIssue71!);
                                 }
                             }
                         }
@@ -259,7 +259,7 @@ function _slowObjectUnionStripContainers(value: unknown, options?: {
                     if (!(_success53)) {
                         {
                             let _memberIssue57: TreeNode | undefined;
-                            let _memberValue58 = _value30;
+                            let _memberValue58: unknown = _value30;
                             let _memberModified59 = false;
                             if (!(Array.isArray(_memberValue58))) {
                                 _memberIssue57 = addIssue(_memberIssue57, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "array" });
@@ -331,7 +331,7 @@ function _slowObjectUnionStripContainers(value: unknown, options?: {
                                 }
                             }
                             else {
-                                _issue54 = addIssue(_issue54, _memberIssue57);
+                                _issue54 = addIssue(_issue54, _memberIssue57!);
                             }
                         }
                     }
@@ -359,7 +359,7 @@ function _slowObjectUnionStripContainers(value: unknown, options?: {
                                 _success53 = true;
                             }
                             else {
-                                _issue54 = addIssue(_issue54, _memberIssue71);
+                                _issue54 = addIssue(_issue54, _memberIssue71!);
                             }
                         }
                     }

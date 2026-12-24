@@ -114,7 +114,7 @@ function _slowObjectDefaultUnionMember(value: unknown, options?: {
                                         _success17 = true;
                                     }
                                     else {
-                                        _issue18 = addIssue(_issue18, _memberIssue19);
+                                        _issue18 = addIssue(_issue18, _memberIssue19!);
                                     }
                                 }
                             }
@@ -130,7 +130,7 @@ function _slowObjectDefaultUnionMember(value: unknown, options?: {
                                         _success17 = true;
                                     }
                                     else {
-                                        _issue18 = addIssue(_issue18, _memberIssue28);
+                                        _issue18 = addIssue(_issue18, _memberIssue28!);
                                     }
                                 }
                             }
@@ -181,7 +181,7 @@ function _slowObjectDefaultUnionMember(value: unknown, options?: {
                                     _success17 = true;
                                 }
                                 else {
-                                    _issue18 = addIssue(_issue18, _memberIssue19);
+                                    _issue18 = addIssue(_issue18, _memberIssue19!);
                                 }
                             }
                         }
@@ -197,7 +197,7 @@ function _slowObjectDefaultUnionMember(value: unknown, options?: {
                                     _success17 = true;
                                 }
                                 else {
-                                    _issue18 = addIssue(_issue18, _memberIssue28);
+                                    _issue18 = addIssue(_issue18, _memberIssue28!);
                                 }
                             }
                         }

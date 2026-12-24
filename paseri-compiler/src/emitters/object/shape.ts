@@ -39,6 +39,7 @@ import { modifies } from '../../can-modify.ts';
 import { emitType } from '../../emit-type.ts';
 import { containsCallback } from '../../reject-support.ts';
 import { ResolutionError } from '../../resolver.ts';
+import { acceptsEverything } from '../../simplify-unions.ts';
 import { freshIdentifier, hoistEnum, hoistRegex, type RefShapeHelper, type State } from '../../state.ts';
 import { getOrCreateCallback } from '../refine/index.ts';
 import { regexTestExpression } from '../string.ts';
@@ -142,7 +143,7 @@ const numberType = factory.createKeywordTypeNode(ts.SyntaxKind.NumberKeyword);
 type HelperParameter = { readonly name: ts.Identifier; readonly type: ts.TypeNode };
 
 /**
- * Hoists a module-scope `function <namePrefix>N(...parameters): boolean` with the given body. Returns the helper's
+ * Hoists a module-scope `function <namePrefix>N(...parameters)` with the given body. Returns the helper's
  * name. Used by container shape-checks (array/record/set/map) to outline a tight per-element check that V8 can
  * inline at the call site, and by the strict-extras check. Deduplicated by normalized body, so
  * structurally-identical helpers share one declaration. While a ref-shape transaction is open the declaration is
@@ -195,10 +196,11 @@ function extrasCheckStatements(
 }
 
 /**
- * Hoists `function _extrasOkN(obj): boolean` returning whether `obj` has no enumerable key outside the level's fields,
- * by the same check `buildSuccessWithExtrasCheck` emits in statement form. Used where a strict/strip level can't
- * propagate to the entry's statement-form pass (container elements, union members, recursive ref targets): a `false`
- * routes the value to the slow path, which re-validates and reports the unrecognised keys exactly.
+ * Hoists `function _extrasOkN(obj): boolean | undefined` returning whether `obj` has no enumerable key outside the
+ * level's fields, by the same check `buildSuccessWithExtrasCheck` emits in statement form. Used where a strict/strip
+ * level can't propagate to the entry's statement-form pass (container elements, union members, recursive ref targets):
+ * a `false` routes the value to the slow path, which re-validates and reports the unrecognised keys exactly. If
+ * `tellsApart` is set, an unknown key gives `undefined`, not `false`, so that a union does not try its next member.
  */
 function emitExtrasHelper(state: State, level: Omit<StrictLevel, 'mode'>, tellsApart = false): ts.Identifier {
     const objectParameter = freshIdentifier(state, 'obj');
@@ -340,7 +342,7 @@ function containsReachable(ir: IR, matches: (node: IR) => boolean, state: State,
 }
 
 /**
- * Whether validating `ir` can apply a `.default()` anywhere — including through named (lazy) targets. A default
+ * Whether validating `ir` can apply a `.default()` anywhere, including through named (lazy) targets. A default
  * makes a shape under-matching (false while the runtime MATCHES, with modification), which is sound when shape
  * failure routes to the slow path but unsound when it falls through to a sibling union member: the sibling would
  * fast-accept the input unmodified while the runtime returns the earlier member's defaulted value. Union shape
@@ -482,6 +484,19 @@ function acceptedTypes(ir: IR, state: State, visited: Set<string>): ReadonlySet<
             visited.delete(ir.name);
             return types;
         }
+        case 'map':
+        case 'set':
+        case 'date':
+        case 'duration':
+        case 'instant':
+        case 'plainDate':
+        case 'plainDateTime':
+        case 'plainMonthDay':
+        case 'plainTime':
+        case 'plainYearMonth':
+        case 'zonedDateTime':
+            // `isPlainObject` accepts one of these if its own `constructor` is `Object`.
+            return new Set([ir.kind, 'object']);
         default:
             return new Set([ir.kind]);
     }
@@ -512,6 +527,9 @@ function tryUnionShape(
     valueExpression: ts.Expression,
     state: State,
 ): UnionShape | undefined {
+    if (acceptsEverything(ir) && !containsCallback(ir, state) && !modifies(ir, state)) {
+        return { shape: trueLiteral, coversEveryMember: true };
+    }
     const dropsExtras = (member: IR, index: number) =>
         containsReachableStrip(member, state) && competesWithLaterMember(ir, index, state);
     // `||` turns the undefined of an earlier member into the false of a later one.
@@ -537,7 +555,10 @@ function tryUnionShape(
             }
             const strictLevels: StrictLevel[] = [];
             const shape = tryShape(member, valueExpression, strictLevels, state);
-            return shape === undefined ? undefined : { shape, extras: allOf(extrasConditions(strictLevels, state)) };
+            if (shape === undefined) {
+                return undefined;
+            }
+            return { shape, extras: shape === falseLiteral ? undefined : allOf(extrasConditions(strictLevels, state)) };
         });
         if (alternative === undefined) {
             coversEveryMember = false;
@@ -632,7 +653,10 @@ function extrasFailedFlag(state: State): ts.Identifier {
     return state.extrasFailedFlag;
 }
 
-/** `(check || (flag = true, false))`: the check's own result, recording a failure in the module-level flag. */
+/**
+ * `(check || (flag = true, false))`: the check's own result, recording a failure in the module-level flag. Gives
+ * `undefined`, not `false`, if the shape tells extras apart.
+ */
 function noteFailedExtras(check: ts.Expression, state: State): ts.Expression {
     state.notedExtrasChecks += 1;
     const setFlag = binary(extrasFailedFlag(state), ts.SyntaxKind.EqualsToken, trueLiteral);
@@ -699,10 +723,11 @@ function depthThreading(
 }
 
 /**
- * Returns the recursive boolean shape helper `_shapeLazyN(value, depth, maxDepth)` for a named (lazy) graph entry,
+ * Returns the recursive shape helper `_shapeLazyN(value, depth, maxDepth)` for a named (lazy) graph entry,
  * generating and hoisting it on first use. The helper mirrors the named function's depth accounting exactly — the
  * same entry check and the same `depth + 1` at nested ref calls — so it returns false for every input the runtime
- * rejects with `too_deep`, and the slow path reproduces the issue.
+ * rejects with `too_deep`, and the slow path reproduces the issue. A shape that tells extras apart has its own helper,
+ * which can also return `undefined`.
  *
  * Generation runs inside `withShapeAttempt`; on failure the attempt's declarations roll back and the name is cached
  * as `'failed'` (structural unshapeability is permanent) so later references bail immediately.
@@ -941,23 +966,27 @@ function tryShape(
                 let clause: ts.Expression;
                 switch (check.name) {
                     case 'gt':
-                        clause = binary(valueExpression, ts.SyntaxKind.GreaterThanToken, numericLiteral(check.value));
+                        clause = binary(
+                            valueExpression,
+                            ts.SyntaxKind.GreaterThanToken,
+                            literalExpression(check.value),
+                        );
                         break;
                     case 'gte':
                         clause = binary(
                             valueExpression,
                             ts.SyntaxKind.GreaterThanEqualsToken,
-                            numericLiteral(check.value),
+                            literalExpression(check.value),
                         );
                         break;
                     case 'lt':
-                        clause = binary(valueExpression, ts.SyntaxKind.LessThanToken, numericLiteral(check.value));
+                        clause = binary(valueExpression, ts.SyntaxKind.LessThanToken, literalExpression(check.value));
                         break;
                     case 'lte':
                         clause = binary(
                             valueExpression,
                             ts.SyntaxKind.LessThanEqualsToken,
-                            numericLiteral(check.value),
+                            literalExpression(check.value),
                         );
                         break;
                     case 'int':
@@ -1409,11 +1438,16 @@ function tryShape(
                     numericLiteral(ir.elements.length),
                 ),
             );
+            const outerLevels = strictLevels.length;
             for (let index = 0; index < ir.elements.length; index++) {
                 const elementExpression = elementAccess(valueExpression, numericLiteral(index));
                 state.reconstructingStrip = reconstructing;
                 const elementShape = tryShape(ir.elements[index], elementExpression, strictLevels, state);
                 state.reconstructingStrip = false;
+                if (elementShape === falseLiteral) {
+                    strictLevels.length = outerLevels;
+                    return falseLiteral;
+                }
                 if (elementShape === undefined) {
                     return undefined;
                 }
@@ -1442,12 +1476,18 @@ function tryShape(
             // Call the spliced predicate so it stays in lockstep with paseri-lib (the constructor / Array.isArray
             // cases are easy to miss when re-inlined).
             let result: ts.Expression = plainObjectCondition(valueExpression, state);
+            const outerLevels = strictLevels.length;
             for (const [fieldName, fieldIR] of fields) {
                 // A plain read, not a cast: `isPlainObject` above narrows the value, and the read stays a reference
                 // that the field's own checks narrow in turn. A cast would leave nested fields typed `unknown`.
                 const fieldExpression = elementAccess(valueExpression, stringLiteral(fieldName));
                 state.reconstructingStrip = thisReconstructed;
                 const fieldShape = tryShape(fieldIR, fieldExpression, strictLevels, state);
+                // TypeScript does not narrow the reads that follow a literal `false`, in later fields or extras checks.
+                if (fieldShape === falseLiteral) {
+                    strictLevels.length = outerLevels;
+                    return falseLiteral;
+                }
                 if (fieldShape === undefined) {
                     return undefined;
                 }
@@ -1551,7 +1591,9 @@ function tryShapeWithoutCallbacks(ir: IR, valueExpression: ts.Expression, state:
     const defersBefore = state.shapeDefersCallbacks;
     state.shapeDefersCallbacks = true;
     try {
-        return withShapeAttempt(state, () => tryShapeSelfContained(ir, valueExpression, state));
+        const shape = withShapeAttempt(state, () => tryShapeSelfContained(ir, valueExpression, state));
+        // A pass behind `if (false)` never runs, and TypeScript does not narrow inside it.
+        return shape === falseLiteral ? undefined : shape;
     } finally {
         state.shapeDefersCallbacks = defersBefore;
     }
@@ -1590,7 +1632,6 @@ function plainObjectCondition(valueExpression: ts.Expression, state: State): ts.
 }
 
 export {
-    allOf,
     anyOf,
     competesWithLaterMember,
     containsReachable,
@@ -1598,7 +1639,6 @@ export {
     emitExtrasHelper,
     emitShapeHelper,
     extrasCheckStatements,
-    extrasConditions,
     fieldShapeWhenPresent,
     hasPlainConstructor,
     markShapeInexact,

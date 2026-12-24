@@ -111,6 +111,9 @@ function emitUnionReject(ir: UnionIR, valueExpression: ts.Expression, sink: Reje
     const preCheck = ir.members.some((member) => holdsObject(member, state, new Set()))
         ? tryBuildShapePreCheck(ir, valueExpression, state)
         : undefined;
+    if (preCheck === trueLiteral) {
+        return [];
+    }
     const unionLabel = freshIdentifier(state, 'union');
     const statements: ts.Statement[] = [];
     for (const member of ir.members.slice(0, -1)) {
@@ -149,6 +152,10 @@ function emitUnion(ir: UnionIR, valueExpression: ts.Expression, sink: Sink, stat
     }
 
     const preCheck = tryBuildShapePreCheck(ir, valueExpression, state);
+    if (preCheck === trueLiteral) {
+        const success = emitSuccessRouting(sink);
+        return success === undefined ? [] : [success];
+    }
     const memberSuccess = freshIdentifier(state, 'success');
     const issueIdentifier = freshIdentifier(state, 'issue');
     const anyMemberCanModify = ir.members.some((member) => modifies(member, state));
@@ -176,7 +183,7 @@ function emitUnion(ir: UnionIR, valueExpression: ts.Expression, sink: Sink, stat
             letStatement(memberIssue, typeUnion([typeReference('TreeNode'), undefinedType])),
         ];
         if (memberValueIdentifier) {
-            memberBody.push(letStatement(memberValueIdentifier, undefined, valueExpression));
+            memberBody.push(letStatement(memberValueIdentifier, unknownType, valueExpression));
         }
         if (memberIsModified) {
             memberBody.push(letStatement(memberIsModified, undefined, falseLiteral));
@@ -211,7 +218,10 @@ function emitUnion(ir: UnionIR, valueExpression: ts.Expression, sink: Sink, stat
 
         memberBody.push(
             ifStatement(equals(memberIssue, undefinedExpression), successBranch, [
-                assign(issueIdentifier, call(identifier('addIssue'), [issueIdentifier, memberIssue])),
+                assign(
+                    issueIdentifier,
+                    call(identifier('addIssue'), [issueIdentifier, factory.createNonNullExpression(memberIssue)]),
+                ),
             ]),
         );
 

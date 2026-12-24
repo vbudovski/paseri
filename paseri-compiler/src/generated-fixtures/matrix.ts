@@ -14,6 +14,11 @@ interface MatrixEntry {
 
 type Node = { value: string; next?: Node | undefined };
 const recursive: p.Schema<Node> = p.lazy(() => p.object({ value: p.string(), next: recursive.optional() }));
+const refinedRecursive: p.Schema<Node> = p.lazy(() =>
+    p
+        .object({ value: p.string(), next: refinedRecursive.optional() })
+        .refine(({ value }) => value !== '', { code: 'blank' }),
+);
 // Recursive schemas whose container field holds the recursion, so a shape helper reads that field.
 type TreeNode = { value: number; children: TreeNode[] };
 const treeArray: p.Schema<TreeNode> = p.lazy(() => p.object({ value: p.number(), children: p.array(treeArray) }));
@@ -68,8 +73,57 @@ const MATRIX: readonly MatrixEntry[] = [
     { name: 'LiteralString', schema: p.literal('x') },
     { name: 'LiteralNumber', schema: p.literal(5) },
     { name: 'LiteralBigint', schema: p.literal(5n) },
+    {
+        name: 'UnionNeverField',
+        schema: p.object({
+            field: p.union(p.object({ never: p.never(), child: p.object({ name: p.string() }) }), p.string()),
+            pair: p.union(p.tuple(p.never(), p.object({ child: p.object({ name: p.string() }) })), p.string()),
+        }),
+    },
+    {
+        name: 'UnionNeverAfterField',
+        schema: p.object({
+            field: p.union(p.object({ child: p.object({ name: p.string() }), never: p.never() }), p.string()),
+        }),
+    },
+    {
+        name: 'ObjectNeverDefault',
+        schema: p.object({ never: p.never(), label: p.string().optional().default('none') }).strip(),
+    },
+    {
+        name: 'ObjectNeverChain',
+        schema: p.object({
+            never: p.never(),
+            count: p.string().chain(p.number(), (value) => ({ ok: true, value: Number(value) })),
+        }),
+    },
+    {
+        name: 'TupleNeverChain',
+        schema: p.tuple(
+            p.never(),
+            p.string().chain(p.number(), (value) => ({ ok: true, value: Number(value) })),
+        ),
+    },
+    {
+        name: 'UnionNeverChain',
+        schema: p.union(
+            p.object({
+                never: p.never(),
+                count: p.string().chain(p.number(), (value) => ({ ok: true, value: Number(value) })),
+            }),
+            p.number(),
+        ),
+    },
+    {
+        name: 'UnionRefineUnknown',
+        schema: p.union(
+            p.string().refine((value) => value.length > 0, { code: 'blank' }),
+            p.unknown(),
+        ),
+    },
     { name: 'EnumString', schema: p.enum('a', 'b', 'c') },
     { name: 'EnumNumber', schema: p.enum(1, 2, 3) },
+    { name: 'EnumInfinity', schema: p.enum(Number.NEGATIVE_INFINITY, 2, Number.POSITIVE_INFINITY) },
     { name: 'UnionLiteral', schema: p.union(p.literal('a'), p.literal('b'), p.literal('c')) },
     { name: 'UnionMixed', schema: p.union(p.string(), p.number()) },
     // A failed shape check is final here, so `is` returns false without the reject body.
@@ -90,6 +144,15 @@ const MATRIX: readonly MatrixEntry[] = [
         name: 'ObjectUnionStripContainers',
         schema: p.object({
             items: p.union(p.array(p.object({ id: p.number() }).strip()), p.array(p.string())),
+        }),
+    },
+    {
+        name: 'UnionDiscriminatedConstructor',
+        schema: p.object({
+            field: p.union(
+                p.object({ constructor: p.literal('a') }).strip(),
+                p.object({ constructor: p.literal('b') }).strip(),
+            ),
         }),
     },
     {
@@ -340,6 +403,13 @@ const MATRIX: readonly MatrixEntry[] = [
     // Object defaults (a Temporal instance and a plain array) are both wrapped in `deepFreeze(...)`; the
     // primitive path (emitted directly) is covered by `Default` above. The pair type-checks the object emit.
     { name: 'TemporalDefault', schema: p.plainDate().optional().default(temporalBound) },
+    {
+        name: 'DurationDefault',
+        schema: p
+            .duration()
+            .optional()
+            .default(Temporal.Duration.from({ milliseconds: 1000 })),
+    },
     { name: 'MutableDefault', schema: p.array(p.string()).optional().default(['a']) },
     { name: 'Refine', schema: p.number().refine((value) => value > 0, { code: 'positive' }) },
     { name: 'RefineNamed', schema: p.object({ age: p.number() }).refine(isAdult, { code: 'minor' }) },
@@ -410,7 +480,29 @@ const MATRIX: readonly MatrixEntry[] = [
             })
             .strip(),
     },
+    { name: 'UnionUnknownFirst', schema: p.union(p.unknown(), p.object({ a: p.string() }).strip()) },
+    {
+        name: 'ObjectUnionUnknownMiddle',
+        schema: p
+            .object({
+                value: p.union(p.array(p.object({ a: p.string() }).strip()), p.unknown().nullable(), p.string()),
+            })
+            .strict(),
+    },
+    {
+        name: 'ObjectUnionUnknownLast',
+        schema: p.object({ value: p.union(p.object({ a: p.string() }), p.unknown()) }),
+    },
+    {
+        name: 'UnionOptionalUnion',
+        schema: p
+            .object({
+                value: p.union(p.union(p.object({ a: p.string() }).strip(), p.number()).optional(), p.string()),
+            })
+            .strict(),
+    },
     { name: 'LazyRecursive', schema: recursive },
+    { name: 'LazyRefined', schema: refinedRecursive },
     // A nested field is read off its parent inside one shape condition, so its checks must type-check through that
     // read: container helpers, length and size bounds, tuple indexes and extras loops, in every position.
     { name: 'LazyTreeArray', schema: treeArray },

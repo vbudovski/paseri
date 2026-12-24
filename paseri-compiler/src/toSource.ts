@@ -79,6 +79,7 @@ import {
 import { containsCallback } from './reject-support.ts';
 import { ResolutionError } from './resolver.ts';
 import { RUNTIME_SOURCE } from './runtime.gen.ts';
+import { simplifyUnions } from './simplify-unions.ts';
 import {
     type AccumulateSink,
     defaultNeedsFreeze,
@@ -1326,7 +1327,8 @@ function unreachedFunctions(statements: readonly ts.Statement[], textHoists: rea
  * // `Greeting.parse(input)`, or handed to any Standard Schema consumer.
  * ```
  */
-function toSource(graph: IRGraph, options: ToSourceOptions): string {
+function toSource(sourceGraph: IRGraph, options: ToSourceOptions): string {
+    const graph = simplifyUnions(sourceGraph);
     const state = makeState(new Set(options.trustedBareSpecifiers ?? []));
     state.namedCanModify = computeNamedCanModify(graph);
     state.namedIRs = graph.named;

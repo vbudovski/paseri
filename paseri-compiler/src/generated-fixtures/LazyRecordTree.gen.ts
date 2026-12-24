@@ -71,7 +71,7 @@ function _lazy_0(value: unknown, depth: number, maxDepth: number): InternalParse
                     _success14 = true;
                 }
                 else {
-                    _issue15 = addIssue(_issue15, _memberIssue16);
+                    _issue15 = addIssue(_issue15, _memberIssue16!);
                 }
             }
         }
@@ -98,7 +98,7 @@ function _lazy_0(value: unknown, depth: number, maxDepth: number): InternalParse
                     _success14 = true;
                 }
                 else {
-                    _issue15 = addIssue(_issue15, _memberIssue17);
+                    _issue15 = addIssue(_issue15, _memberIssue17!);
                 }
             }
         }

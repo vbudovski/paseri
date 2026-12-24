@@ -222,6 +222,11 @@ function recordAccess(object: ts.Expression, index: ts.Expression): ts.ElementAc
     return factory.createElementAccessExpression(factory.createAsExpression(object, recordType), index);
 }
 
+// TypeScript gives a key of `Object.prototype`, such as `constructor`, its built-in type even on a `Record`.
+function unknownAccess(object: ts.Expression, index: ts.Expression): ts.AsExpression {
+    return factory.createAsExpression(recordAccess(object, index), unknownType);
+}
+
 // `<expr> as Record<PropertyKey, unknown>` — erases at runtime. Used to type output clones/spreads of the validated value.
 function recordCast(object: ts.Expression): ts.AsExpression {
     return factory.createAsExpression(object, recordType);
@@ -436,5 +441,6 @@ export {
     typeUnion,
     undefinedExpression,
     undefinedType,
+    unknownAccess,
     unknownType,
 };

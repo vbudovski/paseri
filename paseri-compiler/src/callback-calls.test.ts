@@ -179,6 +179,12 @@ const cases: readonly CallCase[] = [
         calls: { is: 1, safeParse: 1, parse: 1 },
     },
     {
+        name: 'a union whose first member accepts everything after a refine',
+        schema: () => p.union(p.union(tracked(), p.unknown()).optional(), p.string()),
+        input: (track) => ({ track }),
+        calls: { is: 1, safeParse: 1, parse: 1 },
+    },
+    {
         name: 'a union whose last member matches',
         schema: () => p.union(p.object({ a: tracked(), b: p.string() }), p.object({ a: tracked(), b: p.number() })),
         input: (track) => ({ a: { track }, b: 1 }),

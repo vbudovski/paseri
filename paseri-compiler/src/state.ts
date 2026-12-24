@@ -392,6 +392,29 @@ function temporalFromExpression(className: string, isoString: string): ts.Expres
     return call(property(property(identifier('Temporal'), className), 'from'), [stringLiteral(isoString)]);
 }
 
+const durationUnits = [
+    'years',
+    'months',
+    'weeks',
+    'days',
+    'hours',
+    'minutes',
+    'seconds',
+    'milliseconds',
+    'microseconds',
+    'nanoseconds',
+] as const;
+
+/** The ISO text of a duration adds its milliseconds and smaller units to its seconds, so this writes each unit. */
+function durationExpression(value: Temporal.Duration): ts.Expression {
+    const units = durationUnits.filter((unit) => value[unit] !== 0);
+    if (units.length === 0) {
+        return temporalFromExpression('Duration', 'PT0S');
+    }
+    const fields = objectLiteral(Object.fromEntries(units.map((unit) => [unit, literalExpression(value[unit])])));
+    return call(property(property(identifier('Temporal'), 'Duration'), 'from'), [fields]);
+}
+
 /** Converts a default value into a TypeScript expression literal. */
 function valueToExpression(value: unknown): ts.Expression {
     if (value === null) {
@@ -446,7 +469,7 @@ function valueToExpression(value: unknown): ts.Expression {
             return temporalFromExpression('ZonedDateTime', value.toString());
         }
         if (value instanceof Temporal.Duration) {
-            return temporalFromExpression('Duration', value.toString());
+            return durationExpression(value);
         }
     }
     if (value instanceof Set) {
@@ -481,6 +504,7 @@ function valueToExpression(value: unknown): ts.Expression {
 export {
     type AccumulateSink,
     defaultNeedsFreeze,
+    durationUnits,
     freshIdentifier,
     hoistConstant,
     hoistEnum,

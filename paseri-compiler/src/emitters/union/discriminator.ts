@@ -2,7 +2,6 @@ import type { IR } from '@paseri/paseri/introspect';
 import ts from '@typescript/typescript6';
 import {
     call,
-    elementAccess,
     equals,
     identifier,
     ifStatement,
@@ -10,6 +9,7 @@ import {
     primitiveToString,
     property,
     stringLiteral,
+    unknownAccess,
 } from '../../builders.ts';
 import { modifies } from '../../can-modify.ts';
 import { emitFailureRouting, emitTypeCheckedBlock, leafExpression } from '../../issues.ts';
@@ -77,7 +77,7 @@ function emitDiscriminatedUnion(
     state: State,
 ): ts.Statement[] {
     const typeFailure = leafExpression('invalid_type', { expected: stringLiteral('object') });
-    const discriminatorValue = elementAccess(valueExpression, stringLiteral(discriminator.key));
+    const discriminatorValue = unknownAccess(valueExpression, stringLiteral(discriminator.key));
     const expectedArray = ts.factory.createArrayLiteralExpression(
         discriminator.expected.map((entry) => stringLiteral(entry)),
         false,

@@ -419,11 +419,11 @@ function _validateUnionRefinedMembers(value: unknown, options?: {
     }
     const _memberIssue25 = _storedIssues56(value, _refined13, 0, maxDepth);
     if (_memberIssue25 !== undefined) {
-        _issue1 = addIssue(_issue1, _memberIssue25);
+        _issue1 = addIssue(_issue1, _memberIssue25!);
     }
     const _memberIssue67 = _storedIssues78(value, _refined61);
     if (_memberIssue67 !== undefined) {
-        _issue1 = addIssue(_issue1, _memberIssue67);
+        _issue1 = addIssue(_issue1, _memberIssue67!);
     }
     return _issue1;
 }

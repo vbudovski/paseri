@@ -122,6 +122,10 @@ function refineReadsChangedValue(ir: IR, state: State): boolean {
         case 'nullable':
         case 'default':
             return refineReadsChangedValue(ir.inner, state);
+        case 'union':
+            return (
+                ir.discriminator !== undefined && ir.members.some((member) => refineReadsChangedValue(member, state))
+            );
         case 'ref':
             return (
                 !state.cyclicNames.has(ir.name) &&
@@ -177,11 +181,11 @@ function emitRefine(ir: RefineIR, valueExpression: ts.Expression, sink: Sink, st
                 notEquals(innerIssueIdentifier, undefinedExpression),
                 [emitFailureRouting(innerIssueIdentifier, sink)],
                 [
-                    ifStatement(
-                        not(predicatePasses(valueIdentifier)),
-                        [emitFailureRouting(issueExpression, sink)],
-                        [returnStatement(successPayload(valueIdentifier, sink.outputType))],
-                    ),
+                    ifStatement(not(predicatePasses(valueIdentifier)), [emitFailureRouting(issueExpression, sink)]),
+                    ifStatement(modifiedIdentifier, [
+                        returnStatement(successPayload(valueIdentifier, sink.outputType)),
+                    ]),
+                    returnStatement(undefinedExpression),
                 ],
             ),
         ];

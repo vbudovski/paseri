@@ -102,7 +102,7 @@ function _slowUnionStripContainers(value: unknown, options?: {
         if (!(_success39)) {
             {
                 let _memberIssue43: TreeNode | undefined;
-                let _memberValue44 = value;
+                let _memberValue44: unknown = value;
                 let _memberModified45 = false;
                 if (!(Array.isArray(_memberValue44))) {
                     _memberIssue43 = addIssue(_memberIssue43, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "array" });
@@ -174,7 +174,7 @@ function _slowUnionStripContainers(value: unknown, options?: {
                     }
                 }
                 else {
-                    _issue40 = addIssue(_issue40, _memberIssue43);
+                    _issue40 = addIssue(_issue40, _memberIssue43!);
                 }
             }
         }
@@ -202,7 +202,7 @@ function _slowUnionStripContainers(value: unknown, options?: {
                     _success39 = true;
                 }
                 else {
-                    _issue40 = addIssue(_issue40, _memberIssue57);
+                    _issue40 = addIssue(_issue40, _memberIssue57!);
                 }
             }
         }
