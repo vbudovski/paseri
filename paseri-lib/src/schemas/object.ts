@@ -701,12 +701,11 @@ class ObjectSchema<ShapeType extends Record<PropertyKey, AnySchemaType>> extends
         const requested = keys.length === 0 ? null : new Set(keys.map((key) => String(key)));
         const matchesKey = requested === null ? () => true : (key: string) => requested.has(key);
 
-        const newShape: Record<PropertyKey, AnySchemaType> = {};
+        // Start from a copy. On an empty object, an assignment to `__proto__` sets the prototype, not a field.
+        const newShape: Record<PropertyKey, AnySchemaType> = { ...this._shape };
         for (const [key, field] of Object.entries(this._shape)) {
             if (matchesKey(key) && !field._isOptional() && !field._hasDefault()) {
                 newShape[key] = field.optional();
-            } else {
-                newShape[key] = field;
             }
         }
 
@@ -729,12 +728,11 @@ class ObjectSchema<ShapeType extends Record<PropertyKey, AnySchemaType>> extends
         const requested = keys.length === 0 ? null : new Set(keys.map((key) => String(key)));
         const matchesKey = requested === null ? () => true : (key: string) => requested.has(key);
 
-        const newShape: Record<PropertyKey, AnySchemaType> = {};
+        // Start from a copy, as in `partial`.
+        const newShape: Record<PropertyKey, AnySchemaType> = { ...this._shape };
         for (const [key, field] of Object.entries(this._shape)) {
             if (matchesKey(key)) {
                 newShape[key] = field._unwrapOptional();
-            } else {
-                newShape[key] = field;
             }
         }
 

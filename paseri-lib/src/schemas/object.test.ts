@@ -799,6 +799,19 @@ describe('partial', () => {
         expectTypeOf(schema.partial('foo').parse).returns.toEqualTypeOf<{ foo?: string | undefined; bar: number }>();
     });
 
+    it('keeps a __proto__ field and makes it optional', () => {
+        const schema = p.object({ ['__proto__']: p.string(), name: p.string() }).partial();
+
+        expect(schema.safeParse(JSON.parse('{"name":"a","__proto__":"x"}')).ok).toBe(true);
+        expect(schema.safeParse(JSON.parse('{"name":"a"}')).ok).toBe(true);
+        const invalid = schema.safeParse(JSON.parse('{"name":"a","__proto__":1}'));
+        if (!invalid.ok) {
+            expect(invalid.messages()).toEqual([{ path: ['__proto__'], message: 'invalid_type' }]);
+        } else {
+            expect(invalid.ok).toBeFalsy();
+        }
+    });
+
     it('makes only listed numeric-keyed fields optional', () => {
         const schema = p.object({ 1: p.string(), 2: p.number() }).partial(1);
         const result = schema.safeParse({ 2: 5 });
@@ -871,6 +884,18 @@ describe('required', () => {
     it('recovers the concrete inner schema through a partial round-trip', () => {
         const schema = p.object({ foo: p.string() }).partial().required();
         expectTypeOf(schema.shape.foo).toEqualTypeOf<ReturnType<typeof p.string>>();
+    });
+
+    it('keeps a __proto__ field and requires it', () => {
+        const schema = p.object({ ['__proto__']: p.string().optional(), name: p.string() }).required();
+
+        expect(schema.safeParse(JSON.parse('{"name":"a","__proto__":"x"}')).ok).toBe(true);
+        const missing = schema.safeParse(JSON.parse('{"name":"a"}'));
+        if (!missing.ok) {
+            expect(missing.messages()).toEqual([{ path: ['__proto__'], message: 'missing_value' }]);
+        } else {
+            expect(missing.ok).toBeFalsy();
+        }
     });
 
     it('requires a field made optional more than once', () => {
