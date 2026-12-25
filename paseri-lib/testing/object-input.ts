@@ -7,7 +7,7 @@ type Presence = 'visible' | 'hidden' | 'inherited' | 'inheritedHidden' | 'absent
 
 const mode: fc.Arbitrary<Mode> = fc.constantFrom('strict', 'strip', 'passthrough');
 
-const fieldNames = ['a', 'b', 'c'] as const;
+const fieldNames = ['a', 'b', 'c', '__proto__'] as const;
 
 /** One to three fields. Optional and default fields are frequent, because most object code paths depend on them. */
 function fieldsOf(children: ChildSpecs): fc.Arbitrary<Field[]> {
