@@ -15,12 +15,15 @@ import { junk } from '../junk.ts';
 import type { AnySchema, BuiltValue, InputStyle, KindModule, Nested, Spec } from '../kind.ts';
 import { type Mode, mode, objectInput } from '../object-input.ts';
 import { withMode } from '../object-schema.ts';
+import { classNames } from '../value-classes.ts';
 
 type LazySpec = { readonly kind: 'lazy'; readonly inner: Spec };
 /** One to four nested lazy schemas. `maxDepth` counts each of them. */
 type LazyChainSpec = { readonly kind: 'lazyChain'; readonly length: number; readonly inner: Spec };
 /** A recursive object that has a value and an array of the same object. If `refined`, three children are too many. */
 type TreeSpec = { readonly kind: 'tree'; readonly mode: Mode; readonly value: Spec; readonly refined: boolean };
+/** A union with itself as its first member. A parse tries `inner` once for each level of `maxDepth`. */
+type SelfUnionSpec = { readonly kind: 'selfUnion'; readonly inner: Spec };
 
 const lazyKind: KindModule<LazySpec> = {
     specs: (children) => children.withObjects.map((inner) => ({ kind: 'lazy', inner })),
@@ -58,6 +61,21 @@ const lazyChainKind: KindModule<LazyChainSpec> = {
     validInput: ({ inner }, nested) => nested.validInput(inner),
     faultyInput: ({ inner }, nested) => nested.faultyInput(inner),
     rejections: ({ inner }, name, nested) => nested.rejections(inner, name),
+    verdicts: [],
+};
+
+const selfUnionKind: KindModule<SelfUnionSpec> = {
+    specs: (children) => children.flat.map((inner) => ({ kind: 'selfUnion', inner })),
+    children: ({ inner }) => [inner],
+    build: ({ inner }, nested) => {
+        const member = nested.build(inner);
+        const self: AnySchema = p.lazy(() => p.union(self, member));
+        return self;
+    },
+    arbitraryInput: ({ inner }, nested) => nested.arbitraryInput(inner),
+    // The number of issues depends on the lazy schemas around this one, so no input has a known fault.
+    acceptedClasses: () => classNames,
+    validInput: ({ inner }, nested) => nested.validInput(inner),
     verdicts: [],
 };
 
@@ -131,4 +149,13 @@ const treeKind: KindModule<TreeSpec> = {
     verdicts: [],
 };
 
-export { type LazyChainSpec, type LazySpec, lazyChainKind, lazyKind, type TreeSpec, treeKind };
+export {
+    type LazyChainSpec,
+    type LazySpec,
+    lazyChainKind,
+    lazyKind,
+    type SelfUnionSpec,
+    selfUnionKind,
+    type TreeSpec,
+    treeKind,
+};

@@ -10,7 +10,7 @@ import { chainKind } from './kinds/chain.ts';
 import { dateKind } from './kinds/date.ts';
 import { defaultKind } from './kinds/default.ts';
 import { enumKind } from './kinds/enum.ts';
-import { lazyChainKind, lazyKind, treeKind } from './kinds/lazy.ts';
+import { lazyChainKind, lazyKind, selfUnionKind, treeKind } from './kinds/lazy.ts';
 import { literalKind } from './kinds/literal.ts';
 import { mapKind } from './kinds/map.ts';
 import { neverKind } from './kinds/never.ts';
@@ -55,6 +55,7 @@ const kinds: { readonly [Name in KindName]: KindModule<Extract<Spec, { kind: Nam
     optional: optionalKind,
     record: recordKind,
     refine: refineKind,
+    selfUnion: selfUnionKind,
     set: setKind,
     string: stringKind,
     symbol: symbolKind,
@@ -200,6 +201,7 @@ const nestedWeights: Weights = {
     object: 18,
     tree: 6,
     lazyChain: 6,
+    selfUnion: 2,
 };
 
 const rootWeights: Weights = {
@@ -221,15 +223,16 @@ function weightedSpecs(): {
     readonly object: fc.Arbitrary<ObjectSpec>;
 } {
     const leaf = weighted(leafWeights, noChildren);
+    const flat = fc.oneof(leaf, kinds.object.specs({ any: leaf, withObjects: leaf, withDefaults: leaf, flat: leaf }));
     const childrenAt = (depth: number): ChildSpecs => {
         const any = depth === 0 ? leaf : specAt(depth);
-        const object = kinds.object.specs({ any, withObjects: any, withDefaults: any });
+        const object = kinds.object.specs({ any, withObjects: any, withDefaults: any, flat });
         const withObjects = fc.oneof(object, any);
         const withDefaults = fc.oneof(
             { weight: 1, arbitrary: kinds.default.specs(noChildren) },
             { weight: 3, arbitrary: withObjects },
         );
-        return { any, withObjects, withDefaults };
+        return { any, withObjects, withDefaults, flat };
     };
     const specAt = (depth: number): fc.Arbitrary<Spec> =>
         fc.oneof(
