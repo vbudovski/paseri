@@ -180,6 +180,8 @@ const MATRIX: readonly MatrixEntry[] = [
     { name: 'ObjectOptional', schema: p.object({ foo: p.string().optional() }) },
     { name: 'ObjectDefault', schema: p.object({ foo: p.string(), count: p.number().optional().default(0) }) },
     { name: 'ObjectStrict', schema: p.object({ foo: p.string() }).strict() },
+    // A bounded date has no shape check. As a result, the object compiles to one unsplit validator.
+    { name: 'ObjectStrictUnsplit', schema: p.object({ at: p.date().min(new Date(0)) }).strict() },
     { name: 'ObjectPassthrough', schema: p.object({ foo: p.string() }).passthrough() },
     { name: 'ObjectNested', schema: p.object({ inner: p.object({ baz: p.number() }) }) },
     {
