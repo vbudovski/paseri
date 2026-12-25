@@ -189,23 +189,7 @@ function _validateUnionNeverAfterField(value: unknown, options?: {
         "never": never;
     } | string;
 }> {
-    const maxDepth: number = options?.maxDepth ?? 1000;
-    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
-        throw new Error("maxDepth must be a positive integer.");
-    }
-    if (!(isPlainObject(value))) {
-        return _slowUnionNeverAfterField(value, options);
-    }
-    const _field1 = (value as Record<PropertyKey, unknown>)["field"];
-    if (!(false || typeof _field1 === "string")) {
-        return _slowUnionNeverAfterField(value, options);
-    }
-    for (const _k2 in value) {
-        if (!(_k2 === "field")) {
-            return _slowUnionNeverAfterField(value, options);
-        }
-    }
-    return undefined;
+    return _isUnionNeverAfterField(value, options) ? undefined : _slowUnionNeverAfterField(value, options);
 }
 
 function safeParseUnionNeverAfterField(value: unknown, options?: {
@@ -262,12 +246,12 @@ function _isUnionNeverAfterField(value: unknown, options?: {
     if (!(isPlainObject(value))) {
         return false;
     }
-    const _field29 = (value as Record<PropertyKey, unknown>)["field"];
-    if (!(false || typeof _field29 === "string")) {
+    const _field1 = (value as Record<PropertyKey, unknown>)["field"];
+    if (!(false || typeof _field1 === "string")) {
         return false;
     }
-    for (const _k30 in value) {
-        if (!(_k30 === "field")) {
+    for (const _k2 in value) {
+        if (!(_k2 === "field")) {
             return false;
         }
     }

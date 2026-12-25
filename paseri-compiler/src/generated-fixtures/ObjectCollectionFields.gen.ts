@@ -174,62 +174,7 @@ function _validateObjectCollectionFields(value: unknown, options?: {
         [key: string]: string;
     };
 }> {
-    const maxDepth: number = options?.maxDepth ?? 1000;
-    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
-        throw new Error("maxDepth must be a positive integer.");
-    }
-    if (!(isPlainObject(value))) {
-        return _slowObjectCollectionFields(value, options);
-    }
-    const _field1 = (value as Record<PropertyKey, unknown>)["tags"];
-    if (!(Array.isArray(_field1))) {
-        return _slowObjectCollectionFields(value, options);
-    }
-    for (let _i3 = 0; _i3 < _field1.length; _i3++) {
-        const _el2 = _field1[_i3];
-        if (!(typeof _el2 === "string")) {
-            return _slowObjectCollectionFields(value, options);
-        }
-    }
-    const _field4 = (value as Record<PropertyKey, unknown>)["perms"];
-    if (!(_field4 instanceof Set)) {
-        return _slowObjectCollectionFields(value, options);
-    }
-    for (const _el5 of _field4) {
-        if (!(typeof _el5 === "string")) {
-            return _slowObjectCollectionFields(value, options);
-        }
-    }
-    const _field6 = (value as Record<PropertyKey, unknown>)["flags"];
-    if (!(_field6 instanceof Map)) {
-        return _slowObjectCollectionFields(value, options);
-    }
-    for (const _entry9 of _field6) {
-        const _mk7 = _entry9[0];
-        const _mv8 = _entry9[1];
-        if (!(typeof _mk7 === "string")) {
-            return _slowObjectCollectionFields(value, options);
-        }
-        if (!(typeof _mv8 === "boolean")) {
-            return _slowObjectCollectionFields(value, options);
-        }
-    }
-    const _field10 = (value as Record<PropertyKey, unknown>)["meta"];
-    if (!(isPlainObject(_field10))) {
-        return _slowObjectCollectionFields(value, options);
-    }
-    for (const _k12 in _field10) {
-        const _el11 = _field10[_k12];
-        if (!(typeof _el11 === "string")) {
-            return _slowObjectCollectionFields(value, options);
-        }
-    }
-    for (const _k13 in value) {
-        if (!(_k13 === "tags" || _k13 === "perms" || _k13 === "flags" || _k13 === "meta")) {
-            return _slowObjectCollectionFields(value, options);
-        }
-    }
-    return undefined;
+    return _isObjectCollectionFields(value, options) ? undefined : _slowObjectCollectionFields(value, options);
 }
 
 function safeParseObjectCollectionFields(value: unknown, options?: {
@@ -286,51 +231,51 @@ function _isObjectCollectionFields(value: unknown, options?: {
     if (!(isPlainObject(value))) {
         return false;
     }
-    const _field38 = (value as Record<PropertyKey, unknown>)["tags"];
-    if (!(Array.isArray(_field38))) {
+    const _field1 = (value as Record<PropertyKey, unknown>)["tags"];
+    if (!(Array.isArray(_field1))) {
         return false;
     }
-    for (let _i40 = 0; _i40 < _field38.length; _i40++) {
-        const _el39 = _field38[_i40];
-        if (!(typeof _el39 === "string")) {
+    for (let _i3 = 0; _i3 < _field1.length; _i3++) {
+        const _el2 = _field1[_i3];
+        if (!(typeof _el2 === "string")) {
             return false;
         }
     }
-    const _field41 = (value as Record<PropertyKey, unknown>)["perms"];
-    if (!(_field41 instanceof Set)) {
+    const _field4 = (value as Record<PropertyKey, unknown>)["perms"];
+    if (!(_field4 instanceof Set)) {
         return false;
     }
-    for (const _el42 of _field41) {
-        if (!(typeof _el42 === "string")) {
+    for (const _el5 of _field4) {
+        if (!(typeof _el5 === "string")) {
             return false;
         }
     }
-    const _field43 = (value as Record<PropertyKey, unknown>)["flags"];
-    if (!(_field43 instanceof Map)) {
+    const _field6 = (value as Record<PropertyKey, unknown>)["flags"];
+    if (!(_field6 instanceof Map)) {
         return false;
     }
-    for (const _entry46 of _field43) {
-        const _mk44 = _entry46[0];
-        const _mv45 = _entry46[1];
-        if (!(typeof _mk44 === "string")) {
+    for (const _entry9 of _field6) {
+        const _mk7 = _entry9[0];
+        const _mv8 = _entry9[1];
+        if (!(typeof _mk7 === "string")) {
             return false;
         }
-        if (!(typeof _mv45 === "boolean")) {
+        if (!(typeof _mv8 === "boolean")) {
             return false;
         }
     }
-    const _field47 = (value as Record<PropertyKey, unknown>)["meta"];
-    if (!(isPlainObject(_field47))) {
+    const _field10 = (value as Record<PropertyKey, unknown>)["meta"];
+    if (!(isPlainObject(_field10))) {
         return false;
     }
-    for (const _k49 in _field47) {
-        const _el48 = _field47[_k49];
-        if (!(typeof _el48 === "string")) {
+    for (const _k12 in _field10) {
+        const _el11 = _field10[_k12];
+        if (!(typeof _el11 === "string")) {
             return false;
         }
     }
-    for (const _k50 in value) {
-        if (!(_k50 === "tags" || _k50 === "perms" || _k50 === "flags" || _k50 === "meta")) {
+    for (const _k13 in value) {
+        if (!(_k13 === "tags" || _k13 === "perms" || _k13 === "flags" || _k13 === "meta")) {
             return false;
         }
     }

@@ -103,28 +103,7 @@ function _validateObjectNested(value: unknown, options?: {
         "baz": number;
     };
 }> {
-    const maxDepth: number = options?.maxDepth ?? 1000;
-    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
-        throw new Error("maxDepth must be a positive integer.");
-    }
-    if (!(isPlainObject(value))) {
-        return _slowObjectNested(value, options);
-    }
-    const _field1 = (value as Record<PropertyKey, unknown>)["inner"];
-    if (!(isPlainObject(_field1) && (typeof _field1["baz"] === "number" && !(Number.isNaN(_field1["baz"]))))) {
-        return _slowObjectNested(value, options);
-    }
-    for (const _k2 in _field1) {
-        if (!(_k2 === "baz")) {
-            return _slowObjectNested(value, options);
-        }
-    }
-    for (const _k3 in value) {
-        if (!(_k3 === "inner")) {
-            return _slowObjectNested(value, options);
-        }
-    }
-    return undefined;
+    return _isObjectNested(value, options) ? undefined : _slowObjectNested(value, options);
 }
 
 function safeParseObjectNested(value: unknown, options?: {
@@ -172,17 +151,17 @@ function _isObjectNested(value: unknown, options?: {
     if (!(isPlainObject(value))) {
         return false;
     }
-    const _field16 = (value as Record<PropertyKey, unknown>)["inner"];
-    if (!(isPlainObject(_field16) && (typeof _field16["baz"] === "number" && !(Number.isNaN(_field16["baz"]))))) {
+    const _field1 = (value as Record<PropertyKey, unknown>)["inner"];
+    if (!(isPlainObject(_field1) && (typeof _field1["baz"] === "number" && !(Number.isNaN(_field1["baz"]))))) {
         return false;
     }
-    for (const _k17 in _field16) {
-        if (!(_k17 === "baz")) {
+    for (const _k2 in _field1) {
+        if (!(_k2 === "baz")) {
             return false;
         }
     }
-    for (const _k18 in value) {
-        if (!(_k18 === "inner")) {
+    for (const _k3 in value) {
+        if (!(_k3 === "inner")) {
             return false;
         }
     }

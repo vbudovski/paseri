@@ -68,23 +68,7 @@ function _validateObjectSimple(value: unknown, options?: {
 }): InternalParseResult<{
     "foo": string;
 }> {
-    const maxDepth: number = options?.maxDepth ?? 1000;
-    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
-        throw new Error("maxDepth must be a positive integer.");
-    }
-    if (!(isPlainObject(value))) {
-        return _slowObjectSimple(value, options);
-    }
-    const _field1 = (value as Record<PropertyKey, unknown>)["foo"];
-    if (!(typeof _field1 === "string")) {
-        return _slowObjectSimple(value, options);
-    }
-    for (const _k2 in value) {
-        if (!(_k2 === "foo")) {
-            return _slowObjectSimple(value, options);
-        }
-    }
-    return undefined;
+    return _isObjectSimple(value, options) ? undefined : _slowObjectSimple(value, options);
 }
 
 function safeParseObjectSimple(value: unknown, options?: {
@@ -126,12 +110,12 @@ function _isObjectSimple(value: unknown, options?: {
     if (!(isPlainObject(value))) {
         return false;
     }
-    const _field7 = (value as Record<PropertyKey, unknown>)["foo"];
-    if (!(typeof _field7 === "string")) {
+    const _field1 = (value as Record<PropertyKey, unknown>)["foo"];
+    if (!(typeof _field1 === "string")) {
         return false;
     }
-    for (const _k8 in value) {
-        if (!(_k8 === "foo")) {
+    for (const _k2 in value) {
+        if (!(_k2 === "foo")) {
             return false;
         }
     }

@@ -37,6 +37,7 @@ import './ObjectSimple.gen.ts';
 import './ObjectOptional.gen.ts';
 import './ObjectDefault.gen.ts';
 import './ObjectStrict.gen.ts';
+import './ObjectStrictUnsplit.gen.ts';
 import './ObjectPassthrough.gen.ts';
 import './ObjectNested.gen.ts';
 import './ObjectStripNested.gen.ts';

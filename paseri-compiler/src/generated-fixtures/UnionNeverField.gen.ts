@@ -310,27 +310,7 @@ function _validateUnionNeverField(value: unknown, options?: {
         }
     ] | string;
 }> {
-    const maxDepth: number = options?.maxDepth ?? 1000;
-    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
-        throw new Error("maxDepth must be a positive integer.");
-    }
-    if (!(isPlainObject(value))) {
-        return _slowUnionNeverField(value, options);
-    }
-    const _field1 = (value as Record<PropertyKey, unknown>)["field"];
-    if (!(false || typeof _field1 === "string")) {
-        return _slowUnionNeverField(value, options);
-    }
-    const _field2 = (value as Record<PropertyKey, unknown>)["pair"];
-    if (!(false || typeof _field2 === "string")) {
-        return _slowUnionNeverField(value, options);
-    }
-    for (const _k3 in value) {
-        if (!(_k3 === "field" || _k3 === "pair")) {
-            return _slowUnionNeverField(value, options);
-        }
-    }
-    return undefined;
+    return _isUnionNeverField(value, options) ? undefined : _slowUnionNeverField(value, options);
 }
 
 function safeParseUnionNeverField(value: unknown, options?: {
@@ -411,16 +391,16 @@ function _isUnionNeverField(value: unknown, options?: {
     if (!(isPlainObject(value))) {
         return false;
     }
-    const _field56 = (value as Record<PropertyKey, unknown>)["field"];
-    if (!(false || typeof _field56 === "string")) {
+    const _field1 = (value as Record<PropertyKey, unknown>)["field"];
+    if (!(false || typeof _field1 === "string")) {
         return false;
     }
-    const _field57 = (value as Record<PropertyKey, unknown>)["pair"];
-    if (!(false || typeof _field57 === "string")) {
+    const _field2 = (value as Record<PropertyKey, unknown>)["pair"];
+    if (!(false || typeof _field2 === "string")) {
         return false;
     }
-    for (const _k58 in value) {
-        if (!(_k58 === "field" || _k58 === "pair")) {
+    for (const _k3 in value) {
+        if (!(_k3 === "field" || _k3 === "pair")) {
             return false;
         }
     }

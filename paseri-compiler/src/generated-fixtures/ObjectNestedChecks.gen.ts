@@ -351,28 +351,7 @@ function _validateObjectNestedChecks(value: unknown, options?: {
         };
     };
 }> {
-    const maxDepth: number = options?.maxDepth ?? 1000;
-    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
-        throw new Error("maxDepth must be a positive integer.");
-    }
-    if (!(isPlainObject(value))) {
-        return _slowObjectNestedChecks(value, options);
-    }
-    const _field1 = (value as Record<PropertyKey, unknown>)["outer"];
-    if (!(isPlainObject(_field1) && (typeof _field1["name"] === "string" && _field1["name"].length >= 1) && (typeof _field1["count"] === "number" && !(Number.isNaN(_field1["count"])) && _field1["count"] >= 0) && (Array.isArray(_field1["tags"]) && _field1["tags"].length >= 1 && _shapeArray7(_field1["tags"])) && (Array.isArray(_field1["pair"]) && _field1["pair"].length === 2 && typeof _field1["pair"][0] === "string" && (typeof _field1["pair"][1] === "number" && !(Number.isNaN(_field1["pair"][1])))) && (_field1["seen"] instanceof Set && _field1["seen"].size >= 1 && _shapeSet12(_field1["seen"])) && (_field1["flags"] instanceof Map && _shapeMap19(_field1["flags"])) && (isPlainObject(_field1["meta"]) && _shapeRecord25(_field1["meta"])))) {
-        return _slowObjectNestedChecks(value, options);
-    }
-    for (const _k26 in _field1) {
-        if (!(_k26 === "name" || _k26 === "count" || _k26 === "tags" || _k26 === "pair" || _k26 === "seen" || _k26 === "flags" || _k26 === "meta")) {
-            return _slowObjectNestedChecks(value, options);
-        }
-    }
-    for (const _k27 in value) {
-        if (!(_k27 === "outer")) {
-            return _slowObjectNestedChecks(value, options);
-        }
-    }
-    return undefined;
+    return _isObjectNestedChecks(value, options) ? undefined : _slowObjectNestedChecks(value, options);
 }
 
 function safeParseObjectNestedChecks(value: unknown, options?: {
@@ -453,17 +432,17 @@ function _isObjectNestedChecks(value: unknown, options?: {
     if (!(isPlainObject(value))) {
         return false;
     }
-    const _field72 = (value as Record<PropertyKey, unknown>)["outer"];
-    if (!(isPlainObject(_field72) && (typeof _field72["name"] === "string" && _field72["name"].length >= 1) && (typeof _field72["count"] === "number" && !(Number.isNaN(_field72["count"])) && _field72["count"] >= 0) && (Array.isArray(_field72["tags"]) && _field72["tags"].length >= 1 && _shapeArray7(_field72["tags"])) && (Array.isArray(_field72["pair"]) && _field72["pair"].length === 2 && typeof _field72["pair"][0] === "string" && (typeof _field72["pair"][1] === "number" && !(Number.isNaN(_field72["pair"][1])))) && (_field72["seen"] instanceof Set && _field72["seen"].size >= 1 && _shapeSet12(_field72["seen"])) && (_field72["flags"] instanceof Map && _shapeMap19(_field72["flags"])) && (isPlainObject(_field72["meta"]) && _shapeRecord25(_field72["meta"])))) {
+    const _field1 = (value as Record<PropertyKey, unknown>)["outer"];
+    if (!(isPlainObject(_field1) && (typeof _field1["name"] === "string" && _field1["name"].length >= 1) && (typeof _field1["count"] === "number" && !(Number.isNaN(_field1["count"])) && _field1["count"] >= 0) && (Array.isArray(_field1["tags"]) && _field1["tags"].length >= 1 && _shapeArray7(_field1["tags"])) && (Array.isArray(_field1["pair"]) && _field1["pair"].length === 2 && typeof _field1["pair"][0] === "string" && (typeof _field1["pair"][1] === "number" && !(Number.isNaN(_field1["pair"][1])))) && (_field1["seen"] instanceof Set && _field1["seen"].size >= 1 && _shapeSet12(_field1["seen"])) && (_field1["flags"] instanceof Map && _shapeMap19(_field1["flags"])) && (isPlainObject(_field1["meta"]) && _shapeRecord25(_field1["meta"])))) {
         return false;
     }
-    for (const _k97 in _field72) {
-        if (!(_k97 === "name" || _k97 === "count" || _k97 === "tags" || _k97 === "pair" || _k97 === "seen" || _k97 === "flags" || _k97 === "meta")) {
+    for (const _k26 in _field1) {
+        if (!(_k26 === "name" || _k26 === "count" || _k26 === "tags" || _k26 === "pair" || _k26 === "seen" || _k26 === "flags" || _k26 === "meta")) {
             return false;
         }
     }
-    for (const _k98 in value) {
-        if (!(_k98 === "outer")) {
+    for (const _k27 in value) {
+        if (!(_k27 === "outer")) {
             return false;
         }
     }
