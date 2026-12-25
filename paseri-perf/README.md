@@ -64,14 +64,14 @@ What it measures:
 
 ### Groups
 
-There are 686 cases. A target is `runtime` (the schema's own methods) or `compiled` (the module `@paseri/compiler`
+There are 704 cases. A target is `runtime` (the schema's own methods) or `compiled` (the module `@paseri/compiler`
 generates). Entry points are `safeParse`, `parse`, `is` and `standard` (`~standard.validate`). The scenario of the
 retired `standard-schema.bench.ts` runs as the `standard` entry point on `object/strict-flat`, with that case's
 `{ id, name, active }` schema.
 
 | Group          | Cases | Definitions                                                                                                         |
 | -------------- | ----- | ------------------------------------------------------------------------------------------------------------------- |
-| `object`       | 40    | strict, strip and passthrough flat objects; a strict object derived with `pick`                                     |
+| `object`       | 58    | strict, strip and passthrough flat objects; nested, 20-field and `pick`-derived strict objects                      |
 | `array`        | 36    | 10,000 numbers; six objects; strings in a refined strip object                                                      |
 | `tuple`        | 12    | a six-member row                                                                                                    |
 | `record`       | 12    | a record of numbers                                                                                                 |
