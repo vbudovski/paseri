@@ -38,7 +38,7 @@ function _extrasOk10(_obj8: Record<string, unknown>): boolean | undefined {
 function _shapeArray14(_arr11: unknown[]): boolean | undefined {
     for (let _i12 = 0; _i12 < _arr11.length; _i12++) {
         const _el5 = _arr11[_i12];
-        const _verdict13 = isPlainObject(_el5) && (typeof _el5["id"] === "number" && !(Number.isNaN(_el5["id"]))) && _extrasOk10(_el5 as Record<PropertyKey, unknown>);
+        const _verdict13: boolean | undefined = isPlainObject(_el5) && (typeof _el5["id"] === "number" && !(Number.isNaN(_el5["id"]))) && _extrasOk10(_el5 as Record<PropertyKey, unknown>);
         if (!(_verdict13)) {
             return _verdict13;
         }
@@ -57,7 +57,7 @@ function _shapeArray20(_arr18: unknown[]): boolean {
 }
 
 function _shapeUnion22(_val2: unknown): boolean | undefined {
-    const _verdict21 = Array.isArray(_val2) && _shapeArray14(_val2);
+    const _verdict21: boolean | undefined = Array.isArray(_val2) && _shapeArray14(_val2);
     if (_verdict21 !== false) {
         return _verdict21;
     }

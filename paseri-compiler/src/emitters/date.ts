@@ -12,6 +12,7 @@ import {
     labeled,
     literalExpression,
     not,
+    numberType,
     property,
     stringLiteral,
 } from '../builders.ts';
@@ -27,7 +28,7 @@ function emitDate(ir: DateIR, valueExpression: ts.Expression, sink: Sink, state:
     // `Date.prototype.valueOf` every call; comparing the cached epoch-ms against the bound's epoch-ms (a constant
     // numeric literal) avoids that and lets V8 keep the comparison in fully-optimised integer code.
     const timeIdentifier = freshIdentifier(state, 'time');
-    const timeDeclaration = constStatement(timeIdentifier, undefined, call(property(valueExpression, 'getTime'), []));
+    const timeDeclaration = constStatement(timeIdentifier, numberType, call(property(valueExpression, 'getTime'), []));
 
     // Failure-condition / issue pairs in the order the runtime checks them: invalid-date guard first, then the bounds.
     const failures: [ts.Expression, ts.Expression][] = [

@@ -38,7 +38,7 @@ function _extrasOk10(_obj8: Record<string, unknown>): boolean | undefined {
 function _shapeArray14(_arr11: unknown[]): boolean | undefined {
     for (let _i12 = 0; _i12 < _arr11.length; _i12++) {
         const _el5 = _arr11[_i12];
-        const _verdict13 = isPlainObject(_el5) && typeof _el5["a"] === "string" && _extrasOk10(_el5 as Record<PropertyKey, unknown>);
+        const _verdict13: boolean | undefined = isPlainObject(_el5) && typeof _el5["a"] === "string" && _extrasOk10(_el5 as Record<PropertyKey, unknown>);
         if (!(_verdict13)) {
             return _verdict13;
         }
@@ -47,7 +47,7 @@ function _shapeArray14(_arr11: unknown[]): boolean | undefined {
 }
 
 function _shapeUnion16(_val2: unknown): boolean | undefined {
-    const _verdict15 = Array.isArray(_val2) && _shapeArray14(_val2);
+    const _verdict15: boolean | undefined = Array.isArray(_val2) && _shapeArray14(_val2);
     if (_verdict15 !== false) {
         return _verdict15;
     }

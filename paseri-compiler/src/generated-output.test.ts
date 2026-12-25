@@ -4,6 +4,7 @@ import { describe, it } from '@std/testing/bdd';
 import { assertSpyCalls, spy } from '@std/testing/mock';
 import fc from 'fast-check';
 import '@paseri/paseri/introspect';
+import ts from '@typescript/typescript6';
 import { compileIsSync, compileSync, compileThrowingSync } from './aot-shadow.ts';
 import { toSource } from './toSource.ts';
 
@@ -78,6 +79,191 @@ it('emits a constant depth boundary check for nested acyclic lazy targets', () =
     // The outer boundary is depth 0 (statically dead, omitted); the inner is depth 1.
     expect(source.includes('1 >= maxDepth')).toBe(true);
     expect(source.includes('0 >= maxDepth')).toBe(false);
+});
+
+// Not a parity test: the runtime has less stack to spare at this depth.
+it('parses a refined recursive object nested almost to the default maxDepth', () => {
+    const node: p.Schema<unknown> = p.lazy(() =>
+        p
+            .object({ child: node.nullable(), a: p.array(node), b: p.array(node), c: p.array(node), d: p.array(node) })
+            .strip()
+            .refine(() => true, { code: 'never' }),
+    );
+    let input: unknown = null;
+    for (let level = 0; level < 950; level++) {
+        input = { child: input, a: [], b: [], c: [], d: [], extra: true };
+    }
+
+    expect(compileSync(node)?.(input).ok).toBe(true);
+    expect(compileIsSync(node)?.(input)).toBe(true);
+});
+
+it('keeps refine params that have the names of generated variables', () => {
+    const names = ['_hasModification', '_seen_child', '_seen_id'].flatMap((name) =>
+        Array.from({ length: 20 }, (_, index) => `${name}${index}`),
+    );
+    const params = Object.fromEntries(names.map((name) => [name, 1]));
+    const node: p.Schema<unknown> = p.lazy(() =>
+        p
+            .object({
+                id: p.string().refine((id) => id !== 'bad', { code: 'bad_id', params }),
+                child: p.array(node),
+            })
+            .strip(),
+    );
+    const safeParse = compileSync(node);
+
+    expect(safeParse?.({ id: 'good', child: [{ id: 'good', child: [] }] }).ok).toBe(true);
+    expect(safeParse?.({ id: 'good', child: [{ id: 'bad', child: [] }] }).ok).toBe(false);
+});
+
+// The generator draws few members and elements, so it does not reach checks of this length.
+it('compiles a long literal union and a long tuple in a recursive object', () => {
+    const length = 1600;
+    const [first, second, ...others] = Array.from({ length }, (_, index) => p.literal(`icon${index}` as never));
+    const node: p.Schema<unknown> = p.lazy(() =>
+        p.object({
+            icon: p.union(first, second, ...others),
+            row: p.tuple(p.number(), ...Array.from({ length: length - 1 }, () => p.number())),
+            child: node.nullable(),
+        }),
+    );
+    const row = Array.from({ length }, (_, index) => index);
+    const safeParse = compileSync(node);
+
+    expect(safeParse?.({ icon: `icon${length - 1}`, row, child: { icon: 'icon0', row, child: null } }).ok).toBe(true);
+    expect(safeParse?.({ icon: `icon${length}`, row, child: null }).ok).toBe(false);
+    expect(safeParse?.({ icon: 'icon0', row: [...row.slice(1), 'x'], child: null }).ok).toBe(false);
+});
+
+it('rejects a missing field in a recursive object if another field has the same name plus a digit', () => {
+    // The generated names end in a counter, so a clash depends on the number of fields between the two.
+    for (let between = 0; between < 25; between++) {
+        const names = ['a1', ...Array.from({ length: between }, (_, index) => `other${index}x`), 'a'];
+        const node: p.Schema<unknown> = p.lazy(() =>
+            p
+                .object({
+                    ...Object.fromEntries(names.map((name) => [name, p.string()])),
+                    child: node.nullable(),
+                })
+                .strip(),
+        );
+        const validate = compileSync(node);
+        const input = { ...Object.fromEntries(names.map((name) => [name, 'value'])), child: null };
+        const { a: _a, ...withoutA } = { a: undefined, ...input };
+        const { a1: _a1, ...withoutA1 } = { a1: undefined, ...input };
+
+        expect(validate?.(input).ok).toBe(true);
+        expect(validate?.(withoutA).ok).toBe(false);
+        expect(validate?.(withoutA1).ok).toBe(false);
+    }
+});
+
+describe('a recursive object with many fields', () => {
+    const fields = <Value>(count: number, value: () => Value): Record<string, Value> =>
+        Object.fromEntries(Array.from({ length: count }, (_, index) => [`field${index}`, value()]));
+    const kinds: Record<string, readonly [(node: p.Schema<unknown>) => p.Schema<unknown>, () => unknown]> = {
+        array: [(node) => p.array(node), () => []],
+        chain: [() => p.string().chain(p.string(), (value) => p.ok(value)), () => 'value'],
+        date: [() => p.date().min(new Date(0)), () => new Date(1)],
+        map: [(node) => p.map(p.string(), node), () => new Map()],
+        nullable: [(node) => node.nullable(), () => null],
+        object: [() => p.object({ id: p.number() }).strip(), () => ({ id: 1, extra: true })],
+        optional: [() => p.string().optional(), () => 'value'],
+        plainDate: [
+            () => p.plainDate().min(Temporal.PlainDate.from('2020-01-01')),
+            () => Temporal.PlainDate.from('2021-01-01'),
+        ],
+        record: [(node) => p.record(node), () => ({})],
+        set: [(node) => p.set(node), () => new Set()],
+        tuple: [(node) => p.tuple(node.nullable(), p.number()), () => [null, 1]],
+        union: [() => p.union(p.object({ id: p.number() }).strip(), p.string()), () => ({ id: 1, extra: true })],
+    };
+    /** The number of variables in the recursive function that has the most. */
+    const countLocals = (source: string): number => {
+        const count = (node: ts.Node): number => {
+            let total = ts.isVariableDeclaration(node) ? 1 : 0;
+            ts.forEachChild(node, (child) => {
+                total += count(child);
+            });
+            return total;
+        };
+        const { statements } = ts.createSourceFile('generated.ts', source, ts.ScriptTarget.Latest);
+        const recursive = statements.filter(
+            (statement) => ts.isFunctionDeclaration(statement) && /_lazy_|_shapeUnion/.test(statement.name?.text ?? ''),
+        );
+        expect(recursive.length).toBeGreaterThan(0);
+        return Math.max(...recursive.map(count));
+    };
+
+    for (const mode of ['strip', 'strict']) {
+        for (const [kind, [fieldSchema, fieldValue]] of Object.entries(kinds)) {
+            const build = (count: number): p.Schema<unknown> => {
+                const node: p.Schema<unknown> = p.lazy(() => {
+                    const object = p.object({ ...fields(count, () => fieldSchema(node)), child: node.nullable() });
+                    return mode === 'strip' ? object.strip() : object;
+                });
+                return node;
+            };
+
+            it(`parses and rejects a deep ${mode} object with ${kind} fields`, () => {
+                const siblings = { ...fields(50, fieldValue), ...(mode === 'strip' && { extra: true }) };
+                const nest = (innermost: unknown): unknown => {
+                    let input = innermost;
+                    for (let level = 0; level < 700; level++) {
+                        input = { ...siblings, child: input };
+                    }
+                    return input;
+                };
+                const node = build(50);
+
+                expect(compileSync(node)?.(nest(null)).ok).toBe(true);
+                expect(compileSync(node)?.(nest('invalid')).ok).toBe(false);
+                expect(compileIsSync(node)?.(nest(null))).toBe(true);
+                expect(compileIsSync(node)?.(nest('invalid'))).toBe(false);
+            });
+
+            // Reads the generated code, because a program cannot measure its own stack. V8 reserves stack space for
+            // every variable at each level of recursion.
+            it(`adds one variable for 30 flags, not for each field, in a ${mode} object with ${kind} fields`, () => {
+                const few = countLocals(toSource(build(10).toIR(), { name: 'Few' }));
+                const many = countLocals(toSource(build(100).toIR(), { name: 'Many' }));
+
+                expect(many - few).toBeLessThanOrEqual(Math.ceil(100 / 30));
+            });
+        }
+
+        it(`adds one variable for 30 flags, not for each item, in a ${mode} object with a long tuple`, () => {
+            const build = (length: number): p.Schema<unknown> => {
+                const node: p.Schema<unknown> = p.lazy(() => {
+                    const items = Array.from({ length: length - 1 }, () => node.nullable());
+                    const object = p.object({ items: p.tuple(node.nullable(), ...items), child: node.nullable() });
+                    return mode === 'strip' ? object.strip() : object;
+                });
+                return node;
+            };
+            const few = countLocals(toSource(build(10).toIR(), { name: 'Few' }));
+            const many = countLocals(toSource(build(100).toIR(), { name: 'Many' }));
+
+            expect(many - few).toBeLessThanOrEqual(Math.ceil(100 / 30));
+        });
+    }
+
+    it('adds no variable for each member of a union in the object', () => {
+        const build = (length: number): p.Schema<unknown> => {
+            const member = (index: number) =>
+                p.object({ [`only${index}`]: p.array(p.object({ id: p.number() }).strip()), child: node.nullable() });
+            const node: p.Schema<unknown> = p.lazy(() => {
+                const others = Array.from({ length: length - 2 }, (_, index) => member(index + 2));
+                return p.object({ value: p.union(member(0), member(1), ...others) }).strip();
+            });
+            return node;
+        };
+        const few = countLocals(toSource(build(10).toIR(), { name: 'Few' }));
+        const many = countLocals(toSource(build(100).toIR(), { name: 'Many' }));
+
+        expect(many).toBe(few);
+    });
 });
 
 it('emits a recursive shape fast path for lazy schemas', () => {

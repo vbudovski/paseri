@@ -1,7 +1,9 @@
 import ts from '@typescript/typescript6';
 import {
     bigintLiteral,
+    bigintType,
     binary,
+    booleanType,
     call,
     constStatement,
     equals,
@@ -110,7 +112,7 @@ function emitIsoFieldTemporalSchema(
         body.push(
             constStatement(
                 isoGuard,
-                undefined,
+                booleanType,
                 equals(property(valueExpression, 'calendarId'), stringLiteral('iso8601')),
             ),
         );
@@ -171,7 +173,7 @@ function emitEpochTemporalSchema(
     const body: ts.Statement[] = [];
     if (checks.length > 0) {
         const epochIdentifier = freshIdentifier(state, 'epoch');
-        body.push(constStatement(epochIdentifier, undefined, property(valueExpression, 'epochNanoseconds')));
+        body.push(constStatement(epochIdentifier, bigintType, property(valueExpression, 'epochNanoseconds')));
         for (const check of checks) {
             const bound = bigintLiteral((check.value as { epochNanoseconds: bigint }).epochNanoseconds);
             const condition =

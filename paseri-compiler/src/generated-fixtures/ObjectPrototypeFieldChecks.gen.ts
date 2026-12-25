@@ -527,7 +527,7 @@ function _objectIs146(_val137: unknown): boolean {
                             if (!(_value142 instanceof Date)) {
                                 return false;
                             }
-                            const _time143 = _value142.getTime();
+                            const _time143: number = _value142.getTime();
                             if (Number.isNaN(_time143)) {
                                 return false;
                             }
@@ -569,7 +569,7 @@ function _objectIs146(_val137: unknown): boolean {
                         if (!(_value142 instanceof Date)) {
                             return false;
                         }
-                        const _time143 = _value142.getTime();
+                        const _time143: number = _value142.getTime();
                         if (Number.isNaN(_time143)) {
                             return false;
                         }
@@ -620,7 +620,7 @@ function _objectIs156(_val147: unknown): boolean {
                             if (!(_value152 instanceof Date)) {
                                 return false;
                             }
-                            const _time153 = _value152.getTime();
+                            const _time153: number = _value152.getTime();
                             if (Number.isNaN(_time153)) {
                                 return false;
                             }
@@ -661,7 +661,7 @@ function _objectIs156(_val147: unknown): boolean {
                         if (!(_value152 instanceof Date)) {
                             return false;
                         }
-                        const _time153 = _value152.getTime();
+                        const _time153: number = _value152.getTime();
                         if (Number.isNaN(_time153)) {
                             return false;
                         }
@@ -971,7 +971,7 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
                                                     _issue75 = addIssue(_issue75, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Date" } });
                                                 }
                                                 else {
-                                                    const _time85 = _value84.getTime();
+                                                    const _time85: number = _value84.getTime();
                                                     if (Number.isNaN(_time85)) {
                                                         _issue75 = addIssue(_issue75, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_DATE } });
                                                     }
@@ -1018,7 +1018,7 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
                                                 _issue75 = addIssue(_issue75, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Date" } });
                                             }
                                             else {
-                                                const _time85 = _value84.getTime();
+                                                const _time85: number = _value84.getTime();
                                                 if (Number.isNaN(_time85)) {
                                                     _issue75 = addIssue(_issue75, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_DATE } });
                                                 }
@@ -1123,7 +1123,7 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
                                                     _issue93 = addIssue(_issue93, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Date" } });
                                                 }
                                                 else {
-                                                    const _time103 = _value102.getTime();
+                                                    const _time103: number = _value102.getTime();
                                                     if (Number.isNaN(_time103)) {
                                                         _issue93 = addIssue(_issue93, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_DATE } });
                                                     }
@@ -1169,7 +1169,7 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
                                                 _issue93 = addIssue(_issue93, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Date" } });
                                             }
                                             else {
-                                                const _time103 = _value102.getTime();
+                                                const _time103: number = _value102.getTime();
                                                 if (Number.isNaN(_time103)) {
                                                     _issue93 = addIssue(_issue93, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_DATE } });
                                                 }
@@ -1519,7 +1519,7 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
                                                 _issue75 = addIssue(_issue75, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Date" } });
                                             }
                                             else {
-                                                const _time85 = _value84.getTime();
+                                                const _time85: number = _value84.getTime();
                                                 if (Number.isNaN(_time85)) {
                                                     _issue75 = addIssue(_issue75, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_DATE } });
                                                 }
@@ -1566,7 +1566,7 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
                                             _issue75 = addIssue(_issue75, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Date" } });
                                         }
                                         else {
-                                            const _time85 = _value84.getTime();
+                                            const _time85: number = _value84.getTime();
                                             if (Number.isNaN(_time85)) {
                                                 _issue75 = addIssue(_issue75, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_DATE } });
                                             }
@@ -1671,7 +1671,7 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
                                                 _issue93 = addIssue(_issue93, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Date" } });
                                             }
                                             else {
-                                                const _time103 = _value102.getTime();
+                                                const _time103: number = _value102.getTime();
                                                 if (Number.isNaN(_time103)) {
                                                     _issue93 = addIssue(_issue93, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_DATE } });
                                                 }
@@ -1717,7 +1717,7 @@ function _validateObjectPrototypeFieldChecks(value: unknown, options?: {
                                             _issue93 = addIssue(_issue93, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Date" } });
                                         }
                                         else {
-                                            const _time103 = _value102.getTime();
+                                            const _time103: number = _value102.getTime();
                                             if (Number.isNaN(_time103)) {
                                                 _issue93 = addIssue(_issue93, { type: "nest", key: "toString", child: { type: "leaf", code: issueCodes.INVALID_DATE } });
                                             }

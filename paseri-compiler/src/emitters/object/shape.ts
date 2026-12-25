@@ -31,7 +31,9 @@ import {
     toBoolean,
     trueLiteral,
     typeofExpression,
+    typeUnion,
     undefinedExpression,
+    undefinedType,
     unknownType,
 } from '../../builders.ts';
 import { checksElementsInPass } from '../../callback-pass.ts';
@@ -260,7 +262,10 @@ function returnUnlessMatch(shape: ts.Expression, state: State): ts.Statement[] {
         return [ifStatement(not(shape), [returnStatement(falseLiteral)])];
     }
     const verdict = freshIdentifier(state, 'verdict');
-    return [constStatement(verdict, undefined, shape), ifStatement(not(verdict), [returnStatement(verdict)])];
+    return [
+        constStatement(verdict, typeUnion([booleanType, undefinedType]), shape),
+        ifStatement(not(verdict), [returnStatement(verdict)]),
+    ];
 }
 
 /**
@@ -621,7 +626,7 @@ function tryUnionVerdicts(
         }
         const local = freshIdentifier(state, 'verdict');
         return [
-            constStatement(local, undefined, verdict),
+            constStatement(local, typeUnion([booleanType, undefinedType]), verdict),
             ifStatement(notEquals(local, falseLiteral), [returnStatement(local)]),
         ];
     });

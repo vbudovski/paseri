@@ -31,9 +31,11 @@ type _lazy_0Type = string | number | boolean | null | _lazy_0Type[] | {
 };
 
 function _shapeArray10(_arr8: unknown[], _depth6: number, _maxDepth7: number): boolean {
-    for (let _i9 = 0; _i9 < _arr8.length; _i9++) {
-        const _el5 = _arr8[_i9];
-        if (!(_shapeLazy4(_el5, _depth6, _maxDepth7))) {
+    let _shared42: number;
+    let _shared43: unknown;
+    for (_shared42 = 0; _shared42 < _arr8.length; _shared42++) {
+        _shared43 = _arr8[_shared42];
+        if (!(_shapeLazy4(_shared43, _depth6, _maxDepth7))) {
             return false;
         }
     }
@@ -41,9 +43,11 @@ function _shapeArray10(_arr8: unknown[], _depth6: number, _maxDepth7: number): b
 }
 
 function _shapeRecord16(_obj14: Record<string, unknown>, _depth12: number, _maxDepth13: number): boolean {
-    for (const _k15 in _obj14) {
-        const _el11 = _obj14[_k15];
-        if (!(_shapeLazy4(_el11, _depth12, _maxDepth13))) {
+    let _shared44: string;
+    let _shared45: unknown;
+    for (_shared44 in _obj14) {
+        _shared45 = _obj14[_shared44];
+        if (!(_shapeLazy4(_shared45, _depth12, _maxDepth13))) {
             return false;
         }
     }
@@ -60,6 +64,16 @@ function _shapeLazy4(value: unknown, depth: number, maxDepth: number): boolean {
 function _lazy_0(value: unknown, depth: number, maxDepth: number): InternalParseResult<string | number | boolean | null | _lazy_0Type[] | {
     [key: string]: _lazy_0Type;
 }> {
+    let _shared46: boolean;
+    let _shared47: TreeNode | undefined;
+    let _shared48: TreeNode | undefined;
+    let _shared49: TreeNode | undefined;
+    let _shared50: number;
+    let _shared51: unknown;
+    let _shared52: InternalParseResult<string | number | boolean | null | _lazy_0Type[] | {
+        [key: string]: _lazy_0Type;
+    }>;
+    let _shared53: string;
     if (depth >= maxDepth) {
         return { type: "leaf", code: issueCodes.TOO_DEEP };
     }
@@ -67,127 +81,127 @@ function _lazy_0(value: unknown, depth: number, maxDepth: number): InternalParse
         return undefined;
     }
     {
-        let _success26 = false;
-        let _issue27: TreeNode | undefined;
-        if (!(_success26)) {
+        _shared46 = false;
+        _shared47 = undefined as TreeNode | undefined;
+        if (!(_shared46)) {
             {
-                let _memberIssue28: TreeNode | undefined;
+                _shared48 = undefined as TreeNode | undefined;
                 if (!(typeof value === "string")) {
-                    _memberIssue28 = addIssue(_memberIssue28, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" });
+                    _shared48 = addIssue(_shared48, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" });
                 }
                 else {
                 }
-                if (_memberIssue28 === undefined) {
-                    _success26 = true;
+                if (_shared48 === undefined) {
+                    _shared46 = true;
                 }
                 else {
-                    _issue27 = addIssue(_issue27, _memberIssue28!);
+                    _shared47 = addIssue(_shared47, _shared48!);
                 }
             }
         }
-        if (!(_success26)) {
+        if (!(_shared46)) {
             {
-                let _memberIssue29: TreeNode | undefined;
+                _shared48 = undefined as TreeNode | undefined;
                 if (!(typeof value === "number" && !(Number.isNaN(value)))) {
-                    _memberIssue29 = addIssue(_memberIssue29, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" });
+                    _shared48 = addIssue(_shared48, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" });
                 }
                 else {
                 }
-                if (_memberIssue29 === undefined) {
-                    _success26 = true;
+                if (_shared48 === undefined) {
+                    _shared46 = true;
                 }
                 else {
-                    _issue27 = addIssue(_issue27, _memberIssue29!);
+                    _shared47 = addIssue(_shared47, _shared48!);
                 }
             }
         }
-        if (!(_success26)) {
+        if (!(_shared46)) {
             {
-                let _memberIssue30: TreeNode | undefined;
+                _shared48 = undefined as TreeNode | undefined;
                 if (!(typeof value === "boolean")) {
-                    _memberIssue30 = addIssue(_memberIssue30, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "boolean" });
+                    _shared48 = addIssue(_shared48, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "boolean" });
                 }
-                if (_memberIssue30 === undefined) {
-                    _success26 = true;
+                if (_shared48 === undefined) {
+                    _shared46 = true;
                 }
                 else {
-                    _issue27 = addIssue(_issue27, _memberIssue30!);
+                    _shared47 = addIssue(_shared47, _shared48!);
                 }
             }
         }
-        if (!(_success26)) {
+        if (!(_shared46)) {
             {
-                let _memberIssue31: TreeNode | undefined;
+                _shared48 = undefined as TreeNode | undefined;
                 if (!(value === null)) {
-                    _memberIssue31 = addIssue(_memberIssue31, { type: "leaf", code: issueCodes.INVALID_VALUE, expected: "null" });
+                    _shared48 = addIssue(_shared48, { type: "leaf", code: issueCodes.INVALID_VALUE, expected: "null" });
                 }
-                if (_memberIssue31 === undefined) {
-                    _success26 = true;
+                if (_shared48 === undefined) {
+                    _shared46 = true;
                 }
                 else {
-                    _issue27 = addIssue(_issue27, _memberIssue31!);
+                    _shared47 = addIssue(_shared47, _shared48!);
                 }
             }
         }
-        if (!(_success26)) {
+        if (!(_shared46)) {
             {
-                let _memberIssue32: TreeNode | undefined;
+                _shared48 = undefined as TreeNode | undefined;
                 if (!(Array.isArray(value))) {
-                    _memberIssue32 = addIssue(_memberIssue32, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "array" });
+                    _shared48 = addIssue(_shared48, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "array" });
                 }
                 else {
-                    let _issue33: TreeNode | undefined;
-                    for (let _index34 = 0; _index34 < value.length; _index34++) {
-                        let _element35 = value[_index34];
-                        const _refResult36 = _lazy_0(_element35, depth + 1, maxDepth);
-                        if (_refResult36 !== undefined) {
-                            _issue33 = addIssue(_issue33, { type: "nest", key: _index34, child: _refResult36 as TreeNode });
+                    _shared49 = undefined as TreeNode | undefined;
+                    for (_shared50 = 0; _shared50 < value.length; _shared50++) {
+                        _shared51 = value[_shared50];
+                        _shared52 = _lazy_0(_shared51, depth + 1, maxDepth);
+                        if (_shared52 !== undefined) {
+                            _shared49 = addIssue(_shared49, { type: "nest", key: _shared50, child: _shared52 as TreeNode });
                         }
                     }
-                    if (_issue33 !== undefined) {
-                        _memberIssue32 = addIssue(_memberIssue32, _issue33);
+                    if (_shared49 !== undefined) {
+                        _shared48 = addIssue(_shared48, _shared49);
                     }
                 }
-                if (_memberIssue32 === undefined) {
-                    _success26 = true;
+                if (_shared48 === undefined) {
+                    _shared46 = true;
                 }
                 else {
-                    _issue27 = addIssue(_issue27, _memberIssue32!);
+                    _shared47 = addIssue(_shared47, _shared48!);
                 }
             }
         }
-        if (!(_success26)) {
+        if (!(_shared46)) {
             {
-                let _memberIssue37: TreeNode | undefined;
+                _shared48 = undefined as TreeNode | undefined;
                 if (!(isPlainObject(value))) {
-                    _memberIssue37 = addIssue(_memberIssue37, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Record" });
+                    _shared48 = addIssue(_shared48, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Record" });
                 }
                 else {
-                    let _issue38: TreeNode | undefined;
-                    for (const _key39 in value) {
-                        let _value40 = (value as Record<PropertyKey, unknown>)[_key39];
-                        const _refResult41 = _lazy_0(_value40, depth + 1, maxDepth);
-                        if (_refResult41 !== undefined) {
-                            _issue38 = addIssue(_issue38, { type: "nest", key: _key39, child: _refResult41 as TreeNode });
+                    _shared49 = undefined as TreeNode | undefined;
+                    for (_shared53 in value) {
+                        _shared51 = (value as Record<PropertyKey, unknown>)[_shared53];
+                        _shared52 = _lazy_0(_shared51, depth + 1, maxDepth);
+                        if (_shared52 !== undefined) {
+                            _shared49 = addIssue(_shared49, { type: "nest", key: _shared53, child: _shared52 as TreeNode });
                         }
                     }
-                    if (_issue38 !== undefined) {
-                        _memberIssue37 = addIssue(_memberIssue37, _issue38);
+                    if (_shared49 !== undefined) {
+                        _shared48 = addIssue(_shared48, _shared49);
                     }
                 }
-                if (_memberIssue37 === undefined) {
-                    _success26 = true;
+                if (_shared48 === undefined) {
+                    _shared46 = true;
                 }
                 else {
-                    _issue27 = addIssue(_issue27, _memberIssue37!);
+                    _shared47 = addIssue(_shared47, _shared48!);
                 }
             }
         }
-        if (_success26) {
+        if (_shared46) {
             return undefined;
         }
         else {
-            return _issue27!;
+            return _shared47!;
         }
     }
     return undefined;

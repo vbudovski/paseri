@@ -57,7 +57,7 @@ function _objectIs34(_val28: unknown): boolean {
                 return false;
             }
         }
-        const _chainResult31 = _chain16(_value30 as string);
+        const _chainResult31: ParseResult<number> = _chain16(_value30 as string);
         if (!(_chainResult31.ok)) {
             return false;
         }
@@ -131,12 +131,12 @@ function _validateUnionNeverChain(value: unknown, options?: {
                             _issue6 = addIssue(_issue6, { type: "nest", key: "count", child: _chainIssue17 });
                         }
                         else {
-                            let _chainResult18 = _chain16(_chainFromValue19 as string);
+                            let _chainResult18: ParseResult<number> = _chain16(_chainFromValue19 as string);
                             if (!(_chainResult18.ok)) {
                                 _issue6 = addIssue(_issue6, { type: "nest", key: "count", child: _chainResult18.issue });
                             }
                             else {
-                                let _chainToValue20 = _chainResult18.value;
+                                let _chainToValue20: unknown = _chainResult18.value;
                                 if (!(typeof _chainToValue20 === "number" && !(Number.isNaN(_chainToValue20)))) {
                                     _chainIssue17 = addIssue(_chainIssue17, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" });
                                 }
@@ -192,12 +192,12 @@ function _validateUnionNeverChain(value: unknown, options?: {
                         _issue6 = addIssue(_issue6, { type: "nest", key: "count", child: _chainIssue17 });
                     }
                     else {
-                        let _chainResult18 = _chain16(_chainFromValue19 as string);
+                        let _chainResult18: ParseResult<number> = _chain16(_chainFromValue19 as string);
                         if (!(_chainResult18.ok)) {
                             _issue6 = addIssue(_issue6, { type: "nest", key: "count", child: _chainResult18.issue });
                         }
                         else {
-                            let _chainToValue20 = _chainResult18.value;
+                            let _chainToValue20: unknown = _chainResult18.value;
                             if (!(typeof _chainToValue20 === "number" && !(Number.isNaN(_chainToValue20)))) {
                                 _chainIssue17 = addIssue(_chainIssue17, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" });
                             }

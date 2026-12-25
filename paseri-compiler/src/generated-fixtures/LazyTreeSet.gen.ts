@@ -34,8 +34,9 @@ type _lazy_0Type = {
 const _default0 = "x";
 
 function _shapeSet29(_set28: Set<unknown>, _depth26: number, _maxDepth27: number): boolean {
-    for (const _el25 of _set28) {
-        if (!(_shapeLazy24(_el25, _depth26, _maxDepth27))) {
+    let _shared66: unknown;
+    for (_shared66 of _set28) {
+        if (!(_shapeLazy24(_shared66, _depth26, _maxDepth27))) {
             return false;
         }
     }
@@ -62,251 +63,268 @@ function _lazy_0(value: unknown, depth: number, maxDepth: number): InternalParse
     "label": string;
     "children": Set<_lazy_0Type>;
 }> {
+    let _shared68: TreeNode | undefined;
+    let _shared69: Record<string, unknown> | undefined;
+    let _shared70: Set<string> | undefined;
+    let _shared71: string;
+    let _shared72: unknown;
+    let _shared73: boolean;
+    let _shared74: TreeNode | undefined;
+    let _shared75: Set<unknown> | undefined;
+    let _shared76: number;
+    let _shared77: unknown;
+    let _shared78: unknown;
+    let _shared79: boolean;
+    let _shared80: TreeNode | undefined;
+    let _shared81: InternalParseResult<{
+        "label": string;
+        "children": Set<_lazy_0Type>;
+    }>;
+    let _shared82: number;
+    let _shared83: unknown;
+    let _flags67 = 0;
     if (depth >= maxDepth) {
         return { type: "leaf", code: issueCodes.TOO_DEEP };
     }
     if (!(isPlainObject(value))) {
         return { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" };
     }
-    let _issue1: TreeNode | undefined;
-    let _modified2: Record<string, unknown> | undefined;
-    let _hasModification3 = false;
-    let _unrecognized4: Set<string> | undefined;
-    let _seen_label5 = false;
-    let _seen_children6 = false;
-    for (const _key7 in value) {
-        switch (_key7) {
+    _shared68 = undefined as TreeNode | undefined;
+    _shared69 = undefined as Record<string, unknown> | undefined;
+    _shared70 = undefined as Set<string> | undefined;
+    for (_shared71 in value) {
+        switch (_shared71) {
             case "label":
-                _seen_label5 = true;
-                let _value8: unknown = (value as Record<PropertyKey, unknown>)["label"];
-                let _fieldModified9 = false;
-                if (_value8 === undefined) {
-                    _value8 = _default0;
-                    _fieldModified9 = true;
+                _flags67 |= 2;
+                _shared72 = (value as Record<PropertyKey, unknown>)["label"];
+                _shared73 = false;
+                if (_shared72 === undefined) {
+                    _shared72 = _default0;
+                    _shared73 = true;
                 }
                 else {
-                    if (!(typeof _value8 === "string")) {
-                        _issue1 = addIssue(_issue1, { type: "nest", key: "label", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
+                    if (!(typeof _shared72 === "string")) {
+                        _shared68 = addIssue(_shared68, { type: "nest", key: "label", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
                     }
                     else {
                     }
                 }
-                if (_fieldModified9) {
-                    if (_modified2 === undefined) {
-                        _modified2 = { ...value as Record<PropertyKey, unknown> };
+                if (_shared73) {
+                    if (_shared69 === undefined) {
+                        _shared69 = { ...value as Record<PropertyKey, unknown> };
                     }
-                    _modified2["label"] = _value8;
-                    _hasModification3 = true;
+                    _shared69["label"] = _shared72;
+                    _flags67 |= 1;
                 }
                 break;
             case "children":
-                _seen_children6 = true;
-                let _value10: unknown = (value as Record<PropertyKey, unknown>)["children"];
-                let _fieldModified11 = false;
-                if (!(_value10 instanceof Set)) {
-                    _issue1 = addIssue(_issue1, { type: "nest", key: "children", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Set" } });
+                _flags67 |= 4;
+                _shared72 = (value as Record<PropertyKey, unknown>)["children"];
+                _shared73 = false;
+                if (!(_shared72 instanceof Set)) {
+                    _shared68 = addIssue(_shared68, { type: "nest", key: "children", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Set" } });
                 }
                 else {
-                    let _issue12: TreeNode | undefined;
-                    let _newSet13: Set<unknown> | undefined;
-                    let _index14 = 0;
-                    for (const _element15 of _value10) {
-                        let _modifiedElement16: unknown = _element15;
-                        let _elementModified17 = false;
-                        let _beforeIssue18: TreeNode | undefined = _issue12;
-                        const _refResult19 = _lazy_0(_element15, depth + 1, maxDepth);
-                        if (_refResult19 !== undefined) {
-                            if (isParseSuccess(_refResult19)) {
-                                if (_refResult19.value !== _element15) {
-                                    _modifiedElement16 = _refResult19.value;
-                                    _elementModified17 = true;
+                    _shared74 = undefined as TreeNode | undefined;
+                    _shared75 = undefined as Set<unknown> | undefined;
+                    _shared76 = 0;
+                    for (_shared77 of _shared72) {
+                        _shared78 = _shared77;
+                        _shared79 = false;
+                        _shared80 = _shared74;
+                        _shared81 = _lazy_0(_shared77, depth + 1, maxDepth);
+                        if (_shared81 !== undefined) {
+                            if (isParseSuccess(_shared81)) {
+                                if (_shared81.value !== _shared77) {
+                                    _shared78 = _shared81.value;
+                                    _shared79 = true;
                                 }
                             }
                             else {
-                                _issue12 = addIssue(_issue12, { type: "nest", key: _index14, child: _refResult19 });
+                                _shared74 = addIssue(_shared74, { type: "nest", key: _shared76, child: _shared81 });
                             }
                         }
-                        if (_beforeIssue18 !== _issue12) {
-                            if (_newSet13 !== undefined) {
-                                _newSet13.add(_element15);
+                        if (_shared80 !== _shared74) {
+                            if (_shared75 !== undefined) {
+                                _shared75.add(_shared77);
                             }
                         }
                         else {
-                            if (_elementModified17) {
-                                if (_newSet13 === undefined) {
-                                    _newSet13 = new Set();
-                                    let _prevIndex21 = 0;
-                                    for (const _prev20 of _value10) {
-                                        if (_prevIndex21 >= _index14) {
+                            if (_shared79) {
+                                if (_shared75 === undefined) {
+                                    _shared75 = new Set();
+                                    _shared82 = 0;
+                                    for (_shared83 of _shared72) {
+                                        if (_shared82 >= _shared76) {
                                             break;
                                         }
-                                        _newSet13.add(_prev20);
-                                        _prevIndex21++;
+                                        _shared75.add(_shared83);
+                                        _shared82++;
                                     }
                                 }
-                                _newSet13.add(_modifiedElement16);
+                                _shared75.add(_shared78);
                             }
                             else {
-                                if (_newSet13 !== undefined) {
-                                    _newSet13.add(_element15);
+                                if (_shared75 !== undefined) {
+                                    _shared75.add(_shared77);
                                 }
                             }
                         }
-                        _index14++;
+                        _shared76++;
                     }
-                    if (_issue12 !== undefined) {
-                        _issue1 = addIssue(_issue1, { type: "nest", key: "children", child: _issue12 });
+                    if (_shared74 !== undefined) {
+                        _shared68 = addIssue(_shared68, { type: "nest", key: "children", child: _shared74 });
                     }
                     else {
-                        if (_newSet13 !== undefined) {
-                            if (_newSet13.size !== _index14) {
-                                _issue1 = addIssue(_issue1, { type: "nest", key: "children", child: { type: "leaf", code: issueCodes.DUPLICATE_KEY } });
+                        if (_shared75 !== undefined) {
+                            if (_shared75.size !== _shared76) {
+                                _shared68 = addIssue(_shared68, { type: "nest", key: "children", child: { type: "leaf", code: issueCodes.DUPLICATE_KEY } });
                             }
                         }
                     }
-                    if (_newSet13 !== undefined) {
-                        _value10 = _newSet13;
-                        _fieldModified11 = true;
+                    if (_shared75 !== undefined) {
+                        _shared72 = _shared75;
+                        _shared73 = true;
                     }
                 }
-                if (_fieldModified11) {
-                    if (_modified2 === undefined) {
-                        _modified2 = { ...value as Record<PropertyKey, unknown> };
+                if (_shared73) {
+                    if (_shared69 === undefined) {
+                        _shared69 = { ...value as Record<PropertyKey, unknown> };
                     }
-                    _modified2["children"] = _value10;
-                    _hasModification3 = true;
+                    _shared69["children"] = _shared72;
+                    _flags67 |= 1;
                 }
                 break;
             default:
-                if (_unrecognized4 === undefined) {
-                    _unrecognized4 = new Set();
+                if (_shared70 === undefined) {
+                    _shared70 = new Set();
                 }
-                _unrecognized4.add(_key7);
+                _shared70.add(_shared71);
         }
     }
-    if (!(_seen_label5)) {
+    if (!(((_flags67 & 2) !== 0))) {
         if ("label" in (value as Record<PropertyKey, unknown>)) {
-            let _value8: unknown = (value as Record<PropertyKey, unknown>)["label"];
-            let _fieldModified9 = false;
-            if (_value8 === undefined) {
-                _value8 = _default0;
-                _fieldModified9 = true;
+            _shared72 = (value as Record<PropertyKey, unknown>)["label"];
+            _shared73 = false;
+            if (_shared72 === undefined) {
+                _shared72 = _default0;
+                _shared73 = true;
             }
             else {
-                if (!(typeof _value8 === "string")) {
-                    _issue1 = addIssue(_issue1, { type: "nest", key: "label", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
+                if (!(typeof _shared72 === "string")) {
+                    _shared68 = addIssue(_shared68, { type: "nest", key: "label", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
                 }
                 else {
                 }
             }
-            if (_fieldModified9) {
-                if (_modified2 === undefined) {
-                    _modified2 = { ...value as Record<PropertyKey, unknown> };
+            if (_shared73) {
+                if (_shared69 === undefined) {
+                    _shared69 = { ...value as Record<PropertyKey, unknown> };
                 }
-                _modified2["label"] = _value8;
-                _hasModification3 = true;
+                _shared69["label"] = _shared72;
+                _flags67 |= 1;
             }
         }
         else {
-            if (_modified2 === undefined) {
-                _modified2 = { ...value as Record<PropertyKey, unknown> };
+            if (_shared69 === undefined) {
+                _shared69 = { ...value as Record<PropertyKey, unknown> };
             }
-            _modified2["label"] = _default0;
-            _hasModification3 = true;
+            _shared69["label"] = _default0;
+            _flags67 |= 1;
         }
     }
-    if (!(_seen_children6)) {
+    if (!(((_flags67 & 4) !== 0))) {
         if ("children" in (value as Record<PropertyKey, unknown>)) {
-            let _value10: unknown = (value as Record<PropertyKey, unknown>)["children"];
-            let _fieldModified11 = false;
-            if (!(_value10 instanceof Set)) {
-                _issue1 = addIssue(_issue1, { type: "nest", key: "children", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Set" } });
+            _shared72 = (value as Record<PropertyKey, unknown>)["children"];
+            _shared73 = false;
+            if (!(_shared72 instanceof Set)) {
+                _shared68 = addIssue(_shared68, { type: "nest", key: "children", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Set" } });
             }
             else {
-                let _issue12: TreeNode | undefined;
-                let _newSet13: Set<unknown> | undefined;
-                let _index14 = 0;
-                for (const _element15 of _value10) {
-                    let _modifiedElement16: unknown = _element15;
-                    let _elementModified17 = false;
-                    let _beforeIssue18: TreeNode | undefined = _issue12;
-                    const _refResult19 = _lazy_0(_element15, depth + 1, maxDepth);
-                    if (_refResult19 !== undefined) {
-                        if (isParseSuccess(_refResult19)) {
-                            if (_refResult19.value !== _element15) {
-                                _modifiedElement16 = _refResult19.value;
-                                _elementModified17 = true;
+                _shared74 = undefined as TreeNode | undefined;
+                _shared75 = undefined as Set<unknown> | undefined;
+                _shared76 = 0;
+                for (_shared77 of _shared72) {
+                    _shared78 = _shared77;
+                    _shared79 = false;
+                    _shared80 = _shared74;
+                    _shared81 = _lazy_0(_shared77, depth + 1, maxDepth);
+                    if (_shared81 !== undefined) {
+                        if (isParseSuccess(_shared81)) {
+                            if (_shared81.value !== _shared77) {
+                                _shared78 = _shared81.value;
+                                _shared79 = true;
                             }
                         }
                         else {
-                            _issue12 = addIssue(_issue12, { type: "nest", key: _index14, child: _refResult19 });
+                            _shared74 = addIssue(_shared74, { type: "nest", key: _shared76, child: _shared81 });
                         }
                     }
-                    if (_beforeIssue18 !== _issue12) {
-                        if (_newSet13 !== undefined) {
-                            _newSet13.add(_element15);
+                    if (_shared80 !== _shared74) {
+                        if (_shared75 !== undefined) {
+                            _shared75.add(_shared77);
                         }
                     }
                     else {
-                        if (_elementModified17) {
-                            if (_newSet13 === undefined) {
-                                _newSet13 = new Set();
-                                let _prevIndex21 = 0;
-                                for (const _prev20 of _value10) {
-                                    if (_prevIndex21 >= _index14) {
+                        if (_shared79) {
+                            if (_shared75 === undefined) {
+                                _shared75 = new Set();
+                                _shared82 = 0;
+                                for (_shared83 of _shared72) {
+                                    if (_shared82 >= _shared76) {
                                         break;
                                     }
-                                    _newSet13.add(_prev20);
-                                    _prevIndex21++;
+                                    _shared75.add(_shared83);
+                                    _shared82++;
                                 }
                             }
-                            _newSet13.add(_modifiedElement16);
+                            _shared75.add(_shared78);
                         }
                         else {
-                            if (_newSet13 !== undefined) {
-                                _newSet13.add(_element15);
+                            if (_shared75 !== undefined) {
+                                _shared75.add(_shared77);
                             }
                         }
                     }
-                    _index14++;
+                    _shared76++;
                 }
-                if (_issue12 !== undefined) {
-                    _issue1 = addIssue(_issue1, { type: "nest", key: "children", child: _issue12 });
+                if (_shared74 !== undefined) {
+                    _shared68 = addIssue(_shared68, { type: "nest", key: "children", child: _shared74 });
                 }
                 else {
-                    if (_newSet13 !== undefined) {
-                        if (_newSet13.size !== _index14) {
-                            _issue1 = addIssue(_issue1, { type: "nest", key: "children", child: { type: "leaf", code: issueCodes.DUPLICATE_KEY } });
+                    if (_shared75 !== undefined) {
+                        if (_shared75.size !== _shared76) {
+                            _shared68 = addIssue(_shared68, { type: "nest", key: "children", child: { type: "leaf", code: issueCodes.DUPLICATE_KEY } });
                         }
                     }
                 }
-                if (_newSet13 !== undefined) {
-                    _value10 = _newSet13;
-                    _fieldModified11 = true;
+                if (_shared75 !== undefined) {
+                    _shared72 = _shared75;
+                    _shared73 = true;
                 }
             }
-            if (_fieldModified11) {
-                if (_modified2 === undefined) {
-                    _modified2 = { ...value as Record<PropertyKey, unknown> };
+            if (_shared73) {
+                if (_shared69 === undefined) {
+                    _shared69 = { ...value as Record<PropertyKey, unknown> };
                 }
-                _modified2["children"] = _value10;
-                _hasModification3 = true;
+                _shared69["children"] = _shared72;
+                _flags67 |= 1;
             }
         }
         else {
-            _issue1 = addIssue(_issue1, { type: "nest", key: "children", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
+            _shared68 = addIssue(_shared68, { type: "nest", key: "children", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
         }
     }
-    if (_unrecognized4 !== undefined) {
-        for (const _unrecognizedKey22 of _unrecognized4) {
-            _issue1 = addIssue(_issue1, { type: "nest", key: _unrecognizedKey22, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
+    if (_shared70 !== undefined) {
+        for (_shared71 of _shared70) {
+            _shared68 = addIssue(_shared68, { type: "nest", key: _shared71, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
         }
     }
-    if (_issue1 !== undefined) {
-        return _issue1;
+    if (_shared68 !== undefined) {
+        return _shared68;
     }
-    if (_hasModification3) {
-        return { ok: true as const, value: _modified2 as {
+    if (((_flags67 & 1) !== 0)) {
+        return { ok: true as const, value: _shared69 as {
                 "label": string;
                 "children": Set<_lazy_0Type>;
             } };
@@ -456,252 +474,272 @@ function _stop__lazy_0(value: unknown, depth: number, maxDepth: number): Interna
     "label": string;
     "children": Set<_lazy_0Type>;
 }> {
+    let _shared84: TreeNode | undefined;
+    let _shared85: unknown;
+    let _shared86: boolean;
+    let _shared88: number;
+    let _shared89: Record<string, unknown> | undefined;
+    let _shared90: Set<string> | undefined;
+    let _shared91: string;
+    let _shared92: unknown;
+    let _shared93: boolean;
+    let _shared94: TreeNode | undefined;
+    let _shared95: Set<unknown> | undefined;
+    let _shared96: number;
+    let _shared97: unknown;
+    let _shared98: unknown;
+    let _shared99: boolean;
+    let _shared100: TreeNode | undefined;
+    let _shared101: InternalParseResult<{
+        "label": string;
+        "children": Set<_lazy_0Type>;
+    }>;
+    let _shared102: number;
+    let _shared103: unknown;
     if (depth >= maxDepth) {
         return { type: "leaf", code: "custom" as CustomIssueCode };
     }
-    let issue: TreeNode | undefined;
-    let changed: unknown = value;
-    let modified = false;
-    if (!(isPlainObject(changed))) {
+    _shared84 = undefined as TreeNode | undefined;
+    _shared85 = value;
+    _shared86 = false;
+    if (!(isPlainObject(_shared85))) {
         return { type: "leaf", code: "custom" as CustomIssueCode };
     }
     else {
-        let _issue43: TreeNode | undefined;
-        let _modified44: Record<string, unknown> | undefined;
-        let _hasModification45 = false;
-        let _unrecognized46: Set<string> | undefined;
-        let _seen_label47 = false;
-        let _seen_children48 = false;
-        for (const _key49 in changed) {
-            switch (_key49) {
+        _shared88 = 0;
+        _shared84 = undefined as TreeNode | undefined;
+        _shared89 = undefined as Record<string, unknown> | undefined;
+        _shared90 = undefined as Set<string> | undefined;
+        for (_shared91 in _shared85) {
+            switch (_shared91) {
                 case "label":
-                    _seen_label47 = true;
-                    let _value50: unknown = (changed as Record<PropertyKey, unknown>)["label"];
-                    let _fieldModified51 = false;
-                    if (_value50 === undefined) {
-                        _value50 = _default0;
-                        _fieldModified51 = true;
+                    _shared88 |= 2;
+                    _shared92 = (_shared85 as Record<PropertyKey, unknown>)["label"];
+                    _shared93 = false;
+                    if (_shared92 === undefined) {
+                        _shared92 = _default0;
+                        _shared93 = true;
                     }
                     else {
-                        if (!(typeof _value50 === "string")) {
+                        if (!(typeof _shared92 === "string")) {
                             return { type: "leaf", code: "custom" as CustomIssueCode };
                         }
                         else {
                         }
                     }
-                    if (_fieldModified51) {
-                        if (_modified44 === undefined) {
-                            _modified44 = { ...changed as Record<PropertyKey, unknown> };
+                    if (_shared93) {
+                        if (_shared89 === undefined) {
+                            _shared89 = { ..._shared85 as Record<PropertyKey, unknown> };
                         }
-                        _modified44["label"] = _value50;
-                        _hasModification45 = true;
+                        _shared89["label"] = _shared92;
+                        _shared88 |= 1;
                     }
                     break;
                 case "children":
-                    _seen_children48 = true;
-                    let _value52: unknown = (changed as Record<PropertyKey, unknown>)["children"];
-                    let _fieldModified53 = false;
-                    if (!(_value52 instanceof Set)) {
+                    _shared88 |= 4;
+                    _shared92 = (_shared85 as Record<PropertyKey, unknown>)["children"];
+                    _shared93 = false;
+                    if (!(_shared92 instanceof Set)) {
                         return { type: "leaf", code: "custom" as CustomIssueCode };
                     }
                     else {
-                        let _issue54: TreeNode | undefined;
-                        let _newSet55: Set<unknown> | undefined;
-                        let _index56 = 0;
-                        for (const _element57 of _value52) {
-                            let _modifiedElement58: unknown = _element57;
-                            let _elementModified59 = false;
-                            let _beforeIssue60: TreeNode | undefined = _issue54;
-                            const _refResult61 = _stop__lazy_0(_element57, depth + 1, maxDepth);
-                            if (_refResult61 !== undefined) {
-                                if (isParseSuccess(_refResult61)) {
-                                    if (_refResult61.value !== _element57) {
-                                        _modifiedElement58 = _refResult61.value;
-                                        _elementModified59 = true;
+                        _shared94 = undefined as TreeNode | undefined;
+                        _shared95 = undefined as Set<unknown> | undefined;
+                        _shared96 = 0;
+                        for (_shared97 of _shared92) {
+                            _shared98 = _shared97;
+                            _shared99 = false;
+                            _shared100 = _shared94;
+                            _shared101 = _stop__lazy_0(_shared97, depth + 1, maxDepth);
+                            if (_shared101 !== undefined) {
+                                if (isParseSuccess(_shared101)) {
+                                    if (_shared101.value !== _shared97) {
+                                        _shared98 = _shared101.value;
+                                        _shared99 = true;
                                     }
                                 }
                                 else {
                                     return { type: "leaf", code: "custom" as CustomIssueCode };
                                 }
                             }
-                            if (_beforeIssue60 !== _issue54) {
-                                if (_newSet55 !== undefined) {
-                                    _newSet55.add(_element57);
+                            if (_shared100 !== _shared94) {
+                                if (_shared95 !== undefined) {
+                                    _shared95.add(_shared97);
                                 }
                             }
                             else {
-                                if (_elementModified59) {
-                                    if (_newSet55 === undefined) {
-                                        _newSet55 = new Set();
-                                        let _prevIndex63 = 0;
-                                        for (const _prev62 of _value52) {
-                                            if (_prevIndex63 >= _index56) {
+                                if (_shared99) {
+                                    if (_shared95 === undefined) {
+                                        _shared95 = new Set();
+                                        _shared102 = 0;
+                                        for (_shared103 of _shared92) {
+                                            if (_shared102 >= _shared96) {
                                                 break;
                                             }
-                                            _newSet55.add(_prev62);
-                                            _prevIndex63++;
+                                            _shared95.add(_shared103);
+                                            _shared102++;
                                         }
                                     }
-                                    _newSet55.add(_modifiedElement58);
+                                    _shared95.add(_shared98);
                                 }
                                 else {
-                                    if (_newSet55 !== undefined) {
-                                        _newSet55.add(_element57);
+                                    if (_shared95 !== undefined) {
+                                        _shared95.add(_shared97);
                                     }
                                 }
                             }
-                            _index56++;
-                            if (_newSet55 !== undefined) {
-                                if (_newSet55.size !== _index56) {
+                            _shared96++;
+                            if (_shared95 !== undefined) {
+                                if (_shared95.size !== _shared96) {
                                     return { type: "leaf", code: "custom" as CustomIssueCode };
                                 }
                             }
                         }
-                        if (_issue54 !== undefined) {
+                        if (_shared94 !== undefined) {
                             return { type: "leaf", code: "custom" as CustomIssueCode };
                         }
-                        if (_newSet55 !== undefined) {
-                            _value52 = _newSet55;
-                            _fieldModified53 = true;
+                        if (_shared95 !== undefined) {
+                            _shared92 = _shared95;
+                            _shared93 = true;
                         }
                     }
-                    if (_fieldModified53) {
-                        if (_modified44 === undefined) {
-                            _modified44 = { ...changed as Record<PropertyKey, unknown> };
+                    if (_shared93) {
+                        if (_shared89 === undefined) {
+                            _shared89 = { ..._shared85 as Record<PropertyKey, unknown> };
                         }
-                        _modified44["children"] = _value52;
-                        _hasModification45 = true;
+                        _shared89["children"] = _shared92;
+                        _shared88 |= 1;
                     }
                     break;
                 default: return { type: "leaf", code: "custom" as CustomIssueCode };
             }
         }
-        if (!(_seen_label47)) {
-            if ("label" in (changed as Record<PropertyKey, unknown>)) {
-                let _value50: unknown = (changed as Record<PropertyKey, unknown>)["label"];
-                let _fieldModified51 = false;
-                if (_value50 === undefined) {
-                    _value50 = _default0;
-                    _fieldModified51 = true;
+        if (!(((_shared88 & 2) !== 0))) {
+            if ("label" in (_shared85 as Record<PropertyKey, unknown>)) {
+                _shared92 = (_shared85 as Record<PropertyKey, unknown>)["label"];
+                _shared93 = false;
+                if (_shared92 === undefined) {
+                    _shared92 = _default0;
+                    _shared93 = true;
                 }
                 else {
-                    if (!(typeof _value50 === "string")) {
+                    if (!(typeof _shared92 === "string")) {
                         return { type: "leaf", code: "custom" as CustomIssueCode };
                     }
                     else {
                     }
                 }
-                if (_fieldModified51) {
-                    if (_modified44 === undefined) {
-                        _modified44 = { ...changed as Record<PropertyKey, unknown> };
+                if (_shared93) {
+                    if (_shared89 === undefined) {
+                        _shared89 = { ..._shared85 as Record<PropertyKey, unknown> };
                     }
-                    _modified44["label"] = _value50;
-                    _hasModification45 = true;
+                    _shared89["label"] = _shared92;
+                    _shared88 |= 1;
                 }
             }
             else {
-                if (_modified44 === undefined) {
-                    _modified44 = { ...changed as Record<PropertyKey, unknown> };
+                if (_shared89 === undefined) {
+                    _shared89 = { ..._shared85 as Record<PropertyKey, unknown> };
                 }
-                _modified44["label"] = _default0;
-                _hasModification45 = true;
+                _shared89["label"] = _default0;
+                _shared88 |= 1;
             }
         }
-        if (!(_seen_children48)) {
-            if ("children" in (changed as Record<PropertyKey, unknown>)) {
-                let _value52: unknown = (changed as Record<PropertyKey, unknown>)["children"];
-                let _fieldModified53 = false;
-                if (!(_value52 instanceof Set)) {
+        if (!(((_shared88 & 4) !== 0))) {
+            if ("children" in (_shared85 as Record<PropertyKey, unknown>)) {
+                _shared92 = (_shared85 as Record<PropertyKey, unknown>)["children"];
+                _shared93 = false;
+                if (!(_shared92 instanceof Set)) {
                     return { type: "leaf", code: "custom" as CustomIssueCode };
                 }
                 else {
-                    let _issue54: TreeNode | undefined;
-                    let _newSet55: Set<unknown> | undefined;
-                    let _index56 = 0;
-                    for (const _element57 of _value52) {
-                        let _modifiedElement58: unknown = _element57;
-                        let _elementModified59 = false;
-                        let _beforeIssue60: TreeNode | undefined = _issue54;
-                        const _refResult61 = _stop__lazy_0(_element57, depth + 1, maxDepth);
-                        if (_refResult61 !== undefined) {
-                            if (isParseSuccess(_refResult61)) {
-                                if (_refResult61.value !== _element57) {
-                                    _modifiedElement58 = _refResult61.value;
-                                    _elementModified59 = true;
+                    _shared94 = undefined as TreeNode | undefined;
+                    _shared95 = undefined as Set<unknown> | undefined;
+                    _shared96 = 0;
+                    for (_shared97 of _shared92) {
+                        _shared98 = _shared97;
+                        _shared99 = false;
+                        _shared100 = _shared94;
+                        _shared101 = _stop__lazy_0(_shared97, depth + 1, maxDepth);
+                        if (_shared101 !== undefined) {
+                            if (isParseSuccess(_shared101)) {
+                                if (_shared101.value !== _shared97) {
+                                    _shared98 = _shared101.value;
+                                    _shared99 = true;
                                 }
                             }
                             else {
                                 return { type: "leaf", code: "custom" as CustomIssueCode };
                             }
                         }
-                        if (_beforeIssue60 !== _issue54) {
-                            if (_newSet55 !== undefined) {
-                                _newSet55.add(_element57);
+                        if (_shared100 !== _shared94) {
+                            if (_shared95 !== undefined) {
+                                _shared95.add(_shared97);
                             }
                         }
                         else {
-                            if (_elementModified59) {
-                                if (_newSet55 === undefined) {
-                                    _newSet55 = new Set();
-                                    let _prevIndex63 = 0;
-                                    for (const _prev62 of _value52) {
-                                        if (_prevIndex63 >= _index56) {
+                            if (_shared99) {
+                                if (_shared95 === undefined) {
+                                    _shared95 = new Set();
+                                    _shared102 = 0;
+                                    for (_shared103 of _shared92) {
+                                        if (_shared102 >= _shared96) {
                                             break;
                                         }
-                                        _newSet55.add(_prev62);
-                                        _prevIndex63++;
+                                        _shared95.add(_shared103);
+                                        _shared102++;
                                     }
                                 }
-                                _newSet55.add(_modifiedElement58);
+                                _shared95.add(_shared98);
                             }
                             else {
-                                if (_newSet55 !== undefined) {
-                                    _newSet55.add(_element57);
+                                if (_shared95 !== undefined) {
+                                    _shared95.add(_shared97);
                                 }
                             }
                         }
-                        _index56++;
-                        if (_newSet55 !== undefined) {
-                            if (_newSet55.size !== _index56) {
+                        _shared96++;
+                        if (_shared95 !== undefined) {
+                            if (_shared95.size !== _shared96) {
                                 return { type: "leaf", code: "custom" as CustomIssueCode };
                             }
                         }
                     }
-                    if (_issue54 !== undefined) {
+                    if (_shared94 !== undefined) {
                         return { type: "leaf", code: "custom" as CustomIssueCode };
                     }
-                    if (_newSet55 !== undefined) {
-                        _value52 = _newSet55;
-                        _fieldModified53 = true;
+                    if (_shared95 !== undefined) {
+                        _shared92 = _shared95;
+                        _shared93 = true;
                     }
                 }
-                if (_fieldModified53) {
-                    if (_modified44 === undefined) {
-                        _modified44 = { ...changed as Record<PropertyKey, unknown> };
+                if (_shared93) {
+                    if (_shared89 === undefined) {
+                        _shared89 = { ..._shared85 as Record<PropertyKey, unknown> };
                     }
-                    _modified44["children"] = _value52;
-                    _hasModification45 = true;
+                    _shared89["children"] = _shared92;
+                    _shared88 |= 1;
                 }
             }
             else {
                 return { type: "leaf", code: "custom" as CustomIssueCode };
             }
         }
-        if (_unrecognized46 !== undefined) {
-            for (const _unrecognizedKey64 of _unrecognized46) {
+        if (_shared90 !== undefined) {
+            for (_shared91 of _shared90) {
                 return { type: "leaf", code: "custom" as CustomIssueCode };
             }
         }
-        if (_issue43 !== undefined) {
+        if (_shared84 !== undefined) {
             return { type: "leaf", code: "custom" as CustomIssueCode };
         }
-        if (_hasModification45) {
-            changed = _modified44;
-            modified = true;
+        if (((_shared88 & 1) !== 0)) {
+            _shared85 = _shared89;
+            _shared86 = true;
         }
     }
-    if (modified) {
-        return { ok: true as const, value: changed as {
+    if (_shared86) {
+        return { ok: true as const, value: _shared85 as {
                 "label": string;
                 "children": Set<_lazy_0Type>;
             } };

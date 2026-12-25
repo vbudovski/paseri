@@ -38,7 +38,7 @@ function _extrasOk6(_obj4: Record<string, unknown>): boolean | undefined {
 function _shapeArray10(_arr7: unknown[]): boolean | undefined {
     for (let _i8 = 0; _i8 < _arr7.length; _i8++) {
         const _el1 = _arr7[_i8];
-        const _verdict9 = isPlainObject(_el1) && (typeof _el1["id"] === "number" && !(Number.isNaN(_el1["id"]))) && _extrasOk6(_el1 as Record<PropertyKey, unknown>);
+        const _verdict9: boolean | undefined = isPlainObject(_el1) && (typeof _el1["id"] === "number" && !(Number.isNaN(_el1["id"]))) && _extrasOk6(_el1 as Record<PropertyKey, unknown>);
         if (!(_verdict9)) {
             return _verdict9;
         }
@@ -57,7 +57,7 @@ function _shapeArray16(_arr14: unknown[]): boolean {
 }
 
 function _shapeUnion38(_val18: unknown): boolean | undefined {
-    const _verdict37 = Array.isArray(_val18) && _shapeArray10(_val18);
+    const _verdict37: boolean | undefined = Array.isArray(_val18) && _shapeArray10(_val18);
     if (_verdict37 !== false) {
         return _verdict37;
     }
@@ -230,7 +230,7 @@ function _validateUnionStripContainers(value: unknown, options?: {
     if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
         throw new Error("maxDepth must be a positive integer.");
     }
-    const _verdict17 = Array.isArray(value) && _shapeArray10(value);
+    const _verdict17: boolean | undefined = Array.isArray(value) && _shapeArray10(value);
     if (_verdict17) {
         return undefined;
     }
@@ -318,7 +318,7 @@ function _isUnionStripContainers(value: unknown, options?: {
     if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
         throw new Error("maxDepth must be a positive integer.");
     }
-    const _verdict77 = Array.isArray(value) && _shapeArray10(value);
+    const _verdict77: boolean | undefined = Array.isArray(value) && _shapeArray10(value);
     if (_verdict77) {
         return true;
     }

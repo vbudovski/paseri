@@ -25,6 +25,12 @@ const treeArray: p.Schema<TreeNode> = p.lazy(() => p.object({ value: p.number(),
 const treeSet: p.Schema<unknown> = p.lazy(() =>
     p.object({ label: p.string().optional().default('x'), children: p.set(treeSet) }),
 );
+const treeTagged: p.Schema<unknown> = p.lazy(() =>
+    p.union(
+        p.object({ kind: p.literal('leaf'), at: p.object({ line: p.number() }).strip() }).strip(),
+        p.object({ kind: p.literal('branch'), left: treeTagged, rest: p.set(treeTagged) }).strip(),
+    ),
+);
 const treeMapKey: p.Schema<unknown> = p.lazy(() => p.object({ children: p.map(treeMapKey, p.number()) }));
 const treeTuple: p.Schema<unknown> = p.lazy(() => p.object({ children: p.tuple(treeTuple, p.string()).optional() }));
 // A record whose values recurse, alone and inside a JSON-value union.
@@ -418,6 +424,12 @@ const MATRIX: readonly MatrixEntry[] = [
     { name: 'RefineOverloadedHelper', schema: p.number().refine((age) => isAdultAge(age), { code: 'minor' }) },
     { name: 'Chain', schema: p.string().chain(p.number(), (value) => ({ ok: true, value: Number(value) })) },
     {
+        name: 'ChainToStrip',
+        schema: p.object({
+            item: p.string().chain(p.object({ id: p.string() }).strip(), (id) => ({ ok: true, value: { id } })),
+        }),
+    },
+    {
         // Under a refine or chain whose inner schema changes its input, `is` takes the value from the inner validation:
         // after a check when no callback is inside, alone when one is.
         name: 'RefineChangingInner',
@@ -509,6 +521,7 @@ const MATRIX: readonly MatrixEntry[] = [
     // read: container helpers, length and size bounds, tuple indexes and extras loops, in every position.
     { name: 'LazyTreeArray', schema: treeArray },
     { name: 'LazyTreeSet', schema: treeSet },
+    { name: 'LazyTreeTagged', schema: treeTagged },
     { name: 'LazyTreeMapKey', schema: treeMapKey },
     { name: 'LazyTreeTuple', schema: treeTuple },
     { name: 'LazyRecordTree', schema: recordTree },

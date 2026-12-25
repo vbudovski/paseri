@@ -175,6 +175,8 @@ function functionType(paramType: ts.TypeNode, returnType: ts.TypeNode): ts.Funct
 const undefinedType: ts.KeywordTypeNode = factory.createKeywordTypeNode(ts.SyntaxKind.UndefinedKeyword);
 const unknownType: ts.KeywordTypeNode = factory.createKeywordTypeNode(ts.SyntaxKind.UnknownKeyword);
 const booleanType: ts.KeywordTypeNode = factory.createKeywordTypeNode(ts.SyntaxKind.BooleanKeyword);
+const numberType: ts.KeywordTypeNode = factory.createKeywordTypeNode(ts.SyntaxKind.NumberKeyword);
+const bigintType: ts.KeywordTypeNode = factory.createKeywordTypeNode(ts.SyntaxKind.BigIntKeyword);
 const trueLiteral: ts.TrueLiteral = factory.createTrue();
 const falseLiteral: ts.FalseLiteral = factory.createFalse();
 const undefinedExpression: ts.Identifier = identifier('undefined');
@@ -390,6 +392,7 @@ export {
     assignOwnPropertyDynamic,
     asType,
     bigintLiteral,
+    bigintType,
     binary,
     block,
     booleanType,
@@ -422,6 +425,7 @@ export {
     not,
     notEquals,
     nullExpression,
+    numberType,
     numericLiteral,
     objectLiteral,
     postfixIncrement,

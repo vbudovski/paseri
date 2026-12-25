@@ -32,6 +32,8 @@ type _lazy_0Type = {
 };
 
 function _objectIs17(_val11: unknown, _depth12: number, _maxDepth13: number): boolean {
+    let _shared18: unknown;
+    let _shared19: string;
     {
         if (!(isPlainObject(_val11))) {
             return false;
@@ -39,24 +41,24 @@ function _objectIs17(_val11: unknown, _depth12: number, _maxDepth13: number): bo
         if (!("value" in _val11)) {
             return false;
         }
-        const _value14 = (_val11 as Record<PropertyKey, unknown>)["value"];
+        _shared18 = (_val11 as Record<PropertyKey, unknown>)["value"];
         {
-            if (!(typeof _value14 === "string")) {
+            if (!(typeof _shared18 === "string")) {
                 return false;
             }
         }
         if ("next" in _val11) {
-            const _value15 = (_val11 as Record<PropertyKey, unknown>)["next"];
-            if (_value15 !== undefined) {
-                if (!(_is__lazy_0(_value15, _depth12, _maxDepth13))) {
+            _shared18 = (_val11 as Record<PropertyKey, unknown>)["next"];
+            if (_shared18 !== undefined) {
+                if (!(_is__lazy_0(_shared18, _depth12, _maxDepth13))) {
                     return false;
                 }
             }
             else {
             }
         }
-        for (const _key16 in _val11) {
-            if (!(_key16 === "value" || _key16 === "next")) {
+        for (_shared19 in _val11) {
+            if (!(_shared19 === "value" || _shared19 === "next")) {
                 return false;
             }
         }
@@ -73,61 +75,72 @@ function _lazy_0(value: unknown, depth: number, maxDepth: number): InternalParse
     "value": string;
     "next"?: _lazy_0Type | undefined;
 }> {
+    let _shared20: TreeNode | undefined;
+    let _shared21: unknown;
+    let _shared22: boolean;
+    let _shared23: TreeNode | undefined;
+    let _shared24: unknown;
+    let _shared25: boolean;
+    let _shared26: InternalParseResult<{
+        "value": string;
+        "next"?: _lazy_0Type | undefined;
+    }>;
+    let _shared27: string;
     if (depth >= maxDepth) {
         return { type: "leaf", code: issueCodes.TOO_DEEP };
     }
-    let _refineIssue2: TreeNode | undefined;
-    let _refineValue3: unknown = value;
-    let _refineModified4 = false;
-    if (!(isPlainObject(_refineValue3))) {
-        _refineIssue2 = addIssue(_refineIssue2, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" });
+    _shared20 = undefined as TreeNode | undefined;
+    _shared21 = value;
+    _shared22 = false;
+    if (!(isPlainObject(_shared21))) {
+        _shared20 = addIssue(_shared20, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" });
     }
     else {
-        let _issue5: TreeNode | undefined;
-        let _value6: unknown;
-        const _has7 = "value" in _refineValue3;
-        if (_has7) {
-            _value6 = (_refineValue3 as Record<PropertyKey, unknown>)["value"];
-            if (!(typeof _value6 === "string")) {
-                _issue5 = addIssue(_issue5, { type: "nest", key: "value", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
+        _shared23 = undefined as TreeNode | undefined;
+        _shared24 = undefined;
+        _shared25 = "value" in _shared21;
+        if (_shared25) {
+            _shared24 = (_shared21 as Record<PropertyKey, unknown>)["value"];
+            if (!(typeof _shared24 === "string")) {
+                _shared23 = addIssue(_shared23, { type: "nest", key: "value", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
             }
             else {
             }
         }
-        let _value8: unknown;
-        _value8 = (_refineValue3 as Record<PropertyKey, unknown>)["next"];
-        if (_value8 !== undefined) {
-            const _refResult9 = _lazy_0(_value8, depth + 1, maxDepth);
-            if (_refResult9 !== undefined) {
-                _issue5 = addIssue(_issue5, { type: "nest", key: "next", child: _refResult9 as TreeNode });
+        _shared24 = undefined;
+        _shared24 = (_shared21 as Record<PropertyKey, unknown>)["next"];
+        if (_shared24 !== undefined) {
+            _shared26 = _lazy_0(_shared24, depth + 1, maxDepth);
+            if (_shared26 !== undefined) {
+                _shared23 = addIssue(_shared23, { type: "nest", key: "next", child: _shared26 as TreeNode });
             }
         }
         else {
         }
-        if (!(_has7)) {
-            _issue5 = addIssue(_issue5, { type: "nest", key: "value", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
+        if (!(_shared25)) {
+            _shared23 = addIssue(_shared23, { type: "nest", key: "value", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
         }
-        for (const _key10 in _refineValue3) {
-            if (!(_key10 === "value" || _key10 === "next")) {
-                _issue5 = addIssue(_issue5, { type: "nest", key: _key10, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
+        for (_shared27 in _shared21) {
+            if (!(_shared27 === "value" || _shared27 === "next")) {
+                _shared23 = addIssue(_shared23, { type: "nest", key: _shared27, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
             }
         }
-        if (_issue5 !== undefined) {
-            _refineIssue2 = addIssue(_refineIssue2, _issue5);
+        if (_shared23 !== undefined) {
+            _shared20 = addIssue(_shared20, _shared23);
         }
     }
-    if (_refineIssue2 !== undefined) {
-        return _refineIssue2;
+    if (_shared20 !== undefined) {
+        return _shared20;
     }
     else {
-        if (!(_refine1(_refineValue3 as {
+        if (!(_refine1(_shared21 as {
             "value": string;
             "next"?: _lazy_0Type | undefined;
         }))) {
             return { type: "leaf", code: "blank" as CustomIssueCode };
         }
-        if (_refineModified4) {
-            return { ok: true as const, value: _refineValue3 as {
+        if (_shared22) {
+            return { ok: true as const, value: _shared21 as {
                     "value": string;
                     "next"?: _lazy_0Type | undefined;
                 } };

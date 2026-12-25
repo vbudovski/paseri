@@ -15,7 +15,7 @@ function _validatePlainDate(value: unknown, options?: {
         if (!(value instanceof Temporal.PlainDate)) {
             return { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Temporal.PlainDate" };
         }
-        const _iso1 = value.calendarId === "iso8601";
+        const _iso1: boolean = value.calendarId === "iso8601";
         if (!(_iso1 ? value.year > 2020 || value.year === 2020 && (value.month > 1 || value.month === 1 && value.day >= 1) : Temporal.PlainDate.compare(value, _bound2) >= 0)) {
             return { type: "leaf", code: issueCodes.TOO_DATED };
         }
@@ -60,7 +60,7 @@ function _isPlainDate(value: unknown, options?: {
         if (!(value instanceof Temporal.PlainDate)) {
             return false;
         }
-        const _iso3 = value.calendarId === "iso8601";
+        const _iso3: boolean = value.calendarId === "iso8601";
         if (!(_iso3 ? value.year > 2020 || value.year === 2020 && (value.month > 1 || value.month === 1 && value.day >= 1) : Temporal.PlainDate.compare(value, _bound2) >= 0)) {
             return false;
         }

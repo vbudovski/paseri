@@ -51,43 +51,51 @@ function _lazy_0(value: unknown, depth: number, maxDepth: number): InternalParse
     "value": string;
     "next"?: _lazy_0Type | undefined;
 }> {
+    let _shared11: TreeNode | undefined;
+    let _shared12: unknown;
+    let _shared13: boolean;
+    let _shared14: InternalParseResult<{
+        "value": string;
+        "next"?: _lazy_0Type | undefined;
+    }>;
+    let _shared15: string;
     if (depth >= maxDepth) {
         return { type: "leaf", code: issueCodes.TOO_DEEP };
     }
     if (!(isPlainObject(value))) {
         return { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "object" };
     }
-    let _issue1: TreeNode | undefined;
-    let _value2: unknown;
-    const _has3 = "value" in value;
-    if (_has3) {
-        _value2 = (value as Record<PropertyKey, unknown>)["value"];
-        if (!(typeof _value2 === "string")) {
-            _issue1 = addIssue(_issue1, { type: "nest", key: "value", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
+    _shared11 = undefined as TreeNode | undefined;
+    _shared12 = undefined;
+    _shared13 = "value" in value;
+    if (_shared13) {
+        _shared12 = (value as Record<PropertyKey, unknown>)["value"];
+        if (!(typeof _shared12 === "string")) {
+            _shared11 = addIssue(_shared11, { type: "nest", key: "value", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "string" } });
         }
         else {
         }
     }
-    let _value4: unknown;
-    _value4 = (value as Record<PropertyKey, unknown>)["next"];
-    if (_value4 !== undefined) {
-        const _refResult5 = _lazy_0(_value4, depth + 1, maxDepth);
-        if (_refResult5 !== undefined) {
-            _issue1 = addIssue(_issue1, { type: "nest", key: "next", child: _refResult5 as TreeNode });
+    _shared12 = undefined;
+    _shared12 = (value as Record<PropertyKey, unknown>)["next"];
+    if (_shared12 !== undefined) {
+        _shared14 = _lazy_0(_shared12, depth + 1, maxDepth);
+        if (_shared14 !== undefined) {
+            _shared11 = addIssue(_shared11, { type: "nest", key: "next", child: _shared14 as TreeNode });
         }
     }
     else {
     }
-    if (!(_has3)) {
-        _issue1 = addIssue(_issue1, { type: "nest", key: "value", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
+    if (!(_shared13)) {
+        _shared11 = addIssue(_shared11, { type: "nest", key: "value", child: { type: "leaf", code: issueCodes.MISSING_VALUE } });
     }
-    for (const _key6 in value) {
-        if (!(_key6 === "value" || _key6 === "next")) {
-            _issue1 = addIssue(_issue1, { type: "nest", key: _key6, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
+    for (_shared15 in value) {
+        if (!(_shared15 === "value" || _shared15 === "next")) {
+            _shared11 = addIssue(_shared11, { type: "nest", key: _shared15, child: { type: "leaf", code: issueCodes.UNRECOGNIZED_KEY } });
         }
     }
-    if (_issue1 !== undefined) {
-        return _issue1;
+    if (_shared11 !== undefined) {
+        return _shared11;
     }
     return undefined;
 }

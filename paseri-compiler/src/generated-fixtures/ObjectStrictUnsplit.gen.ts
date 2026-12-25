@@ -47,7 +47,7 @@ function _validateObjectStrictUnsplit(value: unknown, options?: {
             _issue2 = addIssue(_issue2, { type: "nest", key: "at", child: { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Date" } });
         }
         else {
-            const _time5 = _value3.getTime();
+            const _time5: number = _value3.getTime();
             _labelCheck6: {
                 if (Number.isNaN(_time5)) {
                     _issue2 = addIssue(_issue2, { type: "nest", key: "at", child: { type: "leaf", code: issueCodes.INVALID_DATE } });
@@ -122,7 +122,7 @@ function _isObjectStrictUnsplit(value: unknown, options?: {
             if (!(_value8 instanceof Date)) {
                 return false;
             }
-            const _time9 = _value8.getTime();
+            const _time9: number = _value8.getTime();
             if (Number.isNaN(_time9)) {
                 return false;
             }
