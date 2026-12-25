@@ -133,8 +133,17 @@ function validFields(fields: readonly Field[], nested: Nested): ValidField[] | u
     return valid;
 }
 
-function validObject(fields: readonly ValidField[], mode: Mode, nested: Nested): fc.Arbitrary<BuiltValue> {
-    const extraKeys = mode === 'strict' ? fc.constant([]) : fc.subarray(unknownKeys);
+function unknownKeysBeside(names: readonly string[]): string[] {
+    return unknownKeys.filter((key) => !names.includes(key));
+}
+
+function validObject(
+    fields: readonly ValidField[],
+    mode: Mode,
+    nested: Nested,
+    fieldNames: readonly string[] = fields.map(([name]) => name),
+): fc.Arbitrary<BuiltValue> {
+    const extraKeys = mode === 'strict' ? fc.constant([]) : fc.subarray(unknownKeysBeside(fieldNames));
     return fc.tuple(fc.tuple(...fields.map(([, value]) => value)), extraKeys).map(([values, extras]) => {
         const input: [string, unknown][] = [];
         const output: [string, unknown][] = [];
@@ -226,6 +235,7 @@ function faultyObject(
     nested: Nested,
 ): fc.Arbitrary<Fault> | undefined {
     const allValid = validFields(fields, nested);
+    const names = [...fixed, ...fields].map(([name]) => name);
     const fieldFaults = fields.flatMap(([name, spec], index) => {
         const others = validFields(
             fields.filter((_, position) => position !== index),
@@ -234,7 +244,7 @@ function faultyObject(
         if (others === undefined) {
             return [];
         }
-        const rest = validObject([...fixed, ...others], mode, nested);
+        const rest = validObject([...fixed, ...others], mode, nested, names);
         const faulty = nested.faultyInput(spec)?.chain((fault) =>
             rest.map(({ input }) => ({
                 input: withKey(input, name, fault.input),
@@ -248,7 +258,10 @@ function faultyObject(
     const unknownKey =
         mode === 'strict' && allValid !== undefined
             ? fc
-                  .tuple(validObject([...fixed, ...allValid], mode, nested), fc.constantFrom(...unknownKeys))
+                  .tuple(
+                      validObject([...fixed, ...allValid], mode, nested),
+                      fc.constantFrom(...unknownKeysBeside(names)),
+                  )
                   .map(([{ input }, key]) => ({
                       input: withKey(input, key, 1),
                       messages: [{ path: [key], message: 'unrecognized_key' }],
