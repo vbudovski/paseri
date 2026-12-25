@@ -1,6 +1,6 @@
 import * as p from '@paseri/paseri';
 import { expect } from '@std/expect';
-import { it } from '@std/testing/bdd';
+import { describe, it } from '@std/testing/bdd';
 import { assertSpyCalls, spy } from '@std/testing/mock';
 import fc from 'fast-check';
 import '@paseri/paseri/introspect';
@@ -196,6 +196,40 @@ it('throws on an invalid maxDepth for a non-recursive schema too, matching the r
         expect(() => validator('x', { maxDepth: bad })).toThrow('maxDepth must be a positive integer.');
     }
     expect(validator('x', { maxDepth: 5 }).ok).toBe(true);
+});
+
+describe('an object that parses to its input', () => {
+    const shape = { id: p.number(), tags: p.array(p.string()), nested: p.object({ name: p.string() }).strict() };
+    // A second copy of the checks does not change the results. Only the generated code shows it.
+    const delegate = 'return _isObj(value, options) ? undefined : _slowObj(value, options);';
+
+    for (const mode of ['strict', 'passthrough'] as const) {
+        const schema = p.object(shape)[mode]();
+
+        it(`checks the shape once, in is, for ${mode}`, () => {
+            expect(toSource(schema.toIR(), { name: 'Obj' })).toContain(delegate);
+        });
+
+        it(`throws on an invalid maxDepth for ${mode}`, () => {
+            const validator = compileSync(schema);
+            expect(validator).not.toBe(null);
+            if (validator === null) {
+                return;
+            }
+            const valid = { id: 1, tags: ['a'], nested: { name: 'b' } };
+            for (const input of [valid, { ...valid, id: 'no' }]) {
+                for (const maxDepth of [Number.NaN, Number.POSITIVE_INFINITY, 0, -1, 1.5]) {
+                    expect(() => validator(input, { maxDepth })).toThrow('maxDepth must be a positive integer.');
+                }
+            }
+        });
+    }
+
+    it('keeps its own check when parsing changes the value', () => {
+        const stripped = p.object({ id: p.number() }).strip();
+        expect(toSource(stripped.toIR(), { name: 'Obj' })).not.toContain(delegate);
+        expect(compileSync(stripped)?.({ id: 1, extra: 2 })).toEqual({ ok: true, value: { id: 1 } });
+    });
 });
 
 it('exposes is on the compiled object', () => {

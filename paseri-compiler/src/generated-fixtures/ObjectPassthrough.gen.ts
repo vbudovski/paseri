@@ -63,18 +63,7 @@ function _validateObjectPassthrough(value: unknown, options?: {
 }): InternalParseResult<{
     "foo": string;
 }> {
-    const maxDepth: number = options?.maxDepth ?? 1000;
-    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
-        throw new Error("maxDepth must be a positive integer.");
-    }
-    if (!(isPlainObject(value))) {
-        return _slowObjectPassthrough(value, options);
-    }
-    const _field1 = (value as Record<PropertyKey, unknown>)["foo"];
-    if (!(typeof _field1 === "string")) {
-        return _slowObjectPassthrough(value, options);
-    }
-    return undefined;
+    return _isObjectPassthrough(value, options) ? undefined : _slowObjectPassthrough(value, options);
 }
 
 function safeParseObjectPassthrough(value: unknown, options?: {
@@ -116,8 +105,8 @@ function _isObjectPassthrough(value: unknown, options?: {
     if (!(isPlainObject(value))) {
         return false;
     }
-    const _field5 = (value as Record<PropertyKey, unknown>)["foo"];
-    if (!(typeof _field5 === "string")) {
+    const _field1 = (value as Record<PropertyKey, unknown>)["foo"];
+    if (!(typeof _field1 === "string")) {
         return false;
     }
     return true;

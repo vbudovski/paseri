@@ -575,9 +575,10 @@ function buildSafeParseWrapper(
 /**
  * Emits the internal `_is${Name}` function(s): whether the value is valid, the same answer as
  * `safeParse${Name}(...).ok` (mirroring paseri-lib's runtime `is`). `_is${Name}` is aliased onto `${Name}` as its `is`
- * method. It stops at the first failed check. When the validator splits, `_is${Name}` runs the same shape check. If
- * that check is exact, a failed check returns `false` and nothing else is emitted. Otherwise it falls back to
- * `_isSlow${Name}`, and an unsplit validator gets one reject entry; both call a `_is_${name}` per cyclic named entry.
+ * method. It stops at the first failed check. When the validator splits, `_is${Name}` runs the same shape check, or
+ * the validator calls `_is${Name}` for it (see `tryEmitIsBackedSplit`). If that check is exact, a failed check returns
+ * `false` and nothing else is emitted. If it is not exact, `_is${Name}` calls `_isSlow${Name}`. An unsplit validator
+ * gets one reject entry. `_isSlow${Name}` and the reject entry call a `_is_${name}` for each cyclic named entry.
  */
 function buildIsFunctions(
     isName: string,
@@ -586,6 +587,9 @@ function buildIsFunctions(
     validatorSplit: SplitFunctions | undefined,
     state: State,
 ): ts.FunctionDeclaration[] {
+    if (validatorSplit?.isEntry !== undefined) {
+        return [validatorSplit.isEntry];
+    }
     // Known from the validator's shape check, so reject functions an exact entry never calls are not emitted at all.
     if (validatorSplit?.shapeExact === true) {
         const exactEntry = tryEmitIsEntry(isName, graph.entry, () => returnStatement(falseLiteral), state);
@@ -917,6 +921,8 @@ function buildValidatorFunction(
 interface SplitFunctions {
     readonly functions: ts.FunctionDeclaration[];
     readonly shapeExact: boolean;
+    /** The `is` entry, when the validator calls it for its shape check. */
+    readonly isEntry?: ts.FunctionDeclaration;
 }
 
 /**
@@ -1113,12 +1119,62 @@ function tryBuildCallbackPass(ir: IR, state: State): CallbackPass | undefined {
     return { entry, shape, callArguments: [entry.valueParameter, entry.optionsParameter] };
 }
 
-function tryEmitSplitFunctions(
+/**
+ * The split for an object that parsing does not change and that has an exact shape check. `_validate${Name}` calls
+ * `_is${Name}`. If the value fails, it then calls the slow validator. V8 does not inline a function with more than 460
+ * bytes of bytecode. A validator that contains the checks itself exceeds that limit at about ten fields.
+ */
+function tryEmitIsBackedSplit(
     validateName: string,
     slowName: string,
+    isName: string,
     ir: IR,
     state: State,
 ): SplitFunctions | undefined {
+    if (ir.kind !== 'object' || modifies(ir, state)) {
+        return undefined;
+    }
+    const isEntry = tryEmitIsEntry(isName, ir, () => returnStatement(falseLiteral), state);
+    if (isEntry?.shapeExact !== true) {
+        return undefined;
+    }
+    const slowFunction = buildValidatorFunction(slowName, ir, state);
+    const valueParameter = identifier('value');
+    const optionsParameter = identifier('options');
+    const callArguments = [valueParameter, optionsParameter];
+    const validateFunction = buildEntryFunction(
+        validateName,
+        [
+            factory.createParameterDeclaration(undefined, undefined, valueParameter, undefined, unknownType),
+            buildOptionsParameter(optionsParameter),
+        ],
+        [
+            returnStatement(
+                factory.createConditionalExpression(
+                    call(identifier(isName), callArguments),
+                    undefined,
+                    undefinedExpression,
+                    undefined,
+                    call(identifier(slowName), callArguments),
+                ),
+            ),
+        ],
+        emitType(ir),
+    );
+    return { functions: [slowFunction, validateFunction], shapeExact: true, isEntry: isEntry.entryFunction };
+}
+
+function tryEmitSplitFunctions(
+    validateName: string,
+    slowName: string,
+    isName: string,
+    ir: IR,
+    state: State,
+): SplitFunctions | undefined {
+    const isBacked = tryEmitIsBackedSplit(validateName, slowName, isName, ir, state);
+    if (isBacked !== undefined) {
+        return isBacked;
+    }
     const entry = buildEntryParameters(state);
     const slowCallArguments: ts.Expression[] = [entry.valueParameter, entry.optionsParameter];
     const slowCall = factory.createReturnStatement(
@@ -1385,7 +1441,7 @@ function toSource(sourceGraph: IRGraph, options: ToSourceOptions): string {
     const holdsCallback = containsCallback(graph.entry, state);
     const splitFunctions = holdsCallback
         ? tryEmitCallbackPassFunctions(validateName, slowName, graph.entry, state)
-        : tryEmitSplitFunctions(validateName, slowName, graph.entry, state);
+        : tryEmitSplitFunctions(validateName, slowName, isName, graph.entry, state);
     const entryFunctions: ts.Statement[] = splitFunctions?.functions ?? [
         buildValidatorFunction(validateName, graph.entry, state),
     ];

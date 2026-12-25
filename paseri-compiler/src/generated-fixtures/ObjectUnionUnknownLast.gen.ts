@@ -67,26 +67,7 @@ function _validateObjectUnionUnknownLast(value: unknown, options?: {
         "a": string;
     } | unknown;
 }> {
-    const maxDepth: number = options?.maxDepth ?? 1000;
-    if (!(Number.isInteger(maxDepth)) || maxDepth < 1) {
-        throw new Error("maxDepth must be a positive integer.");
-    }
-    if (!(isPlainObject(value))) {
-        return _slowObjectUnionUnknownLast(value, options);
-    }
-    if (!("value" in (value as Record<PropertyKey, unknown>))) {
-        return _slowObjectUnionUnknownLast(value, options);
-    }
-    const _field1 = (value as Record<PropertyKey, unknown>)["value"];
-    if (!(true)) {
-        return _slowObjectUnionUnknownLast(value, options);
-    }
-    for (const _k2 in value) {
-        if (!(_k2 === "value")) {
-            return _slowObjectUnionUnknownLast(value, options);
-        }
-    }
-    return undefined;
+    return _isObjectUnionUnknownLast(value, options) ? undefined : _slowObjectUnionUnknownLast(value, options);
 }
 
 function safeParseObjectUnionUnknownLast(value: unknown, options?: {
@@ -137,12 +118,12 @@ function _isObjectUnionUnknownLast(value: unknown, options?: {
     if (!("value" in (value as Record<PropertyKey, unknown>))) {
         return false;
     }
-    const _field7 = (value as Record<PropertyKey, unknown>)["value"];
+    const _field1 = (value as Record<PropertyKey, unknown>)["value"];
     if (!(true)) {
         return false;
     }
-    for (const _k8 in value) {
-        if (!(_k8 === "value")) {
+    for (const _k2 in value) {
+        if (!(_k2 === "value")) {
             return false;
         }
     }
