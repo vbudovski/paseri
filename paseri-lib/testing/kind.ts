@@ -8,7 +8,7 @@ import type { ChainSpec } from './kinds/chain.ts';
 import type { DateSpec } from './kinds/date.ts';
 import type { DefaultSpec } from './kinds/default.ts';
 import type { EnumSpec } from './kinds/enum.ts';
-import type { LazyChainSpec, LazySpec, TreeSpec } from './kinds/lazy.ts';
+import type { LazyChainSpec, LazySpec, SelfUnionSpec, TreeSpec } from './kinds/lazy.ts';
 import type { LiteralSpec } from './kinds/literal.ts';
 import type { MapSpec } from './kinds/map.ts';
 import type { NeverSpec } from './kinds/never.ts';
@@ -55,6 +55,7 @@ type Spec =
     | OptionalSpec
     | RecordSpec
     | RefineSpec
+    | SelfUnionSpec
     | SetSpec
     | StringSpec
     | SymbolSpec
@@ -79,12 +80,13 @@ type AbsentField = { readonly filled: false } | { readonly filled: true; readonl
 
 /**
  * The sources from which a kind draws its children. `withObjects` draws more objects than `any`. `withDefaults` draws
- * more defaults, for children that must be different from each other.
+ * more defaults, for children that must be different from each other. `flat` draws leaves and objects of leaves.
  */
 type ChildSpecs = {
     readonly any: fc.Arbitrary<Spec>;
     readonly withObjects: fc.Arbitrary<Spec>;
     readonly withDefaults: fc.Arbitrary<Spec>;
+    readonly flat: fc.Arbitrary<Spec>;
 };
 
 /** The operations for a child of any kind. With these, a kind module does not import another one. */

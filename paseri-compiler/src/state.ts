@@ -274,9 +274,11 @@ function makeState(trustedBareSpecifiers: ReadonlySet<string> = new Set()): Stat
     };
 }
 
+/** A name that no other call returns. Without the separator, `a1` with counter 2 and `a` with counter 12 are the same. */
 function freshIdentifier(state: State, prefix: string): ts.Identifier {
     state.counter += 1;
-    return identifier(`_${prefix}${state.counter}`);
+    const separator = /\d$/.test(prefix) ? '_' : '';
+    return identifier(`_${prefix}${separator}${state.counter}`);
 }
 
 /**

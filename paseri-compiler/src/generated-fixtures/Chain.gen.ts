@@ -25,12 +25,12 @@ function _validateChain(value: unknown, options?: {
         return _chainIssue2;
     }
     else {
-        let _chainResult3 = _chain1(_chainFromValue4 as string);
+        let _chainResult3: ParseResult<number> = _chain1(_chainFromValue4 as string);
         if (!(_chainResult3.ok)) {
             return _chainResult3.issue;
         }
         else {
-            let _chainToValue5 = _chainResult3.value;
+            let _chainToValue5: unknown = _chainResult3.value;
             if (!(typeof _chainToValue5 === "number" && !(Number.isNaN(_chainToValue5)))) {
                 _chainIssue2 = addIssue(_chainIssue2, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" });
             }
@@ -82,7 +82,7 @@ function _isChain(value: unknown, options?: {
             return false;
         }
     }
-    const _chainResult6 = _chain1(value as string);
+    const _chainResult6: ParseResult<number> = _chain1(value as string);
     if (!(_chainResult6.ok)) {
         return false;
     }

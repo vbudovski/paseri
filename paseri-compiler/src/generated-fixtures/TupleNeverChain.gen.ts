@@ -52,12 +52,12 @@ function _validateTupleNeverChain(value: unknown, options?: {
                 _issue1 = addIssue(_issue1, { type: "nest", key: 1, child: _chainIssue8 });
             }
             else {
-                let _chainResult9 = _chain7(_chainFromValue10 as string);
+                let _chainResult9: ParseResult<number> = _chain7(_chainFromValue10 as string);
                 if (!(_chainResult9.ok)) {
                     _issue1 = addIssue(_issue1, { type: "nest", key: 1, child: _chainResult9.issue });
                 }
                 else {
-                    let _chainToValue11 = _chainResult9.value;
+                    let _chainToValue11: unknown = _chainResult9.value;
                     if (!(typeof _chainToValue11 === "number" && !(Number.isNaN(_chainToValue11)))) {
                         _chainIssue8 = addIssue(_chainIssue8, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" });
                     }
@@ -151,7 +151,7 @@ function _isTupleNeverChain(value: unknown, options?: {
                 return false;
             }
         }
-        const _chainResult14 = _chain7(_value13 as string);
+        const _chainResult14: ParseResult<number> = _chain7(_value13 as string);
         if (!(_chainResult14.ok)) {
             return false;
         }

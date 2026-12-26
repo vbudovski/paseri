@@ -29,9 +29,13 @@ import { emitRejectCallbackInput, getOrCreateCallback } from './refine/index.ts'
 
 type ChainIR = Extract<IR, { kind: 'chain' }>;
 
+function resultType(ir: ChainIR): ts.TypeNode {
+    return typeReference('ParseResult', [emitType(ir.to)]);
+}
+
 /** The transformer's signature: `from`'s output in, a `ParseResult` of `to`'s output back. */
 function transformerType(ir: ChainIR): ts.TypeNode {
-    return functionType(emitType(ir.from), typeReference('ParseResult', [emitType(ir.to)]));
+    return functionType(emitType(ir.from), resultType(ir));
 }
 
 /**
@@ -47,7 +51,7 @@ function emitChainReject(ir: ChainIR, valueExpression: ts.Expression, sink: Reje
         ...input.statements,
         constStatement(
             resultIdentifier,
-            undefined,
+            resultType(ir),
             call(transformerIdentifier, [castTo(input.value, emitType(ir.from))]),
         ),
         ifStatement(not(property(resultIdentifier, 'ok')), [sink.failure]),
@@ -114,7 +118,7 @@ function emitChain(ir: ChainIR, valueExpression: ts.Expression, sink: Sink, stat
     })();
 
     const toBlock: ts.Statement[] = [
-        letStatement(toValueIdentifier, undefined, property(resultIdentifier, 'value')),
+        letStatement(toValueIdentifier, unknownType, property(resultIdentifier, 'value')),
         ...(toModifiedIdentifier !== undefined ? [letStatement(toModifiedIdentifier, undefined, falseLiteral)] : []),
         ...emitValidation(ir.to, toValueIdentifier, toSink, state),
         ifStatement(
@@ -125,7 +129,11 @@ function emitChain(ir: ChainIR, valueExpression: ts.Expression, sink: Sink, stat
     ];
 
     const transformerBlock: ts.Statement[] = [
-        letStatement(resultIdentifier, undefined, call(transformerIdentifier, [castTo(fromValueIdentifier, fromType)])),
+        letStatement(
+            resultIdentifier,
+            resultType(ir),
+            call(transformerIdentifier, [castTo(fromValueIdentifier, fromType)]),
+        ),
         ifStatement(
             not(property(resultIdentifier, 'ok')),
             [emitFailureRouting(property(resultIdentifier, 'issue'), sink)],

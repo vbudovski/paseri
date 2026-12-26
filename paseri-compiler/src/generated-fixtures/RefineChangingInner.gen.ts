@@ -344,12 +344,12 @@ function _validateRefineChangingInner(value: unknown, options?: {
                     _issue10 = addIssue(_issue10, { type: "nest", key: "parsed", child: _chainIssue53 });
                 }
                 else {
-                    let _chainResult54 = _chain52(_chainFromValue55 as string);
+                    let _chainResult54: ParseResult<number> = _chain52(_chainFromValue55 as string);
                     if (!(_chainResult54.ok)) {
                         _issue10 = addIssue(_issue10, { type: "nest", key: "parsed", child: _chainResult54.issue });
                     }
                     else {
-                        let _chainToValue57 = _chainResult54.value;
+                        let _chainToValue57: unknown = _chainResult54.value;
                         if (!(typeof _chainToValue57 === "number" && !(Number.isNaN(_chainToValue57)))) {
                             _chainIssue53 = addIssue(_chainIssue53, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" });
                         }
@@ -655,12 +655,12 @@ function _validateRefineChangingInner(value: unknown, options?: {
                 _issue10 = addIssue(_issue10, { type: "nest", key: "parsed", child: _chainIssue53 });
             }
             else {
-                let _chainResult54 = _chain52(_chainFromValue55 as string);
+                let _chainResult54: ParseResult<number> = _chain52(_chainFromValue55 as string);
                 if (!(_chainResult54.ok)) {
                     _issue10 = addIssue(_issue10, { type: "nest", key: "parsed", child: _chainResult54.issue });
                 }
                 else {
-                    let _chainToValue57 = _chainResult54.value;
+                    let _chainToValue57: unknown = _chainResult54.value;
                     if (!(typeof _chainToValue57 === "number" && !(Number.isNaN(_chainToValue57)))) {
                         _chainIssue53 = addIssue(_chainIssue53, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" });
                     }
@@ -1017,7 +1017,7 @@ function _isRefineChangingInner(value: unknown, options?: {
         if (_innerIssue97 !== undefined) {
             return false;
         }
-        const _chainResult100 = _chain52(_innerValue98 as string);
+        const _chainResult100: ParseResult<number> = _chain52(_innerValue98 as string);
         if (!(_chainResult100.ok)) {
             return false;
         }

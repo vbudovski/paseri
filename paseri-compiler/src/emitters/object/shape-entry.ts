@@ -6,6 +6,7 @@ import {
     assignOwnPropertyDynamic,
     binary,
     block,
+    booleanType,
     breakStatement,
     call,
     caseClause,
@@ -37,7 +38,9 @@ import {
     ternary,
     trueLiteral,
     typeofExpression,
+    typeUnion,
     undefinedExpression,
+    undefinedType,
     unknownAccess,
 } from '../../builders.ts';
 import { modifies } from '../../can-modify.ts';
@@ -235,7 +238,7 @@ function tryEmitUnionShapeEntryBody(
         }
         const verdict = freshIdentifier(state, 'verdict');
         memberBlocks.push(
-            constStatement(verdict, undefined, plan.shape),
+            constStatement(verdict, typeUnion([booleanType, undefinedType]), plan.shape),
             ifStatement(verdict, successStatements),
             ifStatement(equals(verdict, undefinedExpression), [slowCall]),
         );
@@ -1195,7 +1198,7 @@ function tryEmitInlineUnionStrip(
         const verdict = freshIdentifier(state, 'verdict');
         const onMismatch = ts.factory.createIfStatement(equals(verdict, undefinedExpression), block([slowCall]), chain);
         chain = block([
-            constStatement(verdict, undefined, shape),
+            constStatement(verdict, typeUnion([booleanType, undefinedType]), shape),
             ts.factory.createIfStatement(verdict, block(onMatch), onMismatch),
         ]);
     }

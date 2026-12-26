@@ -211,6 +211,52 @@ describe('maxDepth', () => {
         }
     });
 
+    it('reaches the default maxDepth in a union that contains itself', () => {
+        const self: p.Schema<unknown> = p.lazy(() =>
+            p.union(
+                p.union(self, p.number()),
+                p.object({ b: p.object({ a: self }).strip(), c: p.union(self, self, p.string()) }).strip(),
+            ),
+        );
+        const schema = p.object({ a: self }).strip();
+
+        const result = schema.safeParse({ a: 'x' });
+        if (!result.ok) {
+            expect(result.messages()).toContainEqual({ path: ['a'], message: 'too_deep' });
+        } else {
+            expect(result.ok).toBeFalsy();
+        }
+        expect(schema.safeParse({ a: 1 }).ok).toBe(true);
+    });
+
+    it('validates deep data in a union of many recursive objects', () => {
+        const variant = (tag: number) =>
+            p
+                .object({
+                    type: p.literal(`t${tag}` as never),
+                    [`name${tag}`]: p.string(),
+                    child: expression.nullable(),
+                    rest: p.array(expression),
+                })
+                .strip();
+        const expression: p.Schema<unknown> = p.lazy(() =>
+            p.union(variant(0), variant(1), ...Array.from({ length: 30 }, (_, index) => variant(index + 2))),
+        );
+
+        let input: unknown = null;
+        let output: unknown = null;
+        for (let level = 0; level < 400; level++) {
+            input = { type: 't31', name31: 'x', child: input, rest: [], extra: true };
+            output = { type: 't31', name31: 'x', child: output, rest: [] };
+        }
+        const result = expression.safeParse(input);
+        if (result.ok) {
+            expect(result.value).toEqual(output);
+        } else {
+            expect(result.ok).toBeTruthy();
+        }
+    });
+
     it('limits depth, not width', () => {
         type Pair = { left: Pair[]; right: Pair[] };
         const schema: p.Schema<Pair> = p.lazy(() => p.object({ left: p.array(schema), right: p.array(schema) }));

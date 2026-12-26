@@ -500,3 +500,14 @@ it('generates every kind in every container', () => {
     );
     expect(missing).toEqual([]);
 });
+
+it('accepts in a union that contains itself only what its other member accepts', () => {
+    fc.assert(
+        fc.property(ruleCase, ({ spec, input, expected }) => {
+            const result = buildSchema({ kind: 'selfUnion', inner: spec })?.safeParse(input);
+
+            expect(result?.ok).toBe(expected.ok);
+        }),
+        propertyOptions(100),
+    );
+});

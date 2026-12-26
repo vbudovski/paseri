@@ -74,12 +74,12 @@ function _validateObjectNeverChain(value: unknown, options?: {
                     _issue1 = addIssue(_issue1, { type: "nest", key: "count", child: _chainIssue12 });
                 }
                 else {
-                    let _chainResult13 = _chain11(_chainFromValue14 as string);
+                    let _chainResult13: ParseResult<number> = _chain11(_chainFromValue14 as string);
                     if (!(_chainResult13.ok)) {
                         _issue1 = addIssue(_issue1, { type: "nest", key: "count", child: _chainResult13.issue });
                     }
                     else {
-                        let _chainToValue15 = _chainResult13.value;
+                        let _chainToValue15: unknown = _chainResult13.value;
                         if (!(typeof _chainToValue15 === "number" && !(Number.isNaN(_chainToValue15)))) {
                             _chainIssue12 = addIssue(_chainIssue12, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" });
                         }
@@ -135,12 +135,12 @@ function _validateObjectNeverChain(value: unknown, options?: {
                 _issue1 = addIssue(_issue1, { type: "nest", key: "count", child: _chainIssue12 });
             }
             else {
-                let _chainResult13 = _chain11(_chainFromValue14 as string);
+                let _chainResult13: ParseResult<number> = _chain11(_chainFromValue14 as string);
                 if (!(_chainResult13.ok)) {
                     _issue1 = addIssue(_issue1, { type: "nest", key: "count", child: _chainResult13.issue });
                 }
                 else {
-                    let _chainToValue15 = _chainResult13.value;
+                    let _chainToValue15: unknown = _chainResult13.value;
                     if (!(typeof _chainToValue15 === "number" && !(Number.isNaN(_chainToValue15)))) {
                         _chainIssue12 = addIssue(_chainIssue12, { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "number" });
                     }
@@ -246,7 +246,7 @@ function _isObjectNeverChain(value: unknown, options?: {
                 return false;
             }
         }
-        const _chainResult20 = _chain11(_value19 as string);
+        const _chainResult20: ParseResult<number> = _chain11(_value19 as string);
         if (!(_chainResult20.ok)) {
             return false;
         }

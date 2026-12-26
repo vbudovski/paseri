@@ -13,7 +13,7 @@ function _validateDate(value: unknown, options?: {
         if (!(value instanceof Date)) {
             return { type: "leaf", code: issueCodes.INVALID_TYPE, expected: "Date" };
         }
-        const _time1 = value.getTime();
+        const _time1: number = value.getTime();
         if (Number.isNaN(_time1)) {
             return { type: "leaf", code: issueCodes.INVALID_DATE };
         }
@@ -55,7 +55,7 @@ function _isDate(value: unknown, options?: {
         if (!(value instanceof Date)) {
             return false;
         }
-        const _time2 = value.getTime();
+        const _time2: number = value.getTime();
         if (Number.isNaN(_time2)) {
             return false;
         }
